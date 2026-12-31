@@ -7,14 +7,12 @@
  *       DYES[kind][id]           [hue, saturation, lightness] of the straw; in 'pool' 9 to 15 are plain straw with a dyed belt
  *   chalk(n)                     { set(i, x, z, angle, length, width), end(n) }: n strokes on the cloth, one mesh
  *   hoops(n)                     { set(i, x, z, r), end(n) }: n rings on it
- *   stilts()                     the four legs a tank stands on to look over a cushion: { mesh, set(height) }
- *   KOSTEK                       the look of the opponent's tank (player/vehicles/tankModel.js), pressed out of straw himself
  *   crate()                      where the balls lie that have been potted
  * Nothing three.js is built when this module loads.
  */
 import { groundLevel } from '../../config.js';
 import { bake, kitMaterial, part } from '../../core/meshkit.js';
-import { canvasTexture, cushion, cyl, stream } from '../../world/roomKit.js';
+import { canvasTexture, cushion, stream } from '../../world/roomKit.js';
 
 const F = groundLevel, TAU = Math.PI * 2, POWER = 3.6, DUAL = POWER / (POWER - 1), FACE = 0.88;
 const POOL = { 1: [47, 92, 54], 2: [214, 78, 44], 3: [2, 78, 46], 4: [276, 48, 42], 5: [24, 90, 52], 6: [140, 58, 34], 7: [345, 62, 30], 8: [30, 8, 13] };
@@ -25,7 +23,6 @@ export const DYES = Object.freeze({
 export const dyeOf = (kind, id) => DYES[kind][kind === 'snooker' && id > 10 ? 1 : id];
 export const css = ([h, s, l], a = 1) => `hsla(${h}, ${s}%, ${l}%, ${a})`;
 const NATURAL = [43, 58, 66];
-export const KOSTEK = Object.freeze({ id: 'kostek', hull: 0xd9b45c, trim: 0x3f74b0, dark: 0x9a7432, number: '8' });
 
 /** One picture for a whole ball: on the left a side, with the two strings round it, on the right an end, where the stalks are cut. */
 function picture(kind, id) {
@@ -95,12 +92,6 @@ function many(geo, n, color, opacity) {
 }
 export function chalk(n, color = 0xffffff, opacity = 0.85) { const o = many(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5), n, color, opacity); return { mesh: o.mesh, set: (i, x, z, angle, length, width = 2.6, hex) => o.put(i, x, z, angle, width, length, hex), end: o.end }; }
 export function hoops(n, color = 0xffffff, opacity = 0.9) { const o = many(new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), n, color, opacity); return { mesh: o.mesh, set: (i, x, z, r, hex) => o.put(i, x, z, 0, r, r, hex), end: o.end }; }
-
-export function stilts() {
-    const mesh = new THREE.Group(), leg = bake([part(cyl(2.1, 1.7, 1, 10), 0xaab4bd, { y: -0.5 })]), foot = bake([part(cushion(9, 3, 9, 1.4), 0x24272c, { y: 1.5 }), part(cyl(3, 3.6, 5, 12), 0xe0b356, { y: 4 })]), mat = kitMaterial({ flatShading: false, roughness: 0.4, metalness: 0.35 }), legs = [], feet = [];
-    for (const x of [-11, 11]) for (const z of [-13, 13]) { const l = new THREE.Mesh(leg, mat), f = new THREE.Mesh(foot, mat); l.position.set(x, 4, z); f.position.set(x, 0, z); l.castShadow = f.castShadow = l.userData.noHit = f.userData.noHit = true; mesh.add(l, f); legs.push(l); feet.push(f); }
-    mesh.visible = false; return { mesh, set(h) { mesh.visible = h > 3; for (const l of legs) l.scale.y = h + 2; for (const f of feet) f.position.y = -h; } };
-}
 
 /** A flat box of boards, open above, along x. */
 export function crate(w, d = 52) {

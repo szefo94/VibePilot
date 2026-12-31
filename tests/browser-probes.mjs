@@ -1834,7 +1834,7 @@ const probes = {
         await page.keyboard.up('KeyJ');
         const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('vibepilot_career') ?? 'null'));
 
-        const HELD = 'pitchUp,pitchDown,rollLeft,rollRight,yawLeft,yawRight,throttleUp,throttleDown,fire';
+        const HELD = 'pitchUp,pitchDown,rollLeft,rollRight,yawLeft,yawRight,throttleUp,throttleDown,fire,nitro';
         const tracer = rest.names === HELD && rest.on === '' && pitching.on === 'pitchUp' && released.on === ''
             && oldKey.missiles === rest.missiles && newKey.missiles === rest.missiles - 1
             && heldW.on === 'throttleUp' && swapped.throttleUp === false && !swapped.any
@@ -2028,7 +2028,7 @@ const probes = {
         const debugBack = await flags();     // B is free again: the hitbox toggle answers
         await hit('KeyB');
 
-        const NAMES = 'Pitch up|Pitch down|Roll left|Roll right|Yaw left|Yaw right|Throttle up|Throttle down|Fire guns|Missiles|Bomb|Flares|Napalm|Aiming laser|Day / night|Mute|Spawn an ace|Summon a boss|Camera distance|Radar range|Arcade / classic flight|Co-pilot: normal / arcade / off|Show the keys|Give feedback|All panels / clean screen';
+        const NAMES = 'Pitch up|Pitch down|Roll left|Roll right|Yaw left|Yaw right|Throttle up|Throttle down|Fire guns|Nitro|Missiles|Bomb|Flares|Napalm|Aiming laser|Day / night|Mute|Spawn an ace|Summon a boss|Camera distance|Radar range|Arcade / classic flight|Co-pilot: normal / arcade / off|Show the keys|Give feedback|All panels / clean screen';
         const has = (text, ...parts) => typeof text === 'string' && parts.every(p => text.includes(p));
         const flagsPass = clean.flagged === '' && clean.count === '0' && clean.names === NAMES
             && clean.labels.flares === 'A' && clean.labels.camera === 'Z' && clean.labels.radar === 'O'
@@ -2056,7 +2056,7 @@ const probes = {
             && debugBack.hitboxes === !armed.hitboxes;
 
         const stays = s => s.open && s.paused && s.capturing === 0;
-        const capturePass = opened.open && opened.rows === 25 && opened.slots === 50 && opened.missile === 'Digit7'
+        const capturePass = opened.open && opened.rows === 26 && opened.slots === 52 && opened.missile === 'Digit7'
             && resetFirst.defaults && resetFirst.slot0 === 'R' && resetFirst.slot1 === '—'
             && waiting.capturing === 1 && waiting.slot0 === 'Press a key…' && waiting.msg === 'Esc cancels · Backspace clears' && waiting.focus === 'missile'
             && bound.missile === 'Digit7' && bound.slot0 === '7' && stays(bound)
@@ -4469,15 +4469,15 @@ const probes = {
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
         const XBOX = { ...DEF, layout: 'classic', invertYaw: true, sensitivity: 1.5 };
         const ui = start.open === true && start.legend === 'Gamepad' && start.active === 'xbox'
-            && start.name === `Controller: ${PAD_IDS.xinput}` && start.type === 'Type: Xbox-style' && !start.familyRow && start.note && start.perButton === 33
+            && start.name === `Controller: ${PAD_IDS.xinput}` && start.type === 'Type: Xbox-style' && !start.familyRow && start.note && start.perButton === 35
             && same(start.fields, { family: 'xbox', layout: 'arcade', swapSticks: false, invertPitch: false, invertYaw: false, sensitivity: '1', deadzone: '0.15' });
         const tuning = start.axes.pitch === 1 && startRoll.axes.roll > 0
             && inverted.axes.pitch === -1 && inverted.fields.invertPitch === true
             && halved.axes.roll === 0.5 && halved.fields.sensitivity === '0.5'
             && wideDead.axes.roll === 0 && wideDead.fields.deadzone === '0.3'
             && swapped.axes.pitch === -0.5 && swapped.axes.throttleDown === 0 && swappedLeft.axes.pitch === 0 && swappedLeft.axes.throttleDown === 1
-            && same(classic.axes, { pitch: 0.8, roll: 0.3, yaw: -0.5, throttleUp: 0.6, throttleDown: 0, shoot: false })
-            && same(classicSmall.axes, { pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false })
+            && same(classic.axes, { pitch: 0.8, roll: 0.3, yaw: -0.5, throttleUp: 0.6, throttleDown: 0, shoot: false, nitro: false })
+            && same(classicSmall.axes, { pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false, nitro: false })
             && stored.axes.yaw === 0.75 && same(stored.tune.xbox, XBOX) && sameClick === 0
             && ['playstation', 'switch', 'steam', 'generic'].every(f => same(stored.tune[f], DEF));
         const text = hostile.made === 0 && hostile.xss === null && hostile.name.startsWith('Controller: <img src=x') && hostile.name.length <= 'Controller: '.length + 60;
@@ -4523,7 +4523,7 @@ const probes = {
         });
         await press(9); await page.click('#paused [data-action="settings"]'); await page.click('[data-pad-reset]');
         const reset = await look();
-        const walk = start.own === null && start.first === 'settings-keys' && start.bomb === 'R1,—' && down.focus === 'missile.0' && right.focus === 'missile.1' && waiting.waiting;
+        const walk = start.own === null && start.first === 'settings-keys' && start.bomb === 'R1,—' && down.focus === 'nitro.0' && right.focus === 'nitro.1' && waiting.waiting;
         const change = swapped.bomb === 'L2,—' && swapped.missile === 'R1,—' && swapped.said === 'Missiles: now R1' && !swapped.waiting && onBack.open && onBack.bomb === 'B,—' && cancelled.open && !cancelled.waiting && cancelled.bomb === 'B,—'
             && cleared.mute === 'L3,—' && cleared.missile === '—,—' && byKey.open && !byKey.waiting && dpad.missile === 'D-pad ↑,—';
         const flies = !flown.paused && JSON.stringify([flown.b, flown.r1, flown.up, flown.down]) === '[[-1,0,true],[0,0,true],[0,-1,true],[0,0,false]]' && flown.keys.startsWith('R2,B,D-pad ↑,');
@@ -5179,7 +5179,7 @@ presses,
                 for (const size of [1, 1.25, 1.5]) {
                     const m = await measure(screen, preset, size);
                     table[`${width}x${height} ${preset} ${size}`] = `${m.flown} top ${m.top} ${m.overlaps.length ? m.overlaps.join(', ') : 'clear'}${m.offScreen.length ? ` OFF ${m.offScreen}` : ''}${m.small.length ? ` SMALL ${m.small}` : ''} · ${m.buttons} buttons, drawn ${m.drawn}${m.note ? ' (noted)' : ''}`;
-                    if (m.overlaps.length || m.offScreen.length || m.small.length || m.buttons !== (preset === 'arcade' || preset === 'tilt' ? 7 : 5)) bad++; // five weapons; BOOST and BRAKE where no stick does the throttle
+                    if (m.overlaps.length || m.offScreen.length || m.small.length || m.buttons !== (preset === 'arcade' || preset === 'tilt' ? 8 : 6)) bad++; // five weapons and the nitro; BOOST and BRAKE where no stick does the throttle
                     if (!(m.seen.objective && m.seen.ace && m.seen.hint)) seenAll = false;
                     if (m.flown !== preset) flownRight = false;
                     // the chosen size stays what the slider says; the overlay draws less where the screen cannot hold it, and Settings says so

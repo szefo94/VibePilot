@@ -8,6 +8,32 @@
 - **Nothing to fly round has changed:** the solids, tasks, bosses and times are the same. What is new is not solid, and lies flat, hangs on a wall or stands at the back of a shelf.
 - **Code:** `src/toybox/rooms/room.js`, `roomLook.js`, `roomThings.js`, `roomPaint.js`; `grainKit.js` gives baked parts a wood grain or a weave and can be used by other places.
 
+### Sandbox Storm: a lost well starts again beside the well
+- **The bug:** after "The well is lost!" the tank came back far down the road and had to drive to the well again. It now comes back beside the well; the same happens when the tank is destroyed during the defence.
+
+### Nitro for the plane
+- **Hold Left Shift** (B on a gamepad, LT in the Classic layout, **NITRO** on a phone) for a burst of speed on top of full throttle. It lasts 3 seconds and fills up again in 14. Burnt out, it lights again only after the key was let go and a quarter of it is back.
+- Every aircraft of the single-player game has it, in both flight models and with the co-pilot. Vehicles, the wyvern and the gryphon have none; online there is none either, because the server would refuse the speed.
+- The engine burns blue, sounds higher, and the view widens (not with reduced motion). A bar beside the weapons shows the store.
+- The key and the button can be changed in Settings → Controls. A pad whose buttons were set before gets nitro on a free one.
+- On a phone NAP moved one place outwards to make room (Arcade stick, Tilt and Pro wheels).
+- Rules: `src/sim/nitro.js`, `src/player/nitro.js`; tests: `tests/nitro.mjs`, `npm run test:arcade-flight`.
+
+### Pressed billiards and snooker: rams instead of tanks
+- **Why:** nothing showed what moves the balls, because the tank did not shoot. Now **Tryk**, the farm's ram, takes a run-up and butts the white with his horns. **Kostek** is a ram too, pressed out of straw.
+- **Strength is the length of the run-up**, up to about four times his own length. The bar still shows it. How he holds his head tells the spin: high for top, low for back.
+- He climbs on the cushion or on a ball where one is in the way, and dives at the white from there. The stilts are gone.
+- **Kostek's charge is seen from close by**; before, the camera stayed over the whole table.
+- A new vehicle with looks in the Garage (`src/player/vehicles/ram.js`, `ramModel.js`), hooves and a bleat. The tank is again as it was before the two games (`field.game` moved to the ram).
+
+### Toybox: Hovercraft hockey — two against two with bots
+- **A new place (`?toybox=hockey`), 43 in all:** a rink behind the school on a winter night, with floodlights and penguins in the stands. Two against two: Pufek, the orange hovercraft, and his partner Iskra, a yellow one, against Mrozek and Szron, two blue ones. All but Pufek are bots. First to 5 goals wins (3 in the "For kids" mode, `?goals=1` to `9`); `?side=1` plays one against one.
+- **The match:** the puck clings lightly to the bumper. `Space` shoots or passes it, or shoves a rival, `R` blows a gust out behind you, `Q` is turbo, and `E` turns the camera to the puck. The half circle before a goal pushes every hovercraft out, and a puck that is stuck drops in the middle again.
+- **Interceptions:** you and the rivals catch passes and shots, and take the puck off a rival's bumper by holding your own to it for about a quarter of a second. A hard bump or a shove shakes it loose too. Gusts and shoves leave your own partner alone.
+- **The bots** play by the same rules with the same six inputs as you. They pass, and one stands in the way of a pass. The rivals' level follows your stars and drops one step after you lose; Iskra is as good as they are, but at least "fair".
+- **Code:** the rules and the bot are plain numbers (`src/sim/hockey.js`, `hockeyBot.js`). A second player could take a bot's place later; that is not built yet. `rig.game` in `src/player/vehicles/hovercraft.js` lets a place turn the hovercraft into something else. Outside the story, without hardmode and without a boss.
+- **Tests:** `npm run test:toybox-hockey`; the rules run in `npm run test:sim` too.
+
 ### Toybox: Pressed billiards and Pressed snooker — two games against a bot
 - **Two new places (`?toybox=billiards`, `?toybox=snooker`), 42 in all:** eight-ball in a farmyard and a frame of snooker with six reds on a meadow by lantern light. The balls are pressed cubes of dyed straw, and the tank is the cue. No boss and no shooting: the first Toybox places that are a game **against** somebody.
 - **Kostek**, a tank of pressed straw, plays by the same rules and with the same balls. He thinks a shot through on the real table and then misses a little, less with every level; the level follows your stars.

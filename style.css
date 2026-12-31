@@ -1218,6 +1218,7 @@ body.touch #paused { padding: 14px 30px; font-size: 28px; box-sizing: border-box
 button[data-empty] .tc-rounds { color: #ffb02e; }
 #touch-controls .tc-boost, #touch-controls .tc-brake { border-color: var(--hud-amber); color: var(--hud-amber); }
 #touch-controls .tc-boost.held, #touch-controls .tc-brake.held { background: var(--hud-amber); color: #000; }
+#touch-controls .tc-nitro { color: #7fd8ff; } #touch-controls .tc-nitro.held { background: #4fc3ff; color: #00121c; }
 /* The submarine's engine telegraph: a lever with four notches (--at: how far down it stands) */
 .tc-lever { pointer-events: auto; touch-action: none; border-radius: calc(28px * var(--tc-scale, 1)); background: rgba(6, 14, 20, 0.5); border: 1.5px solid var(--ink); --pad: calc(28px * var(--tc-scale, 1)); --run: calc(100% - 2 * var(--pad)); }
 .tc-lever[hidden] { display: none; }
@@ -1501,6 +1502,11 @@ body.touch #first-flight-hint.pinned ul { columns: 1; }
 /* How the plane pitches, rolls and yaws: nothing to do with a vehicle */
 body.own-vehicle #motion-indicator { display: none; }
 /* The moment between two craft (toybox/index.js) */
+/* A Toybox place on its way (src/boot.js): over the display, under the menus and startGuard's panel */
+#place-cover { position: fixed; inset: 0; z-index: 640; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; background: #0b1210; color: #e8f4ec; text-align: center; }
+#place-cover .cover-icon { font-size: 64px; line-height: 1.2; }
+#place-cover .cover-name { font-size: 26px; }
+#place-cover .cover-note { font-size: 14px; opacity: 0.7; }
 #toybox-fade { position: fixed; inset: 0; z-index: 98; background: #04121a; opacity: 0; pointer-events: none; }
 
 /* ── A clean screen (ui/screenParts.js): each hud-no-… is a part switched off; what matters right now shows all the same ── */

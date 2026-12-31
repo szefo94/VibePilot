@@ -58,6 +58,25 @@ const cases = {
         check('… and goes when the file comes after all', await until(page, flown) && await text(page, 'start-trouble') === null && seen.loads === 1);
         await close();
     },
+    // A Toybox place builds no islands and never shows the open sea on its way: its name stands there until the place is drawn
+    async 'no islands before a place'() {
+        const { page, close } = await open('en');
+        await page.addInitScript(() => { // what is on the page whenever something has been drawn (the sea is drawn by a shader with uShore)
+            const S = window.__seen = { drawnBare: 0, sea: false, cover: null };
+            new MutationObserver(() => { S.cover ??= document.getElementById('place-cover')?.textContent ?? null; }).observe(document, { childList: true, subtree: true });
+            const source = WebGL2RenderingContext.prototype.shaderSource, draw = WebGL2RenderingContext.prototype.drawElements;
+            WebGL2RenderingContext.prototype.shaderSource = function (s, text) { S.sea ||= text.includes('uShore'); return source.call(this, s, text); };
+            WebGL2RenderingContext.prototype.drawElements = function (...a) { if (!window.__vpPerf?.snapshot().timings['startup.playableAt']) S.drawnBare++; return draw.apply(this, a); };
+        });
+        await page.goto(URL_);
+        const up = await until(page, flown), seen = await page.evaluate(async () => ({ ...window.__seen, gone: !document.getElementById('place-cover'), islets: (await import('/src/world/world.js')).islets.length }));
+        check('a Toybox place comes without the islands: none built, no sea, nothing drawn before it stands', up && !seen.islets && !seen.sea && !seen.drawnBare, seen);
+        check('… its name is there meanwhile, and gone with the first picture', /Loading/.test(seen.cover ?? '') && seen.gone);
+        await page.goto(URL_.replace('toybox=gamer&', '')); await until(page, flown);
+        const isles = await page.evaluate(async () => ({ ...window.__seen, islets: (await import('/src/world/world.js')).islets.length }));
+        check('… and the islands are what they were', isles.islets === 10 && isles.sea && isles.cover === null, isles);
+        await close();
+    },
     async 'the picture is lost'() {
         const { page, close } = await open();
         await page.goto(URL_); await until(page, flown);
