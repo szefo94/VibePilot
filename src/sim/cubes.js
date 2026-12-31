@@ -15,7 +15,7 @@
 const cube = (near, far, up, time) => Object.freeze({ near, far, up, time });
 export const CUBES = Object.freeze({ paper: cube(120, 360, 120, 64), metal: cube(56, 170, 16, 24), bio: cube(70, 245, 60, 44) });
 export const KINDS = Object.freeze(Object.keys(CUBES));
-export const SHAKE = Object.freeze({ sharp: 0.075, takes: 0.42, back: 0.012 }), DRAUGHT = Object.freeze({ far: 430, most: 2.05 });
+export const SHAKE = Object.freeze({ sharp: 0.042, takes: 0.78, back: 0.012 }), DRAUGHT = Object.freeze({ far: 430, most: 2.05 });
 
 export const newRack = (max = 6) => ({ list: [], max });
 export const put = (r, kind) => r.list.length < r.max && (r.list.push(kind), true);

@@ -12,7 +12,7 @@ const _to = new THREE.Vector3(), _p = {}, wrap = a => Math.atan2(Math.sin(a), Ma
 const go = (x, z, side = 0, down = true, near = 1) => ({ to: _to.set(x, groundLevel + 12, z), near, straight: true, act: rig.down === down ? 'boost' : 'fire', ready: true, tap: rig.down !== down, side });
 const stay = (side, down = rig.down) => go(rig.t.x, rig.t.z, side, down, 60);
 /** Round a point, `dir` 1: to the right of whoever stands in it. `out` 1 throws away from it, −1 onto it, 0 pushes. */
-const round = (x, z, r, dir, out, down = true) => { const a = Math.atan2(rig.t.x - x, rig.t.z - z) + dir * Math.min(1, 46 / r); return go(x + Math.sin(a) * r, z + Math.cos(a) * r, dir * out, down); };
+const round = (x, z, r, dir, out, down = true) => { const a = Math.atan2(rig.t.x - x, rig.t.z - z) + dir * Math.min(1, 46 / r), q = Math.max(r, far(x, z) - 24); return { ...go(x + Math.sin(a) * q, z + Math.cos(a) * q, dir * out, down), heads: true }; }; // (from farther out it winds its way in: on wheels it cannot turn off sharply at the circle)
 const WAY = [[420, -480], [0, -480], [-480, -480], [-630, -390], [SALT.x, -200], [SALT.x, -20]];
 let of = null, at = 0, push = null, lane = null;
 /** A new stage: nothing is begun yet. */
@@ -23,7 +23,7 @@ const along = (x, z, side, down, men = []) => { const h = Math.atan2(x - rig.t.x
 export default {
     dig({ stage }) {
         fresh(stage); const { gritter } = stage.estate;
-        if (!gritter.free) { if (far(GRITTER.x, GRITTER.z) < 130) return round(GRITTER.x, GRITTER.z, 57, 1, 1); return rig.t.z < -520 && rig.t.x < 300 ? go(70, -490, -1) : go(GRITTER.x - 60, GRITTER.z + 56, rig.t.x < 200 ? -1 : 1); }
+        if (!gritter.free) { if (far(GRITTER.x, GRITTER.z) < 130) { const { snow } = stage.estate, { x, z } = GRITTER; return round(x, z, snow.mean(x, z, 80, 64) > snow.mean(x, z, 64, 34) + 1 ? 78 : 58, 1, 1); } return rig.t.z < -520 && rig.t.x < 300 ? go(70, -490, -1) : go(GRITTER.x - 60, GRITTER.z + 56, rig.t.x < 200 ? -1 : 1); }
         while (at < WAY.length && far(...WAY[at]) < 40) at++; if (at < WAY.length) return go(...WAY[at], 1); return round(SALT.x + 10, 40, 60, -1, 1);
     },
     snowballs({ stage }) {
@@ -37,8 +37,8 @@ export default {
         }
         if (b.fight.index === 1) {
             if (push && push.on && (d < 96 || (push.t += 1) > 420)) push = null;
-            if (!push) { let best = -1; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, s = Math.sin(a), c = Math.cos(a); let sum = -120 * Math.abs(wrap(a - mine - 0.3)); if (LAMPS.some(([x, z]) => Math.abs(x * c - z * s) < 44 && x * s + z * c > 0 && Math.hypot(x, z) < 285)) continue; for (let r = 70; r < 215; r += 10) for (const q of [-22, 0, 22]) sum += Math.min(30, snow.height(s * r + c * q, c * r - s * q)); if (sum > best) { best = sum; push = { a, on: false, t: 0 }; } } }
-            const off = wrap(push.a - mine); if (!push.on) { if (Math.abs(off) < 0.14 && d > 215) { push.on = true; } else return Math.abs(off) > 0.9 ? round(0, 0, 205, Math.sign(off), 0, false) : { ...go(Math.sin(push.a) * 262, Math.cos(push.a) * 262, 0, false), rear: 300 }; } // backwards out from him, so that the blade already faces him
+            if (!push) { let best = -1; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, s = Math.sin(a), c = Math.cos(a); let sum = -120 * Math.abs(wrap(a - mine - 0.8)); if (LAMPS.some(([x, z]) => Math.abs(x * c - z * s) < 44 && x * s + z * c > 0 && Math.hypot(x, z) < 285)) continue; for (let r = 70; r < 215; r += 10) for (const q of [-22, 0, 22]) sum += Math.min(30, snow.height(s * r + c * q, c * r - s * q)); if (sum > best) { best = sum; push = { a, on: false, t: 0 }; } } }
+            const off = wrap(push.a - mine); if (!push.on) { if (Math.abs(off) < 0.14 && d > 215 && Math.cos(mine + Math.PI - rig.t.heading) > 0.8) { push.on = true; } else return Math.abs(off) > 0.9 ? round(0, 0, 205, Math.sign(off), 0, false) : { ...go(Math.sin(push.a) * 262, Math.cos(push.a) * 262, 0, false), rear: 300 }; } // backwards out from him, so that the blade already faces him
             push.low ||= Math.cos(mine + Math.PI - rig.t.heading) > 0.94; const r = Math.max(0, d - 80); return go(Math.sin(push.a) * r, Math.cos(push.a) * r, 0, !!push.low); // (he turns up there first: a blade that is down in the bend throws the snow aside)
         }
         const open = now.mode === 'home' ? -1 : now.open; if (open === undefined || open < 0) return stay(0);

@@ -8,6 +8,7 @@ import { HAND, rig } from '../../player/vehicles/squad.js';
 import { flight } from '../../sim/squad.js';
 import { state } from '../../state.js';
 import { BAR, BED, BISCUITS, BOLT, CAKE, GATE, GLASS, RIVER, ROPE, SOLID, WALL } from '../rooms/birthdayMap.js';
+import { NEED } from '../rooms/birthdayPlay.js';
 
 const _to = new THREE.Vector3(), far = (o, p = rig.t) => Math.hypot(o.x - p.x, o.z - p.z), nearest = list => list.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
 /** Over the bridge, through the gate, and round what stands in the way: the first thing on the line to there is passed on the nearer side. */
@@ -30,7 +31,7 @@ function flee(o, r) { const a = Math.atan2(rig.t.x - o.x, rig.t.z - o.z), able =
 export default {
     muster({ stage }) { const { biscuits, glass, bar } = stage.site; if (!biscuits.down) return hurl(BISCUITS); if (!glass.up) return rig.sent ? stay() : send(GLASS); if (bar.down) return stay(); if (rig.sent && Math.hypot(rig.post.x - BAR.x, rig.post.z - BAR.z) > 90) return back(); return rig.sent ? stay() : send({ x: BAR.x, z: BAR.z - 40 }, 9, rig.with().length < 8 ? stay() : reach({ x: BAR.x, z: BAR.z - 40 }, 150)); },
     siege({ stage }) {
-        const { bears, gate } = stage.site, left = stage.left(); if (rig.t.z < RIVER.z1 + 34) return { ...go(0, -10), arm: { x: rig.t.x * 0.5, z: rig.t.z + 200 } }; if (!left.length) return gate.open ? stay() : rig.sent && Math.hypot(rig.post.x - BOLT.x, rig.post.z - BOLT.z) > 80 ? back() : rig.sent ? stay() : send({ x: BOLT.x, z: BOLT.z - 16 }, 20);
+        const { bears, gate } = stage.site, left = stage.left(); if (rig.t.z < RIVER.z1 + 34) return { ...go(0, -10), arm: { x: rig.t.x * 0.5, z: rig.t.z + 200 } }; if (!left.length) /* too few sent to the bolt, the others got up later: call back and send again */ return gate.open ? stay() : rig.sent && (Math.hypot(rig.post.x - BOLT.x, rig.post.z - BOLT.z) > 80 || rig.away().length < NEED.bolt[0] && rig.with().length) ? back() : rig.sent ? stay() : send({ x: BOLT.x, z: BOLT.z - 16 }, 20);
         const wet = stage.site.splashes.find(o => far(o) < 74), near = bears.filter(b => !b.dead && !b.home && far(b) < 95); if (state.flareAmmo > 0 && !rig.shield && (near.some(b => b.wind > 8) || wet)) return shields(); if (wet && !rig.shield) return flee(wet, 100);
         if (rig.sent && !bears.some(b => !b.home && Math.hypot(b.x - rig.post.x, b.z - rig.post.z) < 170)) return back(); if (!rig.sent && bears.filter(b => !b.home).length > 1 && nearest(bears) && far(nearest(bears)) > HAND.near) { const b = nearest(bears); if (far(b) < 200) return send(b, 40, stay()); }
         const o = left.sort((a, b) => far(a) - far(b))[0]; return hurl(o, 16, true, far(o) < 300 && far(o) > 120 ? stay() : go(o.x * 0.55, WALL.z - 215));

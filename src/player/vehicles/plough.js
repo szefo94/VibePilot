@@ -26,11 +26,11 @@ import { state } from '../../state.js';
 import { BLADE, truck } from '../../toybox/rooms/snowModels.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { plane } from '../plane.js';
-import { keepOut, newRide, roll, steerWheels } from './farmDrive.js';
+import { keepOut, newRide, roll, turnWheels, wheeled } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, HONK = 40, TURBO_FOR = 2.5 * TARGET_FPS, REACH = { close: 0.8, normal: 1, far: 1.3 }, POINTS = [[0, 36, 15], [0, 6, 17], [0, -20, 17]], EYE = { back: 150, up: 138, ahead: 78 };
 /** What he can do; what takes off his speed: the bare blade, a full wall before it, deep snow under the wheels, snow on the windscreen. Whatever comes together, `least` of it is left. */
-export const GEAR = Object.freeze({ speed: 2.35, back: 1.6, ease: 0.07, brake: 0.13, round: 35 }), DRAG = Object.freeze({ blade: 0.08, wall: 0.38, full: 32, deep: 0.45, caked: 0.25, least: 0.4 });
+export const GEAR = wheeled({ speed: 2.35, back: 1.6, ease: 0.07, brake: 0.13, steers: 19, fixed: -20, lock: 0.68 }), DRAG = Object.freeze({ blade: 0.08, wall: 0.38, full: 32, deep: 0.45, caked: 0.25, least: 0.4 });
 const WHITE = [0.96, 0.98, 1], SMOKE = [0.25, 0.25, 0.27];
 const near = (a, b, k, dt) => a + (b - a) * (1 - Math.pow(1 - k, dt)), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -67,7 +67,7 @@ function plough() {
             roll(t, GEAR, input, dt, { load: Math.min(1 - DRAG.least, wall + DRAG.deep * Math.min(1, deep / 26) + (rig.caked > 0 ? DRAG.caked : 0)), turbo: turbo > 0 });
             lift = near(lift, Math.min(9, deep * 0.3), 0.08, dt); work(dt);
             const v = Math.abs(t.v) / GEAR.speed; me.rev = near(me.rev, Math.min(1, Math.max(v, Math.abs(input.forward) * (0.7 + 0.3 * Math.min(1, rig.front / 20))) + (turbo > 0 ? 0.25 : 0)), 0.08, dt);
-            for (const w of m.wheels) w.rotation.x += t.v / w.r * dt; steerWheels(m.wheels, input.turn, dt); m.act(arm, shown); m.beacon.material.emissiveIntensity = Math.sin(performance.now() / 130) > 0.2 ? 1.1 : 0.1;
+            turnWheels(m.wheels, t, GEAR, dt); m.act(arm, shown); m.beacon.material.emissiveIntensity = Math.sin(performance.now() / 130) > 0.2 ? 1.1 : 0.1;
             shake += (0.5 + v) * dt; m.body.position.y = Math.sin(shake * 1.7) * 0.35; m.body.rotation.z = t.rate * 1.3 * v + Math.sin(shake * 0.9) * 0.02 * Math.min(1, deep / 14) * v; m.body.rotation.x = near(m.body.rotation.x, rig.front > 16 ? 0.025 : input.forward > 0 && v < 0.5 ? -0.03 : 0, 0.1, dt);
             if (Math.random() < (turbo > 0 ? 0.8 : 0.06 + 0.12 * me.rev) * dt) { _v.set(13, 62, -5).applyQuaternion(plane.quaternion).add(plane.position); emit(PUFF, _v.x, _v.y - RIDE, _v.z, { vx: (Math.random() - 0.5) * 6, vy: 20, vz: (Math.random() - 0.5) * 6, life: 1, s0: 2, s1: turbo > 0 ? 12 : 7, color: SMOKE, a: turbo > 0 ? 0.5 : 0.25 }); }
             if (rig.caked > 0 && Math.random() < 0.3 * dt) emit(PUFF, t.x + (Math.random() - 0.5) * 30, F + 44, t.z + (Math.random() - 0.5) * 30, { vy: -6, g: 40, life: 0.7, s0: 3, s1: 6, color: WHITE, a: 0.7 });

@@ -23,13 +23,13 @@ import { copilot } from '../../player/copilot/mode.js';
 import { field, hooves } from '../../player/vehicles/ram.js';
 import { KOSTEK, NOSE, ramModel } from '../../player/vehicles/ramModel.js';
 import { addShake } from '../../effects/shake.js';
-import { SPIN, STRONGEST, WEAKEST, advance, newLog, sightLine, strike } from '../../sim/billiards.js';
+import { LEAN, SPIN, STRONGEST, WEAKEST, advance, newLog, sightLine, stacked, strike } from '../../sim/billiards.js';
 import { LEVELS, think } from '../../sim/cueBot.js';
 import { baulk, begin, groupOf, judge, legal, mayPut, newGame, settle } from '../../sim/cueRules.js';
 import { state } from '../../state.js';
 import { bestOf } from '../catalog.js';
 import { banner } from '../hud.js';
-import { chalk, hoops, pressedBall } from './cueModels.js';
+import { FACE, chalk, hoops, pressedBall } from './cueModels.js';
 import { panel } from './cuePanel.js';
 import { RAIL, crateAt, parkOf, tableOf } from './cuePlace.js';
 import { ending, onNow, verdict } from './cueTexts.js';
@@ -57,7 +57,7 @@ function stepHop(o, dt) {
 /** How high a ram stands there: on the grass, up on a cushion, or on a ball. */
 function under(s, x, z) {
     const { a, b, r } = s.game.table, m = Math.max(Math.abs(x) - a, Math.abs(z) - b); let y = m > -20 && m < RAIL.w + 16 ? RAIL.h + 1 : 0;
-    for (const o of s.game.balls) if (o.id && !o.down && Math.hypot(o.x - x, o.z - z) < r + 17) y = Math.max(y, 1.8 * r);
+    for (const o of s.game.balls) if (o.id && !o.down && Math.hypot(o.x - x, o.z - z) < r + 17) y = Math.max(y, 1.8 * r + (o.h ?? 0) * FACE);
     return y;
 }
 /** Behind the white, looking along `angle`, `gap` between his brow and the ball. */
@@ -96,11 +96,11 @@ const level = run => { const best = bestOf(run.place)?.stars ?? 0, base = kids()
 /** A new game: everything back where it begins. */
 function deal(s, run) {
     for (const b of s.balls.values()) scene.remove(b.mesh); s.balls.clear(); s.falling.length = 0; s.crates = [0, 0];
-    s.level = level(run); s.game = newGame(s.kind, { first: 0, reds: clamp(Number(PARAMS.get('reds')) || 6, 1, 15) });
-    for (const o of s.game.balls) { const b = pressedBall(s.kind, o.id, s.game.table.r); b.show(o.x, o.z); scene.add(b.mesh); s.balls.set(o.id, b); }
+    s.level = level(run); s.game = newGame(s.kind, { first: 0, reds: clamp(Number(PARAMS.get('reds')) || 15, 1, 15) });
+    for (const o of s.game.balls) { const b = pressedBall(s.kind, o.id, s.game.table.r); if (o.base || o.set) b.lay(-Math.PI / 4 - LEAN); b.show(o.x, o.z, (o.h ?? 0) * FACE); scene.add(b.mesh); s.balls.set(o.id, b); }
     state.flareAmmo = state.flareMaxAmmo = ADVICE; s.wait = 0; s.over = null; s.done = false; s.shot = null; s.log = null; next(s);
 }
-const nearestOn = s => { const w = s.game.balls[0], on = legal(s.game); let best = null, d = Infinity; for (const o of s.game.balls) if (on.includes(o.id) && !o.down) { const q = Math.hypot(o.x - w.x, o.z - w.z); if (q < d) { d = q; best = o; } } return best; };
+const nearestOn = s => { const w = s.game.balls[0], on = legal(s.game); let best = null, d = Infinity; for (const o of s.game.balls) if (on.includes(o.id) && !o.down && !o.set) { const q = Math.hypot(o.x - w.x, o.z - w.z); if (q < d) { d = q; best = o; } } return best; };
 const towards = (s, o) => Math.atan2(o.x - s.game.balls[0].x, o.z - s.game.balls[0].z);
 
 /** The next turn begins. */
@@ -140,7 +140,7 @@ function carry(s, dt, input) {
     if (game.hand === 'D') { x = Math.min(x, d.x); const q = Math.hypot(x - d.x, z), k = Math.min(1, d.r / (q || 1)); x = d.x + (x - d.x) * k; z *= k; } else { x = clamp(x, r - a, a - r); z = clamp(z, r - b, b - r); }
     s.balls.get(0).roll((x - w.x) / dt, (z - w.z) / dt, dt); w.x = x; w.z = z; s.fits = mayPut(game, x, z);
     const lead = copilot() && s.advice; if (lead) { ponder(s); if (!s.advice.shot) return; const { put } = s.advice.shot; if (input.fire && put && mayPut(game, put.x, put.z)) { w.x = put.x; w.z = put.z; s.fits = true; } } // (whoever is helped finds a good place by pressing the key)
-    if (!input.fire) s.held = false; else if (!s.held || lead) { s.held = true; if (s.fits || game.breaks) { _playCue('land'); toAim(s); } else { _playCue('no'); banner('Not there', 'Another ball is in the way.'); } }
+    if (!input.fire) s.held = false; else if (!s.held || lead) { s.held = true; if (s.fits) { _playCue('land'); toAim(s); } else { _playCue('no'); banner('Not there', 'Another ball is in the way.'); } }
 }
 function aim(s, dt, input) {
     const quiet = copilot() ? 0 : 1; if (s.charge === null) {
@@ -162,7 +162,7 @@ function shoot(s, shot) { s.shot = shot; s.rush = 2.5; s.mode = 'push'; s.line.e
 function push(s, o, dt) {
     const { shot, game } = s, w = game.balls[0], { r } = game.table, sx = Math.sin(shot.angle), sz = Math.cos(shot.angle), v = shot.speed / STRONGEST;
     s.rush = Math.min(6 + 11 * v, s.rush + (0.55 + 0.75 * v) * dt); stand(s, o, shot.angle, Math.max(-3, s.gap - s.rush * dt), dt, spinName(shot.spin), { charge: 1, quick: 0.42 }); if (s.gap > -3) return;
-    s.butted = { x: w.x, z: w.z }; s.striker = game.turn; s.after = 0; strike(w, shot.angle, shot.speed, shot.spin); s.log = newLog(); s.acc = 0; s.ran = 0; s.mode = 'roll'; _playCue('hit', v); addShake(0.03 + 0.16 * v * v);
+    s.butted = { x: w.x, z: w.z }; s.striker = game.turn; s.after = 0; strike(w, shot.angle, shot.speed, shot.spin); s.log = newLog(); s.acc = 0; s.ran = 0; s.mode = 'roll'; s.fell = null; _playCue('hit', v); addShake(0.03 + 0.16 * v * v);
     const x = w.x - sx * r, z = w.z - sz * r; for (let i = 0; i < 6 + shot.speed * 0.6; i++) emit(PUFF, x, F + r, z, { vx: (Math.random() - 0.5) * 60, vy: Math.random() * 40, vz: (Math.random() - 0.5) * 60, life: 0.7, s0: 3, s1: 9, color: STRAW, a: 0.6, g: 40 });
     if (v > 0.5) for (let i = 0; i < 5; i++) emit(GLOW, x, F + r + 16, z, { vx: (Math.random() - 0.5) * 70, vy: 30 + Math.random() * 40, vz: (Math.random() - 0.5) * 70, life: 0.7, s0: 5, s1: 1, color: [1, 0.85, 0.4], a: 1, g: 50 }); // he sees stars
     s.leave = 26;
@@ -189,9 +189,11 @@ function rivalTurn(s, dt) {
 function roll(s, dt) {
     const { game, log } = s; s.acc = Math.min(4, s.acc + dt); let going = true;
     while (s.acc >= 1 && going) {
-        s.acc--; s.ran++; const down = log.potted.length, knocks = log.knocks, rails = log.rails; log.hardest = 0; log.thud = 0; going = advance(game.table, game.balls, log);
+        s.acc--; s.ran++; const down = log.potted.length, knocks = log.knocks, rails = log.rails, stood = stacked(game.balls), high = game.balls.filter(o => o.up && !o.down); log.hardest = 0; log.thud = 0; going = advance(game.table, game.balls, log);
         if (log.knocks > knocks) _playCue('knock', clamp(log.hardest / 20, 0.03, 1)); if (log.rails > rails) _playCue('rail', clamp(log.thud / 20, 0.03, 1));
-        for (const o of game.balls) if (!o.down) s.balls.get(o.id).roll(o.wx, o.wz, 1);
+        if (stood && !stacked(game.balls)) { s.fell = s.ran; _playCue('tumble'); addShake(0.12); }
+        for (const o of high) if (!o.up && !o.down) { _playCue('land'); for (let i = 0; i < 5; i++) emit(PUFF, o.x + (Math.random() - 0.5) * 40, F + 4, o.z + (Math.random() - 0.5) * 40, { vx: (Math.random() - 0.5) * 50, vy: 10 + Math.random() * 16, vz: (Math.random() - 0.5) * 50, life: 0.7, s0: 4, s1: 13, color: STRAW, a: 0.45 }); }
+        for (const o of game.balls) if (!o.down && !o.set) { const v = Math.hypot(o.vx, o.vz), k = o.up ? Math.max(1.4, 5 / (v || 1)) : 0; s.balls.get(o.id).roll(k ? o.vx * k : o.wx, k ? o.vz * k : o.wz, 1); } // (in the air they tumble)
         for (const id of log.potted.slice(down)) { const o = game.balls.find(q => q.id === id); s.falling.push({ o, b: s.balls.get(id), t: 0, x: o.x, z: o.z }); _playCue('pot'); sparkle(new THREE.Vector3(o.pocket.x, F + 12, o.pocket.z), STRAW, 14); }
     }
     if (!going && !s.falling.length) judged(s);
@@ -214,12 +216,12 @@ function draw(s, dt) {
     const { game } = s; for (let i = s.falling.length - 1; i >= 0; i--) { // down the pocket
         const f = s.falling[i], k = Math.min(1, (f.t += dt) / 20); f.b.show(f.x + (f.o.pocket.x - f.x) * Math.min(1, k * 2), f.z + (f.o.pocket.z - f.z) * Math.min(1, k * 2), -70 * k * k); if (k >= 1) { f.b.mesh.visible = false; s.falling.splice(i, 1); }
     }
-    const on = s.mode === 'roll' ? s.acc : 0; for (const o of game.balls) { if (o.down) continue; const b = s.balls.get(o.id); if (b.high > 0) { b.high = Math.max(0, b.high - 5 * dt); if (!b.high) _playCue('land'); } if (s.mode !== 'roll') b.roll(0, 0, dt); b.show(o.x + o.vx * on, o.z + o.vz * on, b.high ?? 0); }
+    const on = s.mode === 'roll' ? s.acc : 0; for (const o of game.balls) { if (o.down) continue; const b = s.balls.get(o.id); if (b.high > 0) { b.high = Math.max(0, b.high - 5 * dt); if (!b.high) _playCue('land'); } if (s.mode !== 'roll') b.roll(0, 0, dt); b.show(o.x + o.vx * on, o.z + o.vz * on, (b.high ?? 0) + (o.h ?? 0) * FACE); }
     if (game.turn === 1 && (s.mode === 'sight' || s.mode === 'push')) { if (s.mode === 'push') push(s, s.him, dt); } else if (s.him.k < 1) stepHop(s.him, dt); else if (s.striker === 1 && (s.mode === 'roll' || s.mode === 'said')) recoil(s, s.him, dt);
     const { rival, him, last } = s, gone = Math.hypot(him.x - last.x, him.z - last.z), fore = (him.x - last.x) * Math.sin(him.yaw) + (him.z - last.z) * Math.cos(him.yaw); last.x = him.x; last.z = him.z; if (s.mode === 'think' && him.k >= 1) him.pose.paw = true;
     rival.root.position.set(him.x, F + him.y, him.z); rival.root.rotation.y = him.yaw; rival.step(dt, him.pose.air || gone > 60 ? 0 : Math.sign(fore || 1) * gone, him.pose); if (!him.pose.air) s.clop = hooves(rival.beat, s.clop, him.x, him.y, him.z, gone / dt);
     // On the cloth: what may be hit, where the white will go, what the ball it meets will do
-    let k = 0; const mine = game.turn === 0 && (s.mode === 'aim' || s.mode === 'put'), his = game.turn === 1 && s.mode === 'sight' && s.him.k >= 1, beat = 1 + 0.07 * Math.sin(performance.now() / 190); if (mine) for (const id of legal(game)) { const o = game.balls.find(q => q.id === id); s.rings.set(k++, o.x, o.z, game.table.r * 1.42 * beat, 0xffffff); } s.rings.end(k);
+    let k = 0; const mine = game.turn === 0 && (s.mode === 'aim' || s.mode === 'put'), his = game.turn === 1 && s.mode === 'sight' && s.him.k >= 1, beat = 1 + 0.07 * Math.sin(performance.now() / 190); if (mine) for (const id of legal(game)) { const o = game.balls.find(q => q.id === id); if (!o.set) s.rings.set(k++, o.x, o.z, game.table.r * 1.42 * beat, 0xffffff); } s.rings.end(k);
     if (s.mode === 'put' && game.turn === 0) { const w = game.balls[0]; s.ghost.set(0, w.x, w.z, game.table.r * 1.7, s.fits ? 0x7fe08a : 0xff4a3a); s.ghost.end(1); }
     if ((mine && s.mode === 'aim' && s.me.k >= 1) || his) lines(s, his); else { s.line.end(0); if (s.mode !== 'put') s.ghost.end(0); }
 }
@@ -233,13 +235,14 @@ function lines(s, his) {
 }
 
 const _to = new THREE.Vector3(), _at = new THREE.Vector3();
-/** Behind the white while the player aims, near Kostek when he charges, over the whole table while balls run or he thinks; the ram's own when he walks about. */
+/** Behind the white while the player aims, near Kostek when he charges, at the pile when it is about to fall, over the whole table while balls run or he thinks; the ram's own when he walks about. */
 function film(s, dt, cam) {
     if (!s.game) return false; const { a, b } = s.game.table, w = s.game.balls[0], aims = s.game.turn === 0 && (s.mode === 'aim' || s.mode === 'push' || (s.mode === 'roll' && s.leave > 0)); if (s.leave > 0) s.leave -= dt;
     if (!aims && s.free > 0 && s.mode !== 'put') { s.eye.copy(cam.position); return false; }
-    let k = 0.07; if (aims) { s.far += (Math.max(0, s.gap - REST) - s.far) * ease(0.18, dt); const v = s.view, back = 215 + 170 * v - 150 * v * v + 0.8 * s.far, up = 74 + 560 * v ** 1.35 + 0.9 * s.me.y + 0.28 * s.far, on = 210 - 90 * v, sx = Math.sin(s.angle), sz = Math.cos(s.angle); _to.set(w.x - sx * back, F + up, w.z - sz * back); _at.set(w.x + sx * on, F + 12, w.z + sz * on); k = s.me.k < 1 ? 0.09 : 0.3; if (s.mode === 'roll') { _to.copy(s.eye); _at.copy(s.look); } }
-    else if (s.game.turn === 1 && ((s.mode === 'sight' && s.him.k >= 1) || s.mode === 'push' || (s.mode === 'roll' && s.leave > 0))) { // Kostek's charge, from beside and behind him
+    let k = 0.07; const heap = s.mode === 'roll' && s.game.breaks && s.ran - (s.fell ?? 60) < 80; if (aims && !(heap && s.ran > 5)) { s.far += (Math.max(0, s.gap - REST) - s.far) * ease(0.18, dt); const v = s.view, back = 215 + 170 * v - 150 * v * v + 0.8 * s.far, up = 74 + 560 * v ** 1.35 + 0.9 * s.me.y + 0.28 * s.far, on = 210 - 90 * v, sx = Math.sin(s.angle), sz = Math.cos(s.angle); _to.set(w.x - sx * back, F + up, w.z - sz * back); _at.set(w.x + sx * on, F + 12, w.z + sz * on); k = s.me.k < 1 ? 0.09 : 0.3; if (s.mode === 'roll') { _to.copy(s.eye); _at.copy(s.look); } }
+    else if (s.game.turn === 1 && ((s.mode === 'sight' && s.him.k >= 1) || s.mode === 'push' || (s.mode === 'roll' && s.leave > 0 && !heap))) { // Kostek's charge, from beside and behind him
         const q = (s.shot?.angle ?? s.angle) + 0.5, sx = Math.sin(q), sz = Math.cos(q); _to.set(w.x - sx * 330, F + 215, w.z - sz * 330); _at.set(w.x + Math.sin(q - 0.5) * 60, F + 10, w.z + Math.cos(q - 0.5) * 60); k = 0.055; if (s.mode === 'roll') { _to.copy(s.eye); _at.copy(s.look); }
+    } else if (heap) { _to.set(a / 2 - 330, F + 215, -210); _at.set(a / 2 + 60, F + 45, 0); k = 0.13; // the pile comes down
     } else { const wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, far = Math.max((a + 130) / wide + b * 0.55, (b + 260) / Math.tan(cam.fov * Math.PI / 360) * 0.86); _to.set(0, F + far * 0.8, -far * 0.62); _at.set(0, F, -b * 0.12); }
     s.eye.lerp(_to, ease(k, dt)); s.look.lerp(_at, ease(k * 1.2, dt)); cam.position.copy(s.eye); cam.lookAt(s.look); return true;
 }
@@ -265,7 +268,7 @@ export function frame(stage, { run, lose }) {
         done: () => s.done, goal: () => null, quiet: () => true, count: () => (s.kind === 'snooker' ? s.game.scores.join(' : ') : ''),
         note() {
             const { game } = s; if (s.over) return ''; if (game.turn === 1 && s.mode !== 'said') return s.mode === 'roll' ? 'Kostek has played. Hold [fire] to speed it up.' : 'Kostek is playing. You may walk about, or hold [fire] to speed it up.';
-            if (s.mode === 'put') return game.breaks ? 'Put the white anywhere in the D, then press [fire].' : 'Put the white where you like, then press [fire].'; if (s.mode !== 'aim') return '';
+            if (s.mode === 'put') return game.breaks && game.hand === 'D' ? 'Put the white anywhere in the D, then press [fire].' : 'Put the white where you like, then press [fire].'; if (s.mode !== 'aim') return '';
             return s.charge !== null ? 'Let go of [fire] when the run-up is as long as you want. Another key takes the shot back.' : onNow(game);
         },
         end() { s.panel.hide(); s.line.end(0); s.ghost.end(0); s.rings.end(0); }, cue: s,

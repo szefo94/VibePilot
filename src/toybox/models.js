@@ -208,7 +208,8 @@ export const balloonModel = color => model(`balloon${color}`, () => [p(ball(15, 
 
 // --- To pick up, and to fly through ---
 /** A game cartridge standing up, its label to the front. */
-export const cartridgeModel = i => model(`cartridge${i % 3}`, () => { const c = [0xff3d9a, 0x2fe0ff, 0xffd23a][i % 3]; return [p(box(30, 32, 6), 0x565a6c), p(box(24, 5, 6.6), 0x3a3d4b, 0, 13), p(box(22, 17, 1), c, 0, 1, 3.2), p(box(12, 3, 1.4), 0xffffff, 0, 5, 3.4), p(box(6, 6, 1.4), 0x1c1d26, 0, -2, 3.4), p(box(20, 4, 4), 0xe8b45a, 0, -17), ...[-10, -5, 0, 5, 10].map(x => p(box(1.6, 5, 4.6), 0x8a6a2a, x, -17))]; }, () => cartridgeLook(i));
+export const CARTRIDGE_COLORS = Object.freeze([0xff3d9a, 0x2fe0ff, 0xffd23a]);
+export const cartridgeModel = i => model(`cartridge${i % 3}`, () => { const c = CARTRIDGE_COLORS[i % 3]; return [p(box(30, 32, 6), 0x565a6c), p(box(24, 5, 6.6), 0x3a3d4b, 0, 13), p(box(22, 17, 1), c, 0, 1, 3.2), p(box(12, 3, 1.4), 0xffffff, 0, 5, 3.4), p(box(6, 6, 1.4), 0x1c1d26, 0, -2, 3.4), p(box(20, 4, 4), 0xe8b45a, 0, -17), ...[-10, -5, 0, 5, 10].map(x => p(box(1.6, 5, 4.6), 0x8a6a2a, x, -17))]; }, () => cartridgeLook(i));
 /** A hoop of radius 1 to fly through along z, striped; stages.js scales it. */
 export const hoopModel = () => model('hoop', () => Array.from({ length: 16 }, (_, i) => p(new THREE.TorusGeometry(1, 0.085, 8, 4, TAU / 16), i % 2 ? 0xffffff : 0xff5a4a, 0, 0, 0, { rz: i * TAU / 16 })), hoopLook);
 /** A jam jar with a cloth cap, the origin at its lid. */
