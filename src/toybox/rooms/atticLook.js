@@ -1,156 +1,195 @@
 /**
- * The attic as it stands in the storm: boards, rafters, chimney and everything the family could not throw away. What moves
- * or is switched on in the mission is in atticModels.js; the solids and the measures both follow are in atticMap.js. Every
- * material is lit by atticLight.js, so the room is as dark as its lamps are.
+ * The attic as it stands in the storm: boards, rafters, chimney and the furniture nobody could throw away. What lies about in it is in
+ * atticClutter.js, what moves by itself in atticThings.js, what is switched on in the mission in atticModels.js; the solids and the measures all
+ * of them follow are in atticMap.js. Every material is lit by atticLight.js, so the room is as dark as its lamps are.
  *
  *   buildAttic   (arena) => { group, blades: null }: the `build` of world/bedroom/index.js enterRoom
  *
+ * The parts go into lists by what they are made of: `wood` with a grain, `cloth` with a weave, `rough` (brick, clay, cardboard), `gloss` (brass,
+ * paint, china: the only ones that glint) and the flat pictures. Each list becomes two meshes, the west and the east half of the room, so that
+ * the half behind the plane is not drawn. What is not a solid lies flat, hangs on a wall or stands under the eaves, where nobody can fly.
  * Every y is measured from the floor. Nothing three.js is built when this module loads.
  */
-import { bake, kitMaterial, profile } from '../../core/meshkit.js';
-import { ball, block, canvasTexture, cloth, contactShadows, cushion, cyl, groundShade, inside, noise, put, sheet, speckle, star, stream, surface, tube } from '../../world/roomKit.js';
-import { ATTIC, BEAMS, HALF, OPENING, RIDGE } from './atticMap.js';
+import { groundLevel } from '../../config.js';
+import { kitMaterial, profile } from '../../core/meshkit.js';
+import { block, cloth, contactShadows, cyl, groundShade, inside, noise, put, sheet, stream, tube } from '../../world/roomKit.js';
+import { ball, clutter, cushion, lathe } from './atticClutter.js';
+import { ATTIC, BEAMS, HALF, OPENING, RIDGE, roofAt } from './atticMap.js';
 import { dress } from './atticLight.js';
+import { boards, carpet, cobweb, decals, floorboards, grit, pasted } from './atticPaint.js';
+import { bakeGrain, weave, woodGrain } from './grainKit.js';
 
-const TAU = Math.PI * 2, OAK = 0x9a6b40, DARK = 0x5a3d26, BRASS = 0xd9ae5a, IRON = 0x40454e, CREAM = 0xf0e2c4, RED = 0xb8402f, TEAL = 0x3f8a86, LEATHER = 0x7a4a2c;
-const lathe = (points, n = 24) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
+const TAU = Math.PI * 2, OAK = 0x96745a, DARK = 0x5f4636, PALE = 0xb8977a, BRASS = 0xae8238, IRON = 0x40454e, CREAM = 0xeee2c8, RED = 0xa83c30, TEAL = 0x3a7a78, LEATHER = 0x74482e;
+const matt = map => new THREE.MeshLambertMaterial({ map, vertexColors: true });
+
+/** A timber cut with an axe: its faces are not quite flat and its edges not quite straight. */
+function hewn(w, h, d, seed) {
+    const size = [w, h, d], g = new THREE.BoxGeometry(w, h, d, ...size.map(v => Math.max(1, Math.min(18, Math.round(v / 40))))), p = g.attributes.position, long = size.indexOf(Math.max(...size));
+    for (let i = 0; i < p.count; i++) for (let k = 0; k < 3; k++) if (k !== long) { const t = p.getComponent(i, long) * 0.021 + seed * 7.3; p.setComponent(i, k, p.getComponent(i, k) * (0.9 + 0.17 * noise(t, k * 5 + Math.sign(p.getComponent(i, k)) * 3)) + (noise(t * 0.5, k * 9 + 2) - 0.5) * 3); }
+    g.computeVertexNormals(); return g;
+}
 
 // --- Boards: floor, roof, gables ---
-function shell(group, wood, arena) {
-    const rnd = stream(23), W = HALF.x * 2, D = HALF.z * 2;
-    const planks = (hue, light, rows, gap) => (ctx, w, h) => {
-        const t = h / rows;
-        for (let j = 0; j < rows; j++) {
-            let x = -rnd(0, w * 0.5);
-            while (x < w) {
-                const len = rnd(w * 0.35, w * 0.7), l = rnd(light - 5, light + 5);
-                ctx.fillStyle = `hsl(${hue + rnd(-4, 4)}, 26%, ${l}%)`; ctx.fillRect(x, j * t, len, t);
-                for (let k = 0; k < 9; k++) { ctx.strokeStyle = `hsla(${hue - 6}, 40%, ${l * 0.6}%, 0.35)`; ctx.lineWidth = rnd(0.6, 2); const y = j * t + rnd(3, t - 3); ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x + len * 0.3, y + rnd(-5, 5), x + len * 0.7, y + rnd(-5, 5), x + len, y); ctx.stroke(); }
-                if (rnd() < 0.6) { const kx = x + rnd(20, len - 20), ky = j * t + t * rnd(0.3, 0.7); ctx.fillStyle = `hsl(${hue - 8}, 40%, ${l * 0.45}%)`; ctx.beginPath(); ctx.ellipse(kx, ky, rnd(4, 8), rnd(3, 5), 0, 0, TAU); ctx.fill(); }
-                ctx.fillStyle = gap; ctx.fillRect(x + len - 2, j * t, 3, t); ctx.fillStyle = 'rgba(20,14,10,0.8)'; for (const y of [0.25, 0.75]) { ctx.beginPath(); ctx.arc(x + len - 9, j * t + t * y, 2, 0, TAU); ctx.arc(x + 8, j * t + t * y, 2, 0, TAU); ctx.fill(); }
-                x += len;
-            }
-            ctx.fillStyle = gap; ctx.fillRect(0, j * t - 2, w, 4);
-        }
-        speckle(ctx, w, h, rnd, 1400, ['rgba(255,240,210,0.07)', 'rgba(0,0,0,0.12)'], 1, 5);
-    };
-    const floor = canvasTexture(1024, 1024, planks(30, 62, 10, 'rgba(18,12,8,0.9)'), [2, 1.5]), roof = canvasTexture(1024, 1024, planks(28, 50, 9, 'rgba(8,6,6,0.95)'), [2, 1]);
-    group.add(sheet(W, D, surface(floor, 0.75), 0, 0, 0));
-    const slope = HALF.z * Math.SQRT2, boards = surface(roof, 0.95);
-    group.add(sheet(W, slope, boards, 0, RIDGE - HALF.z / 2, -HALF.z / 2, { rx: Math.PI / 2 - Math.PI / 4 }));
+function shell(group, { wood, gloss }, arena) {
+    const W = HALF.x * 2, D = HALF.z * 2, plank = boards(), low = RIDGE - HALF.z, slope = HALF.z * Math.SQRT2, k = new THREE.Color();
+    /** Give a flat piece colours by where it is in the room: shade(x, y from the floor, z) → brightness, and how damp it is. */
+    const tint = (m, base, shade) => { m.updateMatrix(); const p = m.geometry.attributes.position, v = new THREE.Vector3(), col = []; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrix); const [l, damp = 0] = shade(v.x, v.y - groundLevel, v.z); k.set(base).multiplyScalar(l); col.push(k.r * (1 - 0.42 * damp), k.g * (1 - 0.36 * damp), k.b * (1 - 0.2 * damp)); } m.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); m.receiveShadow = true; group.add(m); return m; };
+    const plane = (w, h, material, x, y, z, turn) => { const m = sheet(w, h, material, x, y, z, turn); m.geometry.dispose(); m.geometry = new THREE.PlaneGeometry(w, h, Math.max(1, Math.round(w / 46)), Math.max(1, Math.round(h / 46))); return m; };
+    const ease = (v, a, b) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, blot = (d, r) => 1 - ease(d, r * 0.35, r), [sx, sy, sz] = ATTIC.skylight;
+    const puddle = [250, 418]; // (the roof leaks there; the bucket is in atticThings.js)
+    // Dust lies thick where nobody walks; the way from the hatch to the trunk is trodden clean
+    tint(plane(W, D, matt(floorboards()), 0, 0, 0), 0xffffff, (x, y, z) => { const edge = Math.min(ease(HALF.x - Math.abs(x), -10, 190), ease(HALF.z - Math.abs(z), -20, 180)); return [(0.5 + 0.5 * edge) * (0.84 + 0.3 * noise(x * 0.008 + 4, z * 0.008)), Math.max(0.9 * blot(Math.hypot(x - puddle[0], z - puddle[1]), 95), 0.5 * blot(Math.hypot(x - sx, (z - 170) * 1.3), 120))]; });
+    const rafters = (x, y, z) => { const up = Math.abs(z), damp = z > 0 ? Math.max(0.75 * blot(Math.hypot(x - sx - 20, (y - sy + 175) * 0.8), 150), 0.95 * blot(Math.hypot((x - puddle[0]) * 1.4, y - 240), 130)) : 0.8 * blot(Math.hypot(x - 420, y - 330), 120); return [(0.46 + 0.54 * ease(HALF.z - up, 0, 170)) * (0.8 + 0.4 * noise(x * 0.011 + 9, y * 0.013 + (z > 0 ? 5 : 0))) * (1 - 0.6 * blot(Math.hypot(x + 310, z + 70), 150)), damp]; };
+    const roof = matt(plank), lay = (m, w, h, x0 = 0, y0 = 0) => { const p = m.geometry.attributes.position, uv = m.geometry.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + x0) / w + 0.5, (p.getY(i) + y0) / h + 0.5); return m; };
+    tint(lay(plane(W, slope, roof, 0, RIDGE - HALF.z / 2, -HALF.z / 2, { rx: Math.PI / 4 }), 700, 520), 0xd9cfc6, rafters);
     // The slope at +z has the skylight's opening in it: four sheets round a hole, their boards running through; a lining as deep as the roof, and a frame
-    const [sx, sy, sz] = ATTIC.skylight, mid = HALF.z / 2, up = (mid - sz) * Math.SQRT2, X0 = sx - OPENING.x, X1 = sx + OPENING.x, Y0 = up - OPENING.slope, Y1 = up + OPENING.slope; // (`up`: the opening's middle, along the slope from the sheet's)
+    const mid = HALF.z / 2, up = (mid - sz) * Math.SQRT2, X0 = sx - OPENING.x, X1 = sx + OPENING.x, Y0 = up - OPENING.slope, Y1 = up + OPENING.slope; // (`up`: the opening's middle, along the slope from the sheet's)
     for (const [x0, x1, y0, y1] of [[-W / 2, X0, -slope / 2, slope / 2], [X1, W / 2, -slope / 2, slope / 2], [X0, X1, -slope / 2, Y0], [X0, X1, Y1, slope / 2]]) {
-        const m = sheet(x1 - x0, y1 - y0, boards, 0, RIDGE - mid, mid, { rx: Math.PI / 2 + Math.PI / 4 }), uv = m.geometry.attributes.uv; m.geometry.translate((x0 + x1) / 2, -(y0 + y1) / 2, 0); // (seen from below the sheet's own y runs down the slope)
-        for (let i = 0; i < uv.count; i++) uv.setXY(i, m.geometry.attributes.position.getX(i) / W + 0.5, m.geometry.attributes.position.getY(i) / slope + 0.5);
-        group.add(m);
+        const m = plane(x1 - x0, y1 - y0, roof, 0, RIDGE - mid, mid, { rx: Math.PI * 3 / 4 }); m.geometry.translate((x0 + x1) / 2, -(y0 + y1) / 2, 0); // (seen from below the sheet's own y runs down the slope)
+        tint(lay(m, 700, 520), 0xd9cfc6, rafters);
     }
-    const trim = (w, h, d, c, u, v, out) => wood.push(put(cushion(w, h, d, 2), c, sx + u, sy + (v + out) * Math.SQRT1_2, sz + (out - v) * Math.SQRT1_2, { rx: -Math.PI / 4 }));
+    const trim = (w, h, d, c, u, v, out) => (c === CREAM ? gloss : wood).push(put(cushion(w, h, d, 2), c, sx + u, sy + (v + out) * Math.SQRT1_2, sz + (out - v) * Math.SQRT1_2, { rx: -Math.PI / 4 }));
     for (const s of [-1, 1]) { trim(8, 2 * OPENING.slope + 16, 46, OAK, s * (OPENING.x + 4), 0, 20); trim(2 * OPENING.x + 16, 8, 46, OAK, 0, s * (OPENING.slope + 4), 20); trim(20, 2 * OPENING.slope + 44, 9, CREAM, s * (OPENING.x + 12), 0, -4); trim(2 * OPENING.x + 44, 20, 9, CREAM, 0, s * (OPENING.slope + 12), -4); }
-    // Gables: upright boards as a five-cornered sheet; the low walls under the eaves
-    const gable = canvasTexture(1024, 1024, planks(30, 54, 11, 'rgba(12,9,8,0.9)')), low = RIDGE - HALF.z;
+    // Gables: upright boards as a sheet cut to the roof; the low walls under the eaves
     for (const s of [-1, 1]) {
-        const g = new THREE.ShapeGeometry(new THREE.Shape([[-HALF.z, 0], [HALF.z, 0], [HALF.z, low], [0, RIDGE], [-HALF.z, low]].map(q => new THREE.Vector2(...q)))), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) / 700, uv.getX(i) / 700); gable.wrapS = gable.wrapT = THREE.RepeatWrapping;
-        const m = new THREE.Mesh(g, surface(gable, 0.95)); m.position.set(s * HALF.x, arena.floor, 0); m.rotation.y = -s * Math.PI / 2; group.add(m);
-        group.add(sheet(W, low, surface(gable, 0.95), 0, low / 2, s * HALF.z, { rx: 0, ry: s > 0 ? Math.PI : 0 }));
+        const g = new THREE.PlaneGeometry(D, RIDGE, 20, 14), p = g.attributes.position; g.translate(0, RIDGE / 2, 0);
+        for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) / RIDGE * roofAt(p.getX(i)));
+        const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getY(i) / 640, p.getX(i) / 560 + s * 0.23);
+        const m = new THREE.Mesh(g, roof); m.position.set(s * HALF.x, arena.floor, 0); m.rotation.y = -s * Math.PI / 2;
+        tint(m, 0xe6dacd, (x, y, z) => [(0.52 + 0.48 * Math.min(ease(HALF.z - Math.abs(z), 0, 150), ease(y, -40, 130), 0.35 + ease(roofAt(z) - y, 0, 130))) * (0.82 + 0.36 * noise(z * 0.012 + s * 9, y * 0.01)), 0.5 * blot(Math.hypot(z + s * 260, y - 170), 150)]);
+        tint(lay(plane(W, low, roof, 0, low / 2, s * HALF.z, { rx: 0, ry: s > 0 ? Math.PI : 0 }), 700, 520, 90, s * 60), 0xcfc4ba, (x, y) => [(0.5 + 0.4 * ease(y, -10, 90) * (1 - 0.5 * ease(y, 120, 190))) * (0.84 + 0.32 * noise(x * 0.012, s * 5))]);
+        wood.push(put(hewn(W, 16, 9, s + 3), DARK, 0, 8, s * (HALF.z - 5)), put(cushion(9, 15, D - 6, 2), DARK, s * (HALF.x - 5), 8, 0));
     }
-    // Rafters, purlins, ridge, collar beams with their pegs and braces
-    for (let x = -640; x <= 640; x += 160) for (const s of [-1, 1]) if (!(s > 0 && Math.abs(x - ATTIC.skylight[0]) < 105)) wood.push(put(block(18, slope, 26), OAK, x, RIDGE - HALF.z / 2 - 9, s * (HALF.z / 2 - 9), { rx: -s * Math.PI / 4 }));
-    for (const s of [-1, 1]) { wood.push(put(block(W, 20, 20), DARK, 0, low - 4, s * (HALF.z - 12))); wood.push(put(block(18, 160, 26), OAK, 20, 598, s * 60, { rx: -s * Math.PI / 4 })); }
-    wood.push(put(block(W, 34, 18), DARK, 0, RIDGE - 24, 0));
-    for (const x of BEAMS) { wood.push(put(block(20, 24, 452), OAK, x, 442, 0), put(block(12, 206, 14), OAK, x, 550, 0)); for (const s of [-1, 1]) { wood.push(put(block(11, 100, 12), DARK, x, 486, s * 44, { rx: s * 0.7 })); for (const k of [0, 1]) wood.push(put(cyl(3, 3, 26, 8), CREAM, x, 446 - k * 9, s * (196 + k * 8), { rz: Math.PI / 2 })); } }
+    // Rafters, purlins, ridge, collar beams with their pegs, braces and straps
+    let n = 0;
+    for (let x = -640; x <= 640; x += 160) for (const s of [-1, 1]) if (!(s > 0 && Math.abs(x - sx) < 105)) {
+        wood.push(put(hewn(18, slope, 25, n++), n % 3 ? OAK : 0x8a6a52, x, RIDGE - HALF.z / 2 - 9, s * (HALF.z / 2 - 9), { rx: -s * Math.PI / 4 }));
+        const at = inside(gloss, x, low + 6, s * (HALF.z - 24), { rx: -s * Math.PI / 4 }); at(block(21, 6, 29), IRON); for (const u of [-1, 1]) at(ball(2, 6), 0x7a7f88, u * 5, 0, -s * 15);
+    }
+    for (const s of [-1, 1]) { wood.push(put(hewn(W, 20, 20, 30 + s), DARK, 0, low - 4, s * (HALF.z - 12))); wood.push(put(hewn(18, 160, 26, 33 + s), OAK, 20, 598, s * 60, { rx: -s * Math.PI / 4 })); }
+    wood.push(put(hewn(W, 34, 18, 40), DARK, 0, RIDGE - 24, 0));
+    for (const x of BEAMS) {
+        wood.push(put(hewn(20, 24, 452, x), OAK, x, 442, 0), put(hewn(12, 206, 14, x + 1), OAK, x, 550, 0));
+        for (const s of [-1, 1]) {
+            wood.push(put(hewn(11, 100, 12, x + s), DARK, x, 486, s * 44, { rx: s * 0.7 })); for (const q of [0, 1]) wood.push(put(cyl(3, 3, 26, 8), PALE, x, 446 - q * 9, s * (196 + q * 8), { rz: Math.PI / 2 }));
+            for (const u of [-1, 1]) { gloss.push(put(block(1.6, 46, 9), IRON, x + u * 10.4, 462, s * 8)); for (const y of [446, 476]) gloss.push(put(ball(1.8, 6), 0x7a7f88, x + u * 11.4, y, s * 8)); }
+        }
+    }
     // Cobwebs in the corners
-    const web = canvasTexture(256, 256, (ctx, w) => { ctx.strokeStyle = 'rgba(235,240,250,0.75)'; ctx.lineWidth = 1.3; for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * w, Math.sin(a) * w); ctx.stroke(); } for (let r = 30; r < w; r += 26) { ctx.beginPath(); for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2, k = i * 2 + 1, b = (k / 12) * Math.PI / 2; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); if (i < 6) ctx.lineTo(Math.cos(b) * r * 0.9, Math.sin(b) * r * 0.9); } ctx.stroke(); } });
-    const webs = new THREE.MeshStandardMaterial({ map: web, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 1 });
-    for (const [x, y, z, ry, s] of [[-630, 430, -165, 0.8, 130], [640, 440, 150, -2.2, 120], [-250, 470, -36, 2.4, 80], [560, 400, -190, 2.8, 90]]) { const m = sheet(s, s, webs, x, y, z, { rx: 0, ry }); group.add(m); }
+    const webs = new THREE.MeshLambertMaterial({ map: cobweb(), transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    for (const [x, y, z, ry, s] of [[-630, 430, -165, 0.8, 130], [640, 440, 150, -2.2, 120], [-250, 470, -36, 2.4, 80], [560, 400, -190, 2.8, 90], [-650, 250, 380, 2.2, 110], [330, 250, -400, 0.4, 90]]) group.add(sheet(s, s, webs, x, y, z, { rx: 0, ry }));
     group.add(contactShadows(arena.solids.filter(s => s.plan !== false)));
 }
 
-/** Bricks laid one by one, the mortar behind them. */
-function chimney(matt) {
-    const rnd = stream(5), x = -310, z = -70; matt.push(put(block(112, 660, 112), 0x8d857a, x, 330, z));
-    for (let j = 0; j < 32; j++) for (let f = 0; f < 4; f++) for (let i = 0; i < 3; i++) {
-        const u = -40 + i * 40 + (j % 2 ? 10 : -10), a = f * Math.PI / 2, w = Math.min(37, 60 - Math.abs(u) + 18); if (rnd() < 0.02) continue;
-        const c = new THREE.Color().setHSL(0.03 + rnd(-0.01, 0.015), 0.42, rnd(0.3, 0.42)), out = 57 + rnd(-0.8, 1.6);
-        matt.push(put(new THREE.BoxGeometry(w, 17, 6), c, x + Math.cos(a) * u + Math.sin(a) * out, 10 + j * 20, z - Math.sin(a) * u + Math.cos(a) * out, { ry: a }));
+/** Bricks laid one by one, no two of a colour, the mortar behind them; soot where the pipe of a stove once went in. */
+function chimney({ rough, gloss }) {
+    const rnd = stream(5), x = -310, z = -70, c = new THREE.Color(); rough.push(put(block(110, 660, 110), 0x9b9388, x, 330, z));
+    for (let j = 0; j < 32; j++) for (let f = 0; f < 4; f++) for (let i = 0; i < 4; i++) {
+        const odd = (j + f) % 2, cuts = odd ? [-59, -29, 1, 31, 59] : [-59, -44, -14, 16, 59], a = cuts[i] + 1.6, b = Math.min(cuts[i + 1], 59) - 1.6, u = (a + b) / 2, turn = f * Math.PI / 2; if (rnd() < 0.015) continue;
+        const soot = f === 1 ? Math.max(0, 1 - Math.hypot(u, 10 + j * 20 - 400) / 120) : 0; c.setHSL(0.025 + rnd(-0.012, 0.022), rnd(0.3, 0.46), rnd(0.27, 0.43) * (1 - 0.75 * soot)); if (rnd() < 0.08) c.setHSL(0.08, 0.16, 0.42 * (1 - 0.7 * soot)); const out = 56.4 + rnd(-1, 1.8);
+        rough.push(put(new THREE.BoxGeometry(b - a, 16.6, 6), c.getHex(), x + Math.cos(turn) * u + Math.sin(turn) * out, 10 + j * 20, z - Math.sin(turn) * u + Math.cos(turn) * out, { ry: turn, rz: rnd(-0.012, 0.012) }));
     }
-    const at = inside(matt, x + 61, 120, z, { ry: Math.PI / 2 }); at(cyl(26, 26, 6, 24), IRON, 0, 0, 0, { rx: Math.PI / 2 }); at(new THREE.TorusGeometry(26, 3, 8, 24), BRASS, 0, 0, 3); at(cushion(22, 5, 5, 2), BRASS, 0, 0, 6); // the soot door
+    const at = inside(gloss, x + 60, 120, z, { ry: Math.PI / 2 }); at(cushion(66, 74, 5, 3), IRON); at(cushion(54, 62, 7, 3), 0x2c3036); for (const s of [-1, 1]) { at(cyl(3, 3, 16, 10), BRASS, -31, s * 20, 4); at(cushion(48, 4, 9, 1.4), 0x4b515b, 0, s * 16, 0); } at(cushion(5, 22, 6, 2), BRASS, 20, 0, 5); // the soot door
+    const pipe = inside(gloss, x + 60, 400, z, { ry: Math.PI / 2 }); pipe(cyl(23, 23, 5, 28), 0x4b515b, 0, 0, 0, { rx: Math.PI / 2 }); pipe(cyl(19, 21, 5, 28), 0x33383f, 0, 0, 3, { rx: Math.PI / 2 }); pipe(ball(4, 10), BRASS, 0, 0, 7);
 }
 
-function trunk(wood, matt) {
-    const at = inside(wood, -560, 0, 170, { ry: Math.PI / 2 }), m = inside(matt, -560, 0, 170, { ry: Math.PI / 2 });
-    at(cushion(270, 108, 138, 6), LEATHER, 0, 56, 0); m(profile(Array.from({ length: 13 }, (_, i) => [Math.cos(i / 12 * Math.PI) * 70, Math.sin(i / 12 * Math.PI) * 58]), 268, 2), 0x8a5834, 0, 114, 0, { ry: Math.PI / 2 });
-    for (const x of [-100, -34, 34, 100]) { at(cushion(15, 112, 144, 3), OAK, x, 56, 0); for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI; at(cushion(15, 5, 20, 2), OAK, x, 114 + Math.sin(a) * 60, Math.cos(a) * 72, { rx: a - Math.PI / 2 }); } }
-    for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) for (const y of [10, 102]) { m(cushion(22, 22, 22, 5), BRASS, sx * 126, y, sz * 60); m(ball(3, 8), 0xf3d48c, sx * 126, y, sz * 72); }
-    m(cushion(34, 40, 8, 3), BRASS, 0, 104, 72); m(cyl(4, 4, 6, 10), IRON, 0, 98, 77, { rx: Math.PI / 2 }); for (const s of [-1, 1]) m(tube([[s * 136, 80, -26], [s * 148, 62, -18], [s * 148, 62, 18], [s * 136, 80, 26]], 5, 14), DARK);
-    for (const [x, y, c, r] of [[-66, 60, TEAL, 0.1], [66, 44, 0xd9a93a, -0.2], [62, 78, RED, 0.12]]) m(cushion(46, 28, 2, 1), c, x, y, 71, { rz: r }); // stickers of old journeys
+function trunk({ wood, rough, gloss, flat }) {
+    const turn = { ry: Math.PI / 2 }, w = inside(wood, -560, 0, 170, turn), m = inside(rough, -560, 0, 170, turn), g = inside(gloss, -560, 0, 170, turn), stick = pasted(flat, -560, 0, 170, turn);
+    m(cushion(266, 106, 136, 5), LEATHER, 0, 56, 0); m(profile(Array.from({ length: 21 }, (_, i) => [Math.cos(i / 20 * Math.PI) * 69, Math.sin(i / 20 * Math.PI) * 57]), 266, 1.5), 0x835235, 0, 114, 0, turn);
+    for (const y of [6, 107]) for (const s of [-1, 1]) w(cushion(272, 11, 5, 2), DARK, 0, y, s * 69);
+    for (const x of [-100, -34, 34, 100]) {
+        for (const s of [-1, 1]) w(cushion(16, 104, 6, 2), OAK, x, 56, s * 69); for (let i = 0; i < 14; i++) { const a = (i + 0.5) / 14 * Math.PI; w(cushion(16, 5, 18, 2), OAK, x, 114 + Math.sin(a) * 59, Math.cos(a) * 71, { rx: a - Math.PI / 2 }); if (i % 2) g(ball(2.2, 8), BRASS, x, 114 + Math.sin(a) * 62, Math.cos(a) * 74); }
+        for (const y of [18, 40, 74, 96]) g(ball(2.4, 8), BRASS, x, y, 72.6);
+    }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [11, 101]) { g(cushion(26, 22, 24, 4), BRASS, sx * 124, y, sz * 59); for (const [a, b] of [[-6, -5], [6, 5]]) g(ball(2, 8), 0xf0d08a, sx * 124 + a, y + b, sz * 72); }
+    g(cushion(38, 44, 7, 3), BRASS, 0, 104, 72); g(cushion(28, 34, 9, 3), 0x8f6a2c, 0, 104, 73); g(cyl(4.5, 4.5, 4, 14), 0x1c1a18, 0, 103, 78, { rx: Math.PI / 2 }); g(cushion(3, 9, 4, 1), 0x1c1a18, 0, 97, 77); g(cushion(20, 24, 6, 3), BRASS, 0, 128, 71, { rx: -0.2 }); // the lock and its hasp
+    for (const s of [-1, 1]) { g(tube([[s * 134, 82, -30], [s * 150, 66, -18], [s * 150, 66, 18], [s * 134, 82, 30]], 5, 16, 8), DARK); for (const q of [-1, 1]) g(cushion(5, 18, 12, 2), BRASS, s * 135, 82, q * 30); }
+    stick('paris', 44, 44, -67, 62, 69.6, { rz: 0.15 }); stick('liner', 40, 40, 68, 44, 69.6, { rz: -0.2 }); stick('air', 34, 34, 60, 80, 69.7, { rz: 0.1 }); stick('fragile', 40, 18, -67, 28, 69.7, { rz: -0.06 }); stick('roma', 40, 40, 134.4, 40, 22, { ry: Math.PI / 2, rz: 0.3 }); stick('liner', 38, 38, -134.4, 40, -14, { ry: -Math.PI / 2, rz: -0.2 });
 }
-function wardrobe(wood, matt) {
-    const at = inside(wood, -640, 0, -170, { ry: Math.PI / 2 }), m = inside(matt, -640, 0, -170, { ry: Math.PI / 2 });
-    at(block(164, 296, 100), DARK, 0, 166, 0); at(cushion(178, 16, 116, 4), OAK, 0, 318, 0); at(cushion(174, 18, 112, 4), OAK, 0, 12, 0);
-    for (const s of [-1, 1]) { at(cushion(76, 272, 8, 3), OAK, s * 40, 168, 52); for (const y of [104, 236]) { at(cushion(54, 110, 6, 3), DARK, s * 40, y, 55); at(cushion(42, 98, 6, 3), 0xa97a4c, s * 40, y, 57); } m(ball(5), BRASS, s * 8, 168, 60); m(tube([[s * 8, 160, 58], [s * 8, 150, 62], [s * 8, 142, 58]], 1.6, 8), BRASS); }
-    at(profile([[-60, 0], [-40, 18], [0, 30], [40, 18], [60, 0]], 8, 2), OAK, 0, 322, 40); m(cushion(60, 46, 4, 2), 0xd7d0c0, -46, 206, 62, { rz: 0.06 });
+function wardrobe({ wood, gloss, flat }) {
+    const turn = { ry: Math.PI / 2 }, w = inside(wood, -640, 0, -170, turn), g = inside(gloss, -640, 0, -170, turn), stick = pasted(flat, -640, 0, -170, turn), WAL = 0x7a5540, LIGHT = 0xa37a58;
+    w(block(162, 290, 98), DARK, 0, 163, 0); for (const [y, h, a] of [[314, 8, 170], [322, 9, 178]]) w(cushion(a, h, 104 + (a - 162), 3), WAL, 0, y, 0); for (const [y, a] of [[8, 174], [20, 168]]) w(cushion(a, 14, 104 + a - 162, 4), WAL, 0, y, 0);
+    for (const s of [-1, 1]) {
+        w(cushion(76, 268, 7, 2.4), WAL, s * 39.5, 168, 51); w(lathe([[4, 0], [6, 8], [4, 16], [5, 130], [4, 250], [7, 262], [5, 272]], 12), LIGHT, s * 80, 30, 52);
+        for (const [y, h] of [[86, 86], [252, 74]]) { w(cushion(58, h, 5, 2), DARK, s * 39.5, y, 53); w(cushion(48, h - 10, 6, 5), LIGHT, s * 39.5, y, 54); }
+        g(cushion(9, 24, 3, 1.4), BRASS, s * 8, 170, 55); g(ball(4.4, 12), BRASS, s * 8, 174, 60); g(new THREE.TorusGeometry(6, 1.3, 6, 18), BRASS, s * 8, 165, 58);
+        g(new THREE.TorusGeometry(24, 2.6, 8, 28), BRASS, s * 39.5, 172, 55, { sy: 1.35 }); stick('glass', 40, 58, s * 39.5, 172, 55.4); // blind old mirrors
+    }
+    w(profile([[-62, 0], [-58, 12], [-34, 14], [-22, 28], [0, 33], [22, 28], [34, 14], [58, 12], [62, 0]], 7, 2), WAL, 0, 326, 44); g(ball(7, 14), BRASS, 0, 340, 49, { sz: 0.5 }); for (const s of [-1, 1]) w(tube([[s * 10, 334, 50], [s * 24, 340, 50], [s * 34, 332, 50], [s * 26, 330, 50]], 2, 14, 6), LIGHT);
+    stick('letter', 34, 23, -55, 206, 56.4, { rz: 0.1 });
 }
-function gramophone(wood, matt) {
-    const at = inside(wood, -480, 0, -370, { ry: 0.3 }), m = inside(matt, -480, 0, -370, { ry: 0.3 });
-    for (const a of [-1, 1]) for (const b of [-1, 1]) at(lathe([[0, 0], [5, 0], [7, 14], [4, 26], [7, 60], [5, 76]], 12), DARK, a * 38, 0, b * 34); at(cushion(98, 8, 88, 3), OAK, 0, 78, 0); at(cushion(74, 30, 66, 4), LEATHER, 0, 97, 0);
-    m(cyl(28, 28, 4, 32), 0x15161a, 0, 114, 0); m(cyl(9, 9, 4.6, 20), RED, 0, 114, 0); m(tube([[30, 112, -26], [30, 128, -26], [26, 134, -12], [14, 120, 4]], 3, 16), BRASS); m(tube([[36, 98, 10], [50, 98, 10], [52, 84, 10], [62, 84, 10]], 2.4, 12), IRON);
-    m(tube([[24, 132, -26], [10, 160, -34], [-6, 176, -20]], 6, 16, 10), BRASS); const horn = lathe([[6, 0], [9, 20], [18, 42], [34, 58], [54, 66]], 8); m(horn, BRASS, -6, 174, -22, { rx: 0.9, rz: 0.3 });
+function gramophone({ wood, gloss }) {
+    const w = inside(wood, -480, 0, -370, { ry: 0.3 }), g = inside(gloss, -480, 0, -370, { ry: 0.3 });
+    for (const a of [-1, 1]) for (const b of [-1, 1]) w(lathe([[0, 0], [5, 0], [7, 14], [4, 26], [7, 60], [5, 76]], 14), DARK, a * 38, 0, b * 34);
+    w(cushion(100, 7, 90, 2.6), OAK, 0, 77, 0); w(cushion(84, 9, 74, 2), DARK, 0, 69, 0); w(cushion(80, 6, 72, 2.6), 0x7a5540, 0, 84, 0); w(cushion(74, 24, 66, 3), LEATHER, 0, 97, 0); w(cushion(78, 5, 70, 2), 0x7a5540, 0, 111, 0);
+    g(cushion(38, 13, 2, 1), BRASS, 0, 97, 33.4); for (let i = 0; i < 7; i++) g(cushion(2.4, 9, 3, 0.8), 0x33383f, -15 + i * 5, 97, 33.6); for (const s of [-1, 1]) g(cushion(9, 9, 9, 2), BRASS, s * 34, 88, 30);
+    g(tube([[24, 114, -26], [24, 130, -26], [22, 133, -14], [15, 121, 6]], 2.6, 18, 8), BRASS); g(cyl(6, 6, 4, 16), BRASS, 14, 120, 8, { rz: 1.3 }); g(tube([[36, 98, 10], [50, 98, 10], [52, 84, 10], [62, 84, 10]], 2.4, 12), IRON); g(cyl(4, 4, 14, 12), DARK, 66, 84, 10, { rz: Math.PI / 2 });
+    g(tube([[24, 132, -26], [10, 160, -34], [-6, 176, -20]], 6, 18, 12), BRASS); // the horn: a flower of ten petals, dark in its throat
+    const horn = []; for (let j = 0; j <= 14; j++) horn.push([5 + 52 * (j / 14) ** 2.1, 66 * (j / 14) ** 0.9]); const geo = lathe(horn, 40), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), r = Math.hypot(p.getX(i), p.getZ(i)), k = 1 + 0.1 * (Math.abs(Math.cos(a * 5)) - 0.5) * Math.min(1, r / 30); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } geo.computeVertexNormals();
+    g(geo, 0xa67a34, -6, 174, -22, { rx: 0.9, rz: 0.3 });
 }
-/** The standing lamp's foot, the dress form, the horse, the clock. */
-function standing(wood, matt) {
-    const [lx, , lz] = ATTIC.lamps[1].at; matt.push(put(lathe([[0, 0], [34, 0], [36, 6], [22, 12], [8, 18], [5, 40], [8, 60], [4, 70], [4, 160], [8, 170], [4, 180], [4, 236]], 24), BRASS, lx, 0, lz));
-    const f = inside(matt, 210, 0, -260, { ry: 0.5 }); for (let i = 0; i < 3; i++) f(tube([[0, 24, 0], [Math.cos(i * 2.1) * 26, 16, Math.sin(i * 2.1) * 26], [Math.cos(i * 2.1) * 42, 3, Math.sin(i * 2.1) * 42]], 5, 10), DARK); f(cyl(5, 5, 120, 12), DARK, 0, 74, 0);
-    f(lathe([[0, 126], [38, 126], [43, 140], [38, 172], [27, 196], [34, 222], [38, 246], [30, 268], [13, 280], [11, 294], [0, 296]], 32), 0xb98a72, 0, 0, 0, { sz: 0.76 }); f(ball(9), DARK, 0, 302, 0); f(tube([[-34, 256, 6], [-16, 236, 28], [0, 220, 30]], 2, 12), 0xf2cf3a); f(tube([[34, 256, 6], [16, 236, 28], [4, 206, 26], [6, 176, 30]], 2, 14), 0xf2cf3a); // a tape measure round its neck
-    for (let i = 0; i < 9; i++) { const a = -1 + i * 0.25; f(ball(2.2, 6), [RED, TEAL, CREAM][i % 3], Math.sin(a) * 36, 238 + (i % 3) * 5, Math.cos(a) * 28); }
-    const h = inside(wood, 270, 0, 260, { ry: 2.7 }), m = inside(matt, 270, 0, 260, { ry: 2.7 });
-    for (const s of [-1, 1]) { h(tube([[s * 26, 26, -98], [s * 26, 9, -50], [s * 26, 6, 0], [s * 26, 9, 50], [s * 26, 26, 98]], 6, 24), RED); for (const z of [-46, 44]) h(tube([[s * 18, 74, z * 0.8], [s * 23, 40, z * 1.1], [s * 26, 12, z * 1.2]], 8, 10, 8), CREAM); } for (const z of [-40, 40]) h(cushion(56, 8, 12, 3), RED, 0, 14, z);
-    h(ball(30, 18), CREAM, 0, 92, 0, { sz: 1.85, sy: 0.95 }); h(tube([[0, 104, 36], [0, 134, 56], [0, 158, 66]], 17, 12, 12), CREAM); h(ball(16, 14), CREAM, 0, 160, 78, { sz: 1.7, rx: 0.5 }); h(ball(10, 12), 0xd9b38c, 0, 146, 98);
-    for (const s of [-1, 1]) { m(new THREE.ConeGeometry(5, 15, 8), CREAM, s * 8, 180, 64); m(ball(3), 0x15171a, s * 13, 164, 82); m(tube([[s * 12, 150, 92], [s * 17, 126, 60], [s * 12, 118, 30]], 1.8, 10), RED); }
-    for (let i = 0; i < 12; i++) m(cushion(7, 24, 12, 3), DARK, 0, 176 - i * 6, 58 - i * 3.6, { rx: -0.6 - i * 0.05, rz: i % 2 ? 0.25 : -0.25 }); for (let i = 0; i < 6; i++) m(tube([[0, 100, -52], [i * 3 - 7, 92, -72], [i * 4 - 10, 50, -78]], 3, 10), DARK); m(cushion(50, 12, 46, 5, 3), RED, 0, 120, -4); m(cushion(62, 26, 34, 4), TEAL, 0, 104, -4);
-    const c = inside(wood, 652, 0, 90, { ry: -Math.PI / 2 }), k = inside(matt, 652, 0, 90, { ry: -Math.PI / 2 });
-    c(cushion(84, 90, 76, 4), DARK, 0, 45, 0); c(block(62, 180, 60), OAK, 0, 176, 0); c(cushion(86, 100, 76, 4), DARK, 0, 316, 0); c(profile([[-46, 0], [-34, 14], [-10, 22], [0, 12], [10, 22], [34, 14], [46, 0]], 70, 2), OAK, 0, 366, 0); c(cushion(66, 60, 4, 2), 0xa97a4c, 0, 46, 38);
-    k(cushion(44, 150, 3, 1), 0x1c2430, 0, 176, 31); k(cyl(36, 36, 4, 36), CREAM, 0, 318, 39, { rx: Math.PI / 2 }); k(new THREE.TorusGeometry(36, 3, 8, 36), BRASS, 0, 318, 41); for (let i = 0; i < 12; i++) k(cushion(3, i % 3 ? 6 : 10, 2, 1), 0x15171a, Math.sin(i * TAU / 12) * 29, 318 + Math.cos(i * TAU / 12) * 29, 42, { rz: -i * TAU / 12 });
-    k(cushion(3.6, 26, 2, 1), 0x15171a, 0, 330, 43); k(cushion(4, 18, 2, 1), 0x15171a, -7, 322, 43, { rz: 1.1 }); k(cyl(1.6, 1.6, 100, 6), BRASS, 5, 190, 34, { rz: 0.09 }); k(cyl(15, 15, 4, 24), BRASS, 10, 138, 35, { rx: Math.PI / 2 }); for (const s of [-1, 1]) k(cyl(5, 5, 30, 12), BRASS, s * 13, 206 - s * 12, 34);
+/** The standing lamp's foot, the dress form, the horse, the clock (its hands and pendulum are in atticThings.js). */
+function standing({ wood, cloth: fabric, rough, gloss, flat }) {
+    const [lx, , lz] = ATTIC.lamps[1].at; gloss.push(put(lathe([[0, 0], [34, 0], [36, 5], [30, 9], [18, 11], [9, 18], [5, 34], [9, 46], [11, 54], [8, 62], [4, 70], [3.6, 156], [8, 162], [9, 169], [7, 176], [3.6, 182], [3.6, 236]], 28), BRASS, lx, 0, lz)); for (let i = 0; i < 3; i++) gloss.push(put(ball(7, 12), 0x8f6a2c, lx + Math.cos(i * TAU / 3) * 30, 5, lz + Math.sin(i * TAU / 3) * 30));
+    const f = inside(gloss, 210, 0, -260, { ry: 0.5 }), l = inside(fabric, 210, 0, -260, { ry: 0.5 }); for (let i = 0; i < 3; i++) { f(tube([[0, 28, 0], [Math.cos(i * 2.1) * 20, 26, Math.sin(i * 2.1) * 20], [Math.cos(i * 2.1) * 34, 12, Math.sin(i * 2.1) * 34], [Math.cos(i * 2.1) * 44, 4, Math.sin(i * 2.1) * 44]], 4.6, 14, 8), DARK); f(ball(5, 10), DARK, Math.cos(i * 2.1) * 44, 4, Math.sin(i * 2.1) * 44); } f(lathe([[5, 0], [5, 40], [8, 46], [5, 52], [5, 104], [9, 110], [9, 118], [36, 124]], 16), DARK, 0, 14, 0);
+    const body = [[0, 126], [38, 126], [42, 134], [43, 146], [38, 172], [30, 188], [27, 198], [30, 212], [36, 230], [38, 246], [36, 258], [30, 268], [18, 276], [12, 281], [11, 294], [0, 296]]; l(lathe(body, 40), 0xa88470, 0, 0, 0, { sz: 0.76 });
+    for (const a of [0, 0.9, Math.PI - 0.9, Math.PI, -0.9, 0.9 - Math.PI]) l(tube(body.slice(1, 14).map(([r, y]) => [Math.sin(a) * (r + 0.4), y, Math.cos(a) * (r + 0.4) * 0.76]), 0.8, 30, 4), 0x6f4c40); // its seams
+    f(lathe([[13, 0], [13, 4], [6, 8], [4, 14], [8, 20], [5, 27], [0, 29]], 18), DARK, 0, 292, 0); f(tube([[-34, 256, 6], [-22, 246, 24], [-8, 232, 30], [2, 212, 29]], 1.8, 16), 0xe0bd3a); f(tube([[34, 256, 6], [20, 246, 24], [8, 226, 29], [10, 176, 32], [12, 150, 36]], 1.8, 20), 0xe0bd3a); // a tape measure round its neck
+    for (let i = 0; i < 11; i++) { const a = -1 + i * 0.2; f(ball(1.7, 6), [RED, TEAL, CREAM, BRASS][i % 4], Math.sin(a) * 38.4, 240 + (i % 3) * 5, Math.cos(a) * 29.4); } l(cloth(12, 8, (u, v) => { const a = (u - 0.5) * 1.5; return [210 + Math.sin(a + 0.5) * (43 + 6 * v), 200 - v * 62 - Math.sin(u * 9) * 3, -260 + Math.cos(a + 0.5) * (34 + 8 * v)]; }, (u, v) => (v > 0.86 ? [0.75, 0.68, 0.5] : [0.09, 0.2, 0.22])).geo.translate(-210, -groundLevel, 260), null); // a sash pinned on it
+    horse({ wood, rough, gloss, fabric });
+    const turn = { ry: -Math.PI / 2 }, c = inside(wood, 652, 0, 90, turn), k = inside(gloss, 652, 0, 90, turn), stick = pasted(flat, 652, 0, 90, turn), WAL = 0x6a4636;
+    c(cushion(84, 86, 74, 3), WAL, 0, 47, 0); for (const y of [6, 92]) c(cushion(88, 10, 78, 3), DARK, 0, y, 0); c(block(62, 172, 58), WAL, 0, 180, 0); for (const y of [262, 268]) c(cushion(74 + (y - 262) * 2, 7, 68 + (y - 262), 2), DARK, 0, y, 0); c(cushion(84, 92, 72, 3), WAL, 0, 318, 0); for (const y of [364, 371]) c(cushion(88 + (y - 364), 7, 78, 2), DARK, 0, y, 0);
+    for (const s of [-1, 1]) { c(profile([[0, 0], [s * 44, 0], [s * 44, 5], [s * 34, 18], [s * 16, 21], [s * 8, 12], [s * 9, 6], [0, 4]], 66, 2), WAL, 0, 372, 0); c(lathe([[4, 0], [3, 5], [3, 76], [4, 82]], 10), OAK, s * 40, 278, 37); c(lathe([[3, 0], [4, 8], [3, 14], [3, 150], [4, 160]], 10), OAK, s * 29, 98, 30); k(ball(5, 12), BRASS, s * 38, 388, 0); } k(lathe([[4, 0], [6, 6], [3, 12], [0, 20]], 12), BRASS, 0, 378, 10);
+    c(cushion(64, 58, 4, 2), 0x8f6a4c, 0, 48, 37); c(cushion(48, 42, 5, 4), 0xa37a58, 0, 48, 38); k(cushion(46, 148, 3, 1), 0x161c24, 0, 180, 29); for (const s of [-1, 1]) { k(cushion(4, 152, 5, 1.4), BRASS, s * 24, 180, 30); k(cushion(52, 4, 5, 1.4), BRASS, 0, 180 + s * 75, 30); } k(ball(2.6, 10), BRASS, 19, 180, 32);
+    k(cushion(76, 78, 3, 1), 0x8f6a2c, 0, 318, 36); k(new THREE.TorusGeometry(35.5, 2.6, 10, 44), BRASS, 0, 318, 39); stick('clock', 72, 72, 0, 318, 38.4); for (const a of [-1, 1]) for (const b of [-1, 1]) k(ball(4, 8), 0xf0d08a, a * 32, 318 + b * 33, 37.6, { sz: 0.4 });
+    for (const s of [-1, 1]) { k(cyl(4.6, 4.6, 30, 16), BRASS, s * 14, 204 - s * 14, 34); k(cyl(0.5, 0.5, 46 + s * 14, 5), BRASS, s * 14, 242 - s * 7, 34); }
 }
-/** What came up here in boxes, and what was laid on top. */
-function boxes(wood, matt) {
-    const carton = (x, y, z, w, h, d, ry, tape) => { const at = inside(matt, x, y, z, { ry }); at(cushion(w, h, d, 2), 0xb58a58, 0, h / 2, 0); at(cushion(w + 1, h * 0.99, 15, 1), tape, 0, h / 2, 0); at(cushion(30, 22, 2, 1), CREAM, w * 0.24, h * 0.62, d / 2); at(cushion(20, 3, 2.6, 1), 0x2a2d33, w * 0.24, h * 0.66, d / 2); return at; };
-    carton(580, 0, 230, 164, 120, 164, 0.03, 0xd9c08a); const open = carton(590, 120, 236, 106, 76, 108, -0.1, 0xd9c08a); for (const s of [-1, 1]) open(cushion(50, 3, 106, 1), 0xc79a66, s * 66, 84, 0, { rz: s * 0.6 }); open(ball(26, 16), 0x9a6a44, 0, 84, 0); for (const s of [-1, 1]) { open(ball(9), 0x9a6a44, s * 18, 106, 0); open(ball(2.6), 0x15171a, s * 8, 90, 24); } open(ball(9), 0xd9b38c, 0, 80, 23); open(ball(3), 0x15171a, 0, 83, 31); // a bear looks out
-    carton(430, 0, 340, 124, 96, 114, 0.05, RED);
-    // Christmas: a crate of baubles, a star, tangled lights
-    const b = inside(wood, -300, 0, 380); for (const y of [12, 34, 56]) for (const s of [-1, 1]) { b(block(118, 17, 5), OAK, 0, y, s * 42); b(block(5, 17, 86), OAK, s * 58, y, 0); }
-    [[RED, -34, 18], [0xe0b43a, -4, 21], [TEAL, 30, 18], [0x6b4a9a, -20, 15], [RED, 14, 16], [CREAM, 42, 13]].forEach(([c, x, r], i) => { const z = i % 2 ? 16 : -14; matt.push(put(ball(r, 20), c, -300 + x, 60 + (i % 3) * 4, 380 + z), put(cyl(4, 4, 5, 10), BRASS, -300 + x, 60 + (i % 3) * 4 + r, 380 + z)); });
-    const s5 = new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU + Math.PI / 2, r = i % 2 ? 13 : 32; return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r); })); matt.push(put(new THREE.ExtrudeGeometry(s5, { depth: 6, bevelEnabled: true, bevelSize: 2, bevelThickness: 3, bevelSegments: 1 }), 0xf0c23a, -250, 94, 372, { rz: 0.3, ry: -0.6 }));
-    // Suitcases, books, a globe on them
-    const cases = [[170, 34, 88, LEATHER, 0], [150, 32, 80, TEAL, 0.08], [124, 28, 70, RED, -0.12]]; let y = 0; for (const [w, h, d, c, ry] of cases) { const at = inside(matt, 130, y, -400, { ry }); at(cushion(w, h, d, 8), c, 0, h / 2, 0); at(cushion(w + 1, 3, d + 1, 1), BRASS, 0, h * 0.6, 0); for (const s of [-1, 1]) { at(cushion(9, h + 1, d + 2, 2), DARK, s * w * 0.3, h / 2, 0); at(cushion(9, 8, 4, 2), BRASS, s * w * 0.3, h * 0.6, d / 2 + 1); } at(tube([[-13, h / 2, d / 2], [-10, h / 2 - 2, d / 2 + 9], [10, h / 2 - 2, d / 2 + 9], [13, h / 2, d / 2]], 3, 10), DARK); y += h; }
-    let by = 0; for (const [w, h, d, c, ry] of [[80, 16, 58, RED, 0.1], [74, 12, 54, TEAL, -0.12], [78, 18, 60, 0x3a4f7a, 0.2], [66, 11, 48, 0x6a7a3a, -0.3], [58, 14, 44, LEATHER, 0.4]]) { const at = inside(matt, 340, by, -90, { ry }); at(cushion(w, h, d, 2), c, 0, h / 2, 0); at(cushion(w - 2, h - 5, d - 2, 1), CREAM, 2.4, h / 2, 1.6); by += h; }
-    // Umbrellas in their stand, one of them missing; the bird's cage on its chain
-    const u = inside(matt, 40, 0, -110); u(lathe([[0, 4], [26, 4], [28, 0], [31, 4], [27, 40], [31, 88], [35, 92], [31, 94], [24, 40], [0, 10]], 28), TEAL); for (const [a, l, c] of [[0.6, 0.1, RED], [2.6, 0.14, 0xd9a93a]]) { u(cyl(8, 3, 84, 10), c, Math.cos(a) * 14, 66, Math.sin(a) * 14, { rz: -Math.cos(a) * l * 2, rx: Math.sin(a) * l * 2 }); u(tube([[Math.cos(a) * 20, 104, Math.sin(a) * 20], [Math.cos(a) * 22, 122, Math.sin(a) * 22], [Math.cos(a) * 34, 126, Math.sin(a) * 34], [Math.cos(a) * 38, 114, Math.sin(a) * 38]], 3.4, 14), OAK); }
-    const c = inside(matt, 240, 280, -110); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; c(tube([[Math.cos(a) * 40, 4, Math.sin(a) * 40], [Math.cos(a) * 40, 60, Math.sin(a) * 40], [Math.cos(a) * 26, 92, Math.sin(a) * 26], [0, 104, 0]], 1.1, 14, 4), BRASS); } c(cyl(42, 42, 6, 28), BRASS, 0, 3, 0); c(new THREE.TorusGeometry(40, 1.6, 6, 28), BRASS, 0, 60, 0, { rx: Math.PI / 2 }); c(cyl(1.4, 1.4, 56, 6), IRON, 0, 132, 0); c(cyl(1.6, 1.6, 50, 6), OAK, 0, 36, 0, { rz: Math.PI / 2 });
+/** A dappled rocking horse, much ridden. */
+function horse({ wood, rough, gloss, fabric }) {
+    const at = [270, 0, 260, { ry: 2.7 }], h = inside(wood, ...at), r = inside(rough, ...at), m = inside(gloss, ...at), f = inside(fabric, ...at), GREY = 0xcfc8bc, MANE = 0x4a3630, rnd = stream(19);
+    for (const s of [-1, 1]) {
+        h(tube([[s * 26, 27, -100], [s * 26, 10, -52], [s * 26, 6, 0], [s * 26, 10, 52], [s * 26, 27, 100]], 6, 28, 8), RED); for (const z of [-98, 98]) m(ball(7.4, 12), BRASS, s * 26, 27, z);
+        for (const z of [-46, 44]) { const k = Math.sign(z); r(tube([[s * 15, 88, z * 0.72], [s * 21, 62, z * 0.95 + k * 3], [s * 23, 40, z * 1.05], [s * 25, 18, z * 1.3]], 8.6, 14, 10), GREY); r(ball(11, 14), GREY, s * 17, 80, z * 0.8, { sy: 1.4 }); m(cyl(7, 9, 11, 14), 0x2b221e, s * 25.6, 16, z * 1.31); }
+    }
+    for (const z of [-62, 0, 62]) h(cushion(58, 6, 13, 2), z ? RED : OAK, 0, z ? 15 : 11, z);
+    r(ball(30, 26), GREY, 0, 92, 0, { sz: 1.8, sy: 0.92 }); r(ball(27, 20), GREY, 0, 97, -32); r(ball(26, 20), GREY, 0, 98, 32); r(tube([[0, 104, 34], [0, 128, 52], [0, 148, 62], [0, 160, 66]], 15.5, 16, 14), GREY); r(ball(14.5, 18), GREY, 0, 161, 72, { sz: 1.35, rx: 0.5 }); r(ball(10.5, 16), 0xb7aea2, 0, 147, 94, { sz: 1.15 }); r(tube([[0, 160, 74], [0, 153, 86], [0, 147, 94]], 11.5, 8, 12), GREY);
+    for (let i = 0; i < 42; i++) { const a = rnd(-1.5, 1.5), z = rnd(-54, 46), k = Math.sqrt(1 - (z / 56) ** 2); r(ball(rnd(2.6, 5), 8), i % 2 ? 0xf0ebe0 : 0xa49b90, Math.sin(a) * 29.4 * k, 93 + Math.cos(a) * 27 * k, z, { rz: -a, sy: 0.16 }); }
+    for (const s of [-1, 1]) {
+        r(new THREE.ConeGeometry(4.6, 15, 10), GREY, s * 7.6, 179, 64, { rz: -s * 0.2, sz: 0.7 }); m(ball(3.4, 14), 0x15110f, s * 12.4, 164, 79); m(ball(1, 6), 0xffffff, s * 14.8, 165.4, 80.6); m(ball(1.8, 8), 0x3a2a26, s * 4.6, 148, 105);
+        m(tube([[s * 10.6, 146, 95], [s * 14.6, 158, 82], [s * 14, 172, 66]], 1.7, 12, 6), RED); m(tube([[s * 11, 146, 95], [s * 20, 128, 62], [s * 17, 122, 26], [0, 128, 14]], 1.5, 16, 6), RED); m(new THREE.TorusGeometry(3, 0.9, 6, 14), BRASS, s * 11.4, 146, 95, { ry: Math.PI / 2 }); m(cushion(3, 24, 10, 1.4), LEATHER, s * 32, 90, 0); m(new THREE.TorusGeometry(6, 1.3, 6, 16), BRASS, s * 33, 73, 0, { ry: Math.PI / 2 });
+    }
+    m(tube([[-13, 172, 72], [0, 178, 78], [13, 172, 72]], 1.7, 10, 6), RED); for (let i = 0; i < 26; i++) { const t = i / 26, s = i % 2 ? 1 : -1; f(tube([[0, 180 - t * 68, 62 - t * 30], [s * 7, 177 - t * 68, 55 - t * 30], [s * (13 + rnd(0, 3)), 160 - t * 66, 52 - t * 30 + rnd(-4, 4)]], 3.2 - t, 7, 6), i % 3 ? MANE : 0x5d463c); }
+    for (let i = 0; i < 4; i++) f(tube([[i * 2 - 3, 180, 66], [i * 3 - 4, 180, 78], [i * 3 - 4, 170, 86]], 2.4, 7, 5), MANE); for (let i = 0; i < 13; i++) { const a = i * 2.4, q = 2 + i * 0.5; f(tube([[Math.cos(a) * 2, 104, -56], [Math.cos(a) * q, 98, -76], [Math.cos(a) * q * 1.2, 72, -84 + Math.sin(a) * q], [Math.cos(a) * q, 44 + i, -80 + Math.sin(a) * q]], 2.4, 12, 5), i % 3 ? MANE : 0x5d463c); }
+    f(cloth(16, 12, (u, v) => { const a = (u - 0.5) * 2.5, q = Math.abs(a) > 1.18 ? 1.5 : 0; return [Math.sin(a) * (31.4 + q), 93 + Math.cos(a) * (29 + q), (v - 0.5) * 52]; }, (u, v) => (Math.min(u, 1 - u, v, 1 - v) < 0.1 ? [0.72, 0.5, 0.16] : [0.05, 0.2, 0.2])).geo.translate(0, -groundLevel, 0), null); m(cushion(34, 9, 40, 4, 3), LEATHER, 0, 123, -2); m(cushion(30, 13, 7, 3), LEATHER, 0, 128, -20); m(cyl(3, 4, 12, 10), BRASS, 0, 130, 15);
 }
-/** The armchair under a dust sheet, a washing line, a rug, frames leaning on the wall. */
-function soft(group, fabric, wood, matt) {
-    const x = -120, z = 270, white = new THREE.Color(0xcfc9bb), k = new THREE.Color();
-    const top = (a, b) => { const back = b > 0.35 ? 176 : 0, arm = Math.abs(a) > 0.62 ? 112 : 0; return Math.max(76, back, arm); };
-    fabric.push(cloth(44, 40, (u, v) => { const a = (u - 0.5) * 2.7, b = (v - 0.5) * 2.7, ca = Math.max(-1, Math.min(1, a)), cb = Math.max(-1, Math.min(1, b)), drop = Math.max(Math.abs(a) - 1, Math.abs(b) - 1, 0), h = (top(ca - 0.08, cb) + top(ca + 0.08, cb) + top(ca, cb - 0.08) + top(ca, cb + 0.08)) / 4, y = Math.max(3, h - drop * 330), fold = drop * 34 * Math.sin((Math.abs(a) > Math.abs(b) ? b : a) * 11); return [x + ca * 86 + Math.sign(a) * Math.max(0, drop) * 26 + (Math.abs(b) > Math.abs(a) ? 0 : fold * 0.5), y + noise(u * 9, v * 9) * 5, z + cb * 76 + Math.sign(b) * drop * 24 + (Math.abs(b) > Math.abs(a) ? fold * 0.5 : 0)]; },
-        (u, v) => k.copy(white).multiplyScalar(0.72 + 0.28 * noise(u * 14, v * 14)).toArray()));
-    const line = (x0, y, zz, w, h, c, band) => { const col = new THREE.Color(c), b = new THREE.Color(band); fabric.push(cloth(18, 14, (u, v) => [x0 + (u - 0.5) * w, y - v * h - Math.sin(u * Math.PI) * 5, zz + Math.sin(u * 14 + v * 2) * 5 * v], (u, v) => k.copy(Math.floor(v * 7) % 3 === 1 ? b : col).multiplyScalar(0.8 + 0.2 * Math.sin(u * 14 + v * 2)).toArray())); };
-    line(-430, 424, -150, 70, 62, CREAM, TEAL); line(-505, 424, -150, 46, 50, RED, CREAM); wood.push(put(tube([[-560, 428, -150], [-400, 420, -150], [-240, 428, -150]], 1.6, 16), CREAM, 0, 0, 0));
-    const rug = canvasTexture(512, 340, (ctx, w, h) => { ctx.fillStyle = '#8f3a34'; ctx.fillRect(0, 0, w, h); for (const [i, c] of ['#e7cf9a', '#8f3a34', '#2f5f66', '#e7cf9a', '#7a2d2d'].entries()) { ctx.fillStyle = c; ctx.fillRect(12 + i * 13, 12 + i * 13, w - 24 - i * 26, h - 24 - i * 26); } ctx.fillStyle = '#e7cf9a'; for (let i = 0; i < 3; i++) star(ctx, w * (0.28 + i * 0.22), h / 2, i === 1 ? 54 : 34); ctx.strokeStyle = '#2f5f66'; ctx.lineWidth = 6; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(w * (0.28 + i * 0.22), h / 2, i === 1 ? 66 : 44, 0, TAU); ctx.stroke(); } speckle(ctx, w, h, stream(8), 7000, ['rgba(255,235,200,0.12)', 'rgba(20,5,5,0.16)'], 0.8, 2.2); });
-    group.add(sheet(380, 250, surface(rug, 1), 60, 1.6, 60, { ry: 0.12 }));
-    for (const [px, pz, w, h, c] of [[-150, -448, 120, 90, 0x3a5f7a], [-196, -436, 80, 104, 0x7a5a3a]]) { const at = inside(wood, px, h / 2, pz, { rx: -0.16 }), m = inside(matt, px, h / 2, pz, { rx: -0.16 }); for (const s of [-1, 1]) { at(cushion(10, h, 9, 3), BRASS, s * w / 2, 0, 0); at(cushion(w + 10, 10, 9, 3), BRASS, 0, s * h / 2, 0); } m(cushion(w, h, 3, 1), c, 0, 0, 0); m(ball(1, 12), 0xd9b38c, 0, 6, 1, { sx: 15, sy: 19, sz: 1.5 }); m(cushion(44, 30, 3, 1), 0x1c1f26, 0, -26, 1); }
-    // Spare things on the floor: marbles, a ball, a paper plane somebody lost
-    matt.push(put(ball(22, 20), RED, 440, 22, 150), put(new THREE.TorusGeometry(22.2, 1.6, 6, 28), CREAM, 440, 22, 150, { rx: 0.6 }), put(profile([[0, 0], [26, 6], [0, 3], [-26, 6]], 1, 0), CREAM, -20, 5, 170, { rx: -Math.PI / 2, rz: 0.7 }));
+/** The armchair under a dust sheet, a washing line, a carpet. */
+function soft({ cloth: fabric, wood, gloss }, group) {
+    const x = -120, z = 270, white = new THREE.Color(0xc9c4b8), k = new THREE.Color(), top = (a, b) => Math.max(76, b > 0.35 ? 176 : 0, Math.abs(a) > 0.62 ? 112 : 0);
+    fabric.push(cloth(66, 60, (u, v) => { const a = (u - 0.5) * 2.7, b = (v - 0.5) * 2.7, ca = Math.max(-1, Math.min(1, a)), cb = Math.max(-1, Math.min(1, b)), drop = Math.max(Math.abs(a) - 1, Math.abs(b) - 1, 0), side = Math.abs(a) > Math.abs(b), h = (top(ca - 0.09, cb) + top(ca + 0.09, cb) + top(ca, cb - 0.09) + top(ca, cb + 0.09)) / 4, y = Math.max(8 + 6 * noise(u * 8, v * 8), h - drop * 318), q = side ? b : a, fold = drop * (30 * Math.sin(q * 11) + 13 * Math.sin(q * 23 + 1)) * (1 - Math.max(0, Math.min(1, (Math.min(Math.abs(a), Math.abs(b)) - 0.9) * 6))); return [x + ca * 86 + Math.sign(a) * drop * 26 + (side ? 0 : fold * 0.5), y + noise(u * 9, v * 9) * 5 + noise(u * 23, v * 23) * 2, z + cb * 76 + Math.sign(b) * drop * 24 + (side ? fold * 0.5 : 0)]; },
+        (u, v) => { const a = (u - 0.5) * 2.7, b = (v - 0.5) * 2.7, drop = Math.max(Math.abs(a) - 1, Math.abs(b) - 1, 0), q = Math.abs(a) > Math.abs(b) ? b : a; return k.copy(white).multiplyScalar((0.8 + 0.24 * noise(u * 14, v * 14)) * (1 - 0.5 * drop * (1 - Math.sin(q * 11))) * (b < 0.35 && b > 0.18 && Math.abs(a) < 0.6 ? 0.72 : 1)).toArray(); }));
+    for (const s of [-1, 1]) for (const q of [-1, 1]) wood.push(put(lathe([[4, 0], [6, 3], [5, 9], [8, 16]], 12), DARK, x + s * 78, 0, z + q * 66));
+    // The washing line with what was forgotten on it
+    const linen = (x0, y, zz, w, h, c, band, pegs = 2) => { const col = new THREE.Color(c), b = new THREE.Color(band), wave = (u, v) => Math.sin(u * 14 + v * 2.4 + x0); fabric.push(cloth(24, 16, (u, v) => [x0 + (u - 0.5) * w * (1 - 0.05 * v), y - v * h - Math.sin(u * Math.PI) * 5, zz + wave(u, v) * 6 * v], (u, v) => k.copy(v > 0.72 && v < 0.94 && Math.floor(v * 24) % 2 ? b : v > 0.965 || Math.min(u, 1 - u) < 0.03 ? white : col).multiplyScalar(0.76 + 0.24 * wave(u, v)).toArray())); for (let i = 0; i < pegs; i++) for (const s of [-1, 1]) wood.push(put(cushion(3, 13, 2, 0.8), PALE, x0 + (i / (pegs - 1) - 0.5) * w * 0.86, y - 1, zz + s * 1.8, { rx: s * 0.1 })); };
+    linen(-430, 424, -150, 70, 62, CREAM, TEAL); linen(-505, 424, -150, 46, 50, RED, CREAM); for (const s of [-1, 1]) { fabric.push(put(cushion(9, 25, 4, 2), 0x7a8a9a, -362 + s * 9, 409, -150), put(cushion(9, 8, 14, 3.4), RED, -362 + s * 9, 395, -146)); wood.push(put(cushion(3, 13, 3, 0.8), PALE, -362 + s * 9, 422, -150)); }
+    gloss.push(put(tube([[-560, 428, -150], [-400, 420, -150], [-240, 428, -150]], 1.3, 20), CREAM, 0, 0, 0));
+    // The carpet, one corner turned up, with its fringe
+    const map = carpet(), g = new THREE.PlaneGeometry(380, 250, 18, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), up = Math.max(0, (a + b * 0.8 - 232) / 58); p.setZ(i, 0.6 + 1.4 * noise(a * 0.03, b * 0.03) + 17 * up * up); p.setX(i, a - 12 * up * up); } g.computeVertexNormals();
+    const rug = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide })); rug.position.set(60, groundLevel + 1, 60); rug.rotation.set(-Math.PI / 2, 0.12, 0, 'YXZ'); rug.receiveShadow = true; group.add(rug);
+    const edge = inside(fabric, 60, 1.4, 60, { ry: 0.12 }), r = stream(6); for (const s of [-1, 1]) for (let i = 0; i < 44; i++) if (s < 0 || i > 8) edge(block(10, 0.8, 1.7), 0xd2bb8a, s * 194, 0, -122 + i * 5.7, { ry: r(-0.35, 0.35) });
 }
 
+/** One mesh for each half of the room. */
+function halves(parts, material, shadow, geometry) {
+    const side = [[], []], box = new THREE.Box3(), c = new THREE.Vector3();
+    for (const o of parts) { box.setFromBufferAttribute(o.geo.attributes.position).getCenter(c); side[c.x + (o.t.x ?? 0) < 0 ? 0 : 1].push(o); }
+    return side.filter(s => s.length).map(s => { const m = new THREE.Mesh(groundShade(geometry(s), 60, 0.6), material); m.receiveShadow = true; m.castShadow = shadow; return m; });
+}
 export const buildAttic = arena => {
-    const group = new THREE.Group(), wood = [], matt = [], fabric = [];
+    const group = new THREE.Group(), L = { wood: [], cloth: [], rough: [], gloss: [], flat: [] };
     group.name = 'toybox:attic';
-    shell(group, wood, arena); chimney(matt); trunk(wood, matt); wardrobe(wood, matt); gramophone(wood, matt); standing(wood, matt); boxes(wood, matt); soft(group, fabric, wood, matt);
-    for (const [parts, look] of [[wood, { roughness: 0.7 }], [matt, { roughness: 0.5, side: THREE.DoubleSide }], [fabric, { roughness: 1, side: THREE.DoubleSide }]]) {
-        const mesh = new THREE.Mesh(groundShade(bake(parts), 60, 0.6), kitMaterial({ flatShading: false, metalness: 0, ...look }));
-        mesh.receiveShadow = true; mesh.castShadow = parts !== wood; group.add(mesh); // (the rafters are in the wood: they would shade all under them)
-    }
+    shell(group, L, arena); chimney(L); trunk(L); wardrobe(L); gramophone(L); standing(L); soft(L, group); clutter(L);
+    const lambert = map => new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide }), shine = kitMaterial({ flatShading: false, roughness: 0.42, metalness: 0, side: THREE.DoubleSide }); shine.userData.glint = true;
+    group.add(...halves(L.wood, lambert(woodGrain()), false, s => bakeGrain(s, 110)), ...halves(L.cloth, lambert(weave()), true, s => bakeGrain(s, 30)), ...halves(L.rough, lambert(grit()), true, s => bakeGrain(s, 60)), ...halves(L.gloss, shine, true, s => bakeGrain(s, 60)), decals(L.flat)); // (the rafters are in the wood: they would shade all under them)
     return { group: dress(group), blades: null };
 };
