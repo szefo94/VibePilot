@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Toybox: the attic bedroom has new looks
+- **Every piece is drawn anew:** a pine bunk with bedding and a patchwork blanket, a desk with drawers and homework, books and toys on the shelf, painted letter blocks, a printed shoe box, a tin drum, and Teddy Oatmeal as the story knows him, nightcap, tie and torch included. The walls have panelling, a door, pictures, a blackboard and a window with fields and an apple branch behind it.
+- **Things move:** a wooden train goes round the rug, paper planes turn over the bunk, a cuckoo clock tells the real time, curtains sway, clouds pass and dust drifts through the evening sun.
+- **Nothing to fly round has changed:** the solids, tasks, bosses and times are the same. What is new is not solid, and lies flat, hangs on a wall or stands at the back of a shelf.
+- **Code:** `src/toybox/rooms/room.js`, `roomLook.js`, `roomThings.js`, `roomPaint.js`; `grainKit.js` gives baked parts a wood grain or a weave and can be used by other places.
+
 ### Toybox: Pressed billiards and Pressed snooker — two games against a bot
 - **Two new places (`?toybox=billiards`, `?toybox=snooker`), 42 in all:** eight-ball in a farmyard and a frame of snooker with six reds on a meadow by lantern light. The balls are pressed cubes of dyed straw, and the tank is the cue. No boss and no shooting: the first Toybox places that are a game **against** somebody.
 - **Kostek**, a tank of pressed straw, plays by the same rules and with the same balls. He thinks a shot through on the real table and then misses a little, less with every level; the level follows your stars.

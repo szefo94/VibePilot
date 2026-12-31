@@ -1,6 +1,6 @@
 /**
  * What a Toybox place looks like: the solids of its map (places.js) in their colours, and around them everything that is
- * only looked at — walls and a window, farm fields, village houses.
+ * only looked at — farm fields, village houses. The attic bedroom is in rooms/roomLook.js.
  *
  *   buildPlace(id, map)      → (arena) => { group, blades }: the `build` of world/bedroom/index.js enterRoom
  *   placeMovers(map, t)      stand the moving pieces (swings, riders) where they are `t` seconds into the mission
@@ -15,77 +15,10 @@ import { groundLevel } from '../config.js';
 import { drawCan } from '../world/bedroom/furniture.js';
 import { buildBedroom } from '../world/bedroom/look.js';
 import { TAP, dockModel, switchPlate, switchRocker, tapPost, tapWheel } from './models.js';
-import { ball, block, canvasTexture, contactShadows, cyl, groundShade, mix, put, sheet, solidPart, speckle, star, stream, surface } from '../world/roomKit.js';
+import { ball, block, canvasTexture, contactShadows, cyl, groundShade, mix, put, sheet, solidPart, speckle, stream, surface } from '../world/roomKit.js';
 
 const F = groundLevel, TAU = Math.PI * 2;
 
-// --- The attic bedroom ---
-function bedroom(group, still) {
-    const rnd = stream(11), W = 900, D = 1300, H = 620;
-    const planks = canvasTexture(1024, 1024, (ctx, w, h) => {
-        for (let i = 0; i < 12; i++) {
-            const x = i * w / 12, l = rnd(62, 68);
-            for (let y = -rnd(0, 400), n = 0; y < h; n++) {
-                const len = rnd(300, 560);
-                ctx.fillStyle = `hsl(${rnd(28, 34)}, 30%, ${l + rnd(-3, 3)}%)`; ctx.fillRect(x, y, w / 12, len);
-                ctx.strokeStyle = 'rgba(90,60,30,0.13)'; ctx.lineWidth = 1;
-                for (let g = 0; g < 7; g++) { const gx = x + rnd(4, w / 12 - 4); ctx.beginPath(); ctx.moveTo(gx, y); ctx.bezierCurveTo(gx + rnd(-6, 6), y + len / 3, gx + rnd(-6, 6), y + len * 2 / 3, gx + rnd(-3, 3), y + len); ctx.stroke(); }
-                ctx.fillStyle = 'rgba(70,42,20,0.5)'; ctx.fillRect(x, y, w / 12, 2);
-                y += len;
-            }
-            ctx.fillStyle = 'rgba(70,42,20,0.5)'; ctx.fillRect(x, 0, 2, h);
-        }
-    }, [1, 1.45]);
-    group.add(sheet(W, D, surface(planks, 0.7), 0, 0, 0));
-    // A round rug with a road for toy cars
-    const rug = canvasTexture(512, 512, (ctx, w) => {
-        const c = w / 2, ring = (r, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(c, c, r, 0, TAU); ctx.fill(); };
-        ring(254, '#e9dcc0'); ring(240, '#5fa777'); ring(205, '#5d6168'); ring(150, '#5fa777'); ring(70, '#77b6d8'); ring(56, '#8cc6e4');
-        ctx.strokeStyle = '#f4efe2'; ctx.lineWidth = 5; ctx.setLineDash([26, 22]); ctx.beginPath(); ctx.arc(c, c, 177, 0, TAU); ctx.stroke();
-        for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + 0.2; ctx.fillStyle = ['#f0b92e', '#d8413a', '#f1ead9'][i % 3]; ctx.beginPath(); ctx.arc(c + Math.cos(a) * 110, c + Math.sin(a) * 110, 11, 0, TAU); ctx.fill(); }
-    });
-    const rugMat = surface(rug, 1); rugMat.transparent = true; rugMat.polygonOffset = true; rugMat.polygonOffsetFactor = -1; rugMat.polygonOffsetUnits = -1;
-    group.add(sheet(420, 420, rugMat, 20, 0.3, 200));
-    // Walls: wallpaper with stars over a white wainscot
-    const paper = canvasTexture(512, 620, (ctx, w, h) => {
-        ctx.fillStyle = '#8fb8c9'; ctx.fillRect(0, 0, w, h);
-        for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.09)' : 'rgba(30,70,90,0.05)'; ctx.fillRect(i * w / 8, 0, w / 8, h); }
-        ctx.fillStyle = '#f6e7b4';
-        for (let j = 0; j < 5; j++) for (let i = 0; i < 4; i++) star(ctx, (i + (j % 2 ? 0.75 : 0.25)) * w / 4, 46 + j * 88, 9);
-        ctx.fillStyle = '#efe7d6'; ctx.fillRect(0, h - 130, w, 130); ctx.fillStyle = '#d9cfba'; ctx.fillRect(0, h - 136, w, 7); ctx.fillRect(0, h - 22, w, 4);
-        for (let i = 0; i < 10; i++) { ctx.fillStyle = 'rgba(90,70,40,0.18)'; ctx.fillRect(i * w / 10, h - 126, 2, 104); }
-    }, [1, 1]);
-    const wall = n => { const m = paper.clone(); m.repeat.set(n, 1); m.needsUpdate = true; return surface(m, 0.95); };
-    group.add(sheet(W, H, wall(2), 0, H / 2, -D / 2, { rx: 0 }), sheet(W, H, wall(2), 0, H / 2, D / 2, { rx: 0, ry: Math.PI }),
-        sheet(D, H, wall(3), -W / 2, H / 2, 0, { rx: 0, ry: Math.PI / 2 }), sheet(D, H, wall(3), W / 2, H / 2, 0, { rx: 0, ry: -Math.PI / 2 }));
-    group.add(sheet(W, D, new THREE.MeshStandardMaterial({ color: 0xf0e6d2, roughness: 1 }), 0, H, 0, { rx: Math.PI / 2 }));
-    for (let i = -2; i <= 2; i++) still.push(put(block(W, 26, 34), 0x8d5d36, 0, H - 14, i * 260)); // the attic's beams
-    // A window on the evening fields (the east wall), its light on the floor
-    const view = canvasTexture(256, 256, (ctx, w, h) => {
-        const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#79b7e6'); g.addColorStop(0.55, '#ffe2ad'); g.addColorStop(0.56, '#93b657'); g.addColorStop(1, '#5e8b3a');
-        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#4c7434'; for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.arc(i * 32 + rnd(-8, 8), h * 0.56, rnd(12, 24), Math.PI, 0); ctx.fill(); }
-        ctx.fillStyle = '#f7ead2'; ctx.fillRect(150, 118, 46, 30); ctx.fillStyle = '#b8493a'; ctx.beginPath(); ctx.moveTo(142, 120); ctx.lineTo(173, 94); ctx.lineTo(204, 120); ctx.fill();
-    });
-    group.add(sheet(250, 240, new THREE.MeshBasicMaterial({ map: view }), W / 2 - 3, 350, 80, { rx: 0, ry: -Math.PI / 2 }));
-    for (const [y, z, h, d] of [[350, -50, 270, 14], [350, 210, 270, 14], [350, 80, 250, 8], [478, 80, 14, 270], [222, 80, 18, 290], [350, 80, 8, 250]]) still.push(put(block(12, h, d), 0xf5efe0, W / 2 - 6, y, z));
-    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) still.push(put(cyl(13, 16, 300, 8), i % 2 ? 0xd8674a : 0xe07a58, W / 2 - 16, 345, 80 + s * (150 + i * 20)));
-    still.push(put(cyl(5, 5, 460, 8), 0x8d5d36, W / 2 - 18, 500, 80, { rx: Math.PI / 2 }));
-    // Pictures, the train set, crayons
-    [[-150, 0x3b78c9, 0xf0b92e], [30, 0x4ea45a, 0xf1ead9], [190, 0xd8413a, 0x8fd0e8]].forEach(([x, a, b], i) => still.push(put(block(110, 86, 8), 0xf5efe0, x, 330 + (i % 2) * 24, -D / 2 + 5), put(block(92, 68, 8), a, x, 330 + (i % 2) * 24, -D / 2 + 8), put(cyl(20, 20, 4, i + 3), b, x, 330 + (i % 2) * 24, -D / 2 + 13, { rx: Math.PI / 2 })));
-    for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, x = 20 + Math.cos(a) * 262, z = 200 + Math.sin(a) * 262; still.push(put(block(34, 4, 8), 0x8d5d36, x, 2, z, { ry: -a })); }
-    for (const r of [252, 272]) still.push(put(new THREE.TorusGeometry(r, 1.8, 4, 72), 0x9aa4ab, 20, 6, 200, { rx: Math.PI / 2 }));
-    [0xd8413a, 0x3b78c9, 0xf0b92e, 0x4ea45a].forEach((c, i) => { const ry = rnd(0, 3); still.push(put(cyl(6, 6, 70, 8), c, -150 + i * 26, 6, -120 + rnd(-40, 40), { rx: Math.PI / 2, ry, order: 'YXZ' })); });
-    // Ladder, teddy, lamp shade, plant, monitor-free desk: paper and a pencil
-    for (const z of [-294, -256]) still.push(put(block(12, 400, 7), 0x8d5d36, -174, 200, z));
-    for (let i = 0; i < 9; i++) still.push(put(block(8, 8, 36), 0xb9824f, -174, 36 + i * 42, -275));
-    for (const s of [-1, 1]) still.push(put(ball(15), 0xb98553, -330 + s * 30, 164, 60), put(ball(8), 0xe2bd8e, -330 + s * 30, 166, 71), put(ball(5, 8), 0x1d1a18, -330 + s * 14, 142, 97),
-        put(ball(24), 0xa9743f, -330 + s * 40, 20, 100, { sz: 1.4 }), put(ball(19), 0xa9743f, -330 + s * 58, 66, 74, { sy: 1.5 }));
-    still.push(put(ball(16), 0xe2bd8e, -330, 124, 94, { sy: 0.8 }), put(ball(5, 8), 0x1d1a18, -330, 130, 109), put(cyl(26, 26, 5, 5), 0xd8413a, -330, 92, 102, { rx: Math.PI / 2 }));
-    for (let i = 0; i < 9; i++) { const a = i * 2.4; still.push(put(new THREE.ConeGeometry(7, 60, 5), i % 2 ? 0x5aa95f : 0x3f8d4b, 60 + Math.cos(a) * 12, 290, 610 + Math.sin(a) * 12, { rz: -Math.cos(a) * 0.5, rx: Math.sin(a) * 0.5 })); }
-    still.push(put(block(90, 1.5, 64), 0xffffff, 170, 219, 540, { ry: 0.2 }), put(cyl(3, 3, 60, 6), 0xf0b92e, 230, 222, 530, { rx: Math.PI / 2, ry: 0.6, order: 'YXZ' }));
-    still.push(put(cyl(53, 53, 10, 32), 0xf1ead9, -200, 71, 560), put(new THREE.TorusGeometry(53, 2.4, 8, 32), 0xf0b92e, -200, 75, 560, { rx: Math.PI / 2 }), put(cyl(54, 54, 8, 32), 0xf0b92e, -200, 8, 560)); // the drum's skin, over the top of the solid one and not level with it, and its hoops
-}
 // --- Out of doors: what both yards share ---
 function grassTexture(rnd, tone, repeat) {
     return canvasTexture(512, 512, (ctx, w, h) => {
@@ -279,7 +212,7 @@ function gamerRoom(arena, map) {
     return { group, blades };
 }
 
-const BUILD = { room: bedroom, sandbox: sandpit, playground };
+const BUILD = { sandbox: sandpit, playground };
 export const buildPlace = (id, map) => (id === 'gamer' ? arena => gamerRoom(arena, map) : arena => {
     const group = new THREE.Group(), still = arena.solids.filter(s => !s.hidden).map(solidPart);
     group.name = `toybox:${id}`;
