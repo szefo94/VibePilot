@@ -1,6 +1,6 @@
 // Billiards and snooker as pure numbers (src/sim/billiards.js, cueRules.js, cueBot.js): the balls, the rules, the opponent's head.
 //   node tests/billiards.mjs       (part of npm run test:sim)
-import { SPIN, STRONGEST, advance, ball, createTable, freeAt, newLog, run, sightLine, strike } from '../src/sim/billiards.js';
+import { SPIN, STRONGEST, advance, ball, createTable, freeAt, newLog, run, sightLine, stacked, strike } from '../src/sim/billiards.js';
 import { LEVELS, best, think } from '../src/sim/cueBot.js';
 import { POOL_TABLE, SNOOKER_TABLE, begin, handSpot, judge, left, legal, mayPut, newGame, settle, spotOf } from '../src/sim/cueRules.js';
 
@@ -23,9 +23,23 @@ const T = createTable(POOL_TABLE);
     check('the break: every ball stays on the table and out of the others', !wrong.length, wrong.slice(0, 4)); check('the same shot runs the same way', ends.slice(0, 12).join() === ends.slice(12).join());
 }
 
+// --- The pile ----------------------------------------------------------------------------------------------------------------------
+for (const kind of ['pool', 'snooker']) {
+    const g = newGame(kind), { r } = g.table, high = g.balls.filter(o => o.up), base = g.balls.filter(o => o.base);
+    check(`${kind}: fifteen balls in three storeys, each on one below`, base.length === 9 && high.length === 6 && high.every(o => g.balls.some(p => Math.hypot(p.x - o.x, p.z - o.z) < 1 && Math.abs((p.h ?? 0) + 2 * r - o.h) < 0.01)) && g.balls.every(o => o.h || freeAt(g.table, g.balls.filter(q => !q.h), o.x, o.z, o)), g.balls);
+    if (kind === 'pool') check('pool: the 8 lies on top', high.at(-1).id === 8 && high.at(-1).h === 4 * r);
+    const miss = newGame(kind); begin(miss); const l = shot(miss.table, miss.balls, -E, 6); settle(miss, judge(miss, l)); check(`${kind}: whoever misses the pile leaves it standing, and the break is still to come`, stacked(miss.balls) && miss.breaks && l.first === null);
+    const wrong = [], air = []; for (const v of [8, 11, 15, 22, STRONGEST]) for (let i = -5; i <= 5; i++) { // hard and soft, from many sides
+        const q = newGame(kind), [white] = q.balls; white.x = q.table.a / 2 - 150; white.z = i * 40; strike(white, Math.atan2(q.table.a / 2 + 60 - white.x, -white.z), v); const m = newLog(); let n = 0, up = 0; while (advance(q.table, q.balls, m) && n++ < 2400) if (q.balls.some(o => o.up && !o.set && !o.down)) up++;
+        air.push(up); if (stacked(q.balls) || up > 150 || n > 1500) wrong.push([v, i, 'stands', up, n]); const on = q.balls.filter(o => !o.down); for (const o of on) if (o.up || o.h > 0 || Math.abs(o.x) > q.table.a || Math.abs(o.z) > q.table.b || !Number.isFinite(o.x)) wrong.push([v, i, o.id]); for (const o of on) for (const p of on) if (o.id < p.id && Math.hypot(o.x - p.x, o.z - p.z) < 2 * r - 0.05) wrong.push([v, i, o.id, p.id]);
+    }
+    check(`${kind}: touched, the whole pile comes down within a moment, and every ball ends flat on the table beside the others`, !wrong.length && Math.min(...air) > 10, { wrong: wrong.slice(0, 6), most: Math.max(...air) });
+}
+
 // --- Eight-ball ---------------------------------------------------------------------------------------------------------------------
 const log = o => ({ ...newLog(), rail: true, ...o }), down = (g, ...ids) => { for (const o of g.balls) if (ids.includes(o.id)) o.down = true; };
-const play = (g, o) => { begin(g); down(g, ...(o.potted ?? [])); const v = judge(g, log(o)); settle(g, v); return v; };
+const flat = g => { for (const o of g.balls) Object.assign(o, { h: 0, set: false, up: false, base: false }); g.breaks = false; }; // the pile is down
+const play = (g, o) => { begin(g); const still = g.breaks; flat(g); g.breaks = still; down(g, ...(o.potted ?? [])); const v = judge(g, log(o)); settle(g, v); return v; };
 {
     let g = newGame('pool'), v = play(g, { first: 1, potted: [3] }); check('pool: a ball on the break keeps the turn and leaves the groups open', v.keep && !v.group && g.turn === 0 && !g.groups[0]);
     v = play(g, { first: 9, potted: [9] }); check('pool: the first ball potted after it decides the groups', v.group === 'half' && g.groups.join() === 'half,full' && g.turn === 0 && legal(g).every(id => id > 8));
@@ -41,13 +55,13 @@ const play = (g, o) => { begin(g); down(g, ...(o.potted ?? [])); const v = judge
 
 // --- Snooker ----------------------------------------------------------------------------------------------------------------------------
 {
-    let g = newGame('snooker'), v; check('snooker: six reds and six colours are worth 75', left(g) === 75 && legal(g).every(id => id > 10) && g.hand === 'D');
+    let g = newGame('snooker'), v; check('snooker: fifteen reds and six colours are worth 147', left(g) === 147 && legal(g).every(id => id > 10) && g.hand === 'D');
     play(g, { first: 11, potted: [11] }); check('snooker: a red is a point, then a colour is on', g.scores[0] === 1 && g.phase === 'colour' && g.turn === 0 && legal(g).join() === '2,3,4,5,6,7');
     play(g, { first: 7, potted: [7] }); const black = g.balls.find(o => o.id === 7), spot = spotOf(g.table, 7); check('snooker: the colour counts and comes back to its spot', g.scores[0] === 8 && g.run === 8 && !black.down && Math.hypot(black.x - spot[0], black.z - spot[1]) < 1 && g.phase === 'red');
     v = play(g, { first: 5 }); check('snooker: a colour hit instead of a red gives its points away, 4 at least', v.foul === 'wrong' && v.points === 5 && g.scores[1] === 5 && g.turn === 1); v = play(g, { first: 12, potted: [0] }); check('snooker: the white down costs 4, and goes into the D', v.points === 4 && g.hand === 'D' && mayPut(g, g.balls[0].x, g.balls[0].z) && !mayPut(g, 100, 0));
-    g = newGame('snooker'); g.breaks = false; g.hand = null; down(g, 11, 12, 13, 14, 15); play(g, { first: 16, potted: [16] }); check('snooker: after the last red a colour may still be chosen', g.phase === 'colour' && legal(g).length === 6); play(g, { first: 6, potted: [6] }); check('snooker: it comes back, and then they go in order', !g.balls.find(o => o.id === 6).down && legal(g).join() === '2');
+    g = newGame('snooker', { reds: 6 }); g.breaks = false; g.hand = null; down(g, 11, 12, 13, 14, 15); play(g, { first: 16, potted: [16] }); check('snooker: after the last red a colour may still be chosen', g.phase === 'colour' && legal(g).length === 6); play(g, { first: 6, potted: [6] }); check('snooker: it comes back, and then they go in order', !g.balls.find(o => o.id === 6).down && legal(g).join() === '2');
     g.scores = [1, 18]; for (const id of [2, 3, 4, 5, 6]) v = play(g, { first: id, potted: [id] }); check('snooker: they stay down now', legal(g).join() === '7' && v.over === null, [legal(g), v.over]); v = play(g, { first: 7, potted: [7] }); check('snooker: the last black ends the frame', v.over === 0 && ['points', 'far'].includes(v.why));
-    g = newGame('snooker'); g.breaks = false; g.phase = 'clear'; g.scores = [40, 2]; down(g, 11, 12, 13, 14, 15, 16, 2, 3, 4); v = play(g, { first: 5 }); check('snooker: too far behind, it is given up', v.over === 0 && v.why === 'far');
+    g = newGame('snooker', { reds: 6 }); g.breaks = false; g.phase = 'clear'; g.scores = [40, 2]; down(g, 11, 12, 13, 14, 15, 16, 2, 3, 4); v = play(g, { first: 5 }); check('snooker: too far behind, it is given up', v.over === 0 && v.why === 'far');
 }
 
 // --- Kostek -----------------------------------------------------------------------------------------------------------------------------

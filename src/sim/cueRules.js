@@ -2,11 +2,10 @@
  * The rules of the two games on the table of sim/billiards.js, as pure data and functions (tests/billiards.mjs). Player 0 breaks first unless
  * told otherwise; `turn` is whose shot it is.
  *
- *   newGame('pool' | 'snooker', { first, reds })   → game { kind, table, balls, turn, breaks: the first shot is still to come, hand: where the
+ *   newGame('pool' | 'snooker', { first, reds })   → game { kind, table, balls, turn, breaks: the pile still stands (sim/billiards.js pile), hand: where the
  *                        white may be put before the shot (null, 'D' or 'any'), over: the winner or null, … }
  *       pool             groups: [null | 'full' | 'half', …]       eight-ball: 1 to 7 are full, 9 to 15 half, the 8 comes last
- *       snooker          scores: [0, 0], phase: 'red' | 'colour' | 'clear', run: points in this visit. Six reds, as in the six-red game
- *                        (`reds`: up to 15); ids: 2 to 7 are the colours by their value, 11 and on the reds
+ *       snooker          scores: [0, 0], phase: 'red' | 'colour' | 'clear', run: points in this visit. Fifteen reds (`reds`: up to 15); ids: 2 to 7 are the colours by their value, 11 and on the reds
  *   legal(game)          the ids that may be hit first
  *   judge(game, log)     what the shot was, without changing anything → { foul: null | why, off: the ball it is about, points, to: who gets them,
  *                        keep: the same player goes on, spots: ids that come back, hand, over, group: just won, own, theirs: potted ids }
@@ -16,7 +15,7 @@
  * Left out, so that a round is quick to learn (docs/toybox.md says so): in pool nobody calls the pocket; in snooker there is no free ball and
  * no "foul and a miss", the colour that is hit first counts as the one named, and the frame ends when one is too far behind to catch up.
  */
-import { ball, createTable, freeAt } from './billiards.js';
+import { ball, createTable, freeAt, pile, stacked } from './billiards.js';
 
 export const POOL_TABLE = Object.freeze({ a: 860, b: 430, r: 24, corner: 2.35, middle: 2.45 });
 export const SNOOKER_TABLE = Object.freeze({ a: 960, b: 480, r: 19, corner: 2.15, middle: 2.3 });
@@ -32,16 +31,15 @@ export function spotOf(t, id) {
     const d = baulk(t), black = t.a - t.a * 2 * 0.0907;
     return { 2: [d.x, d.r], 3: [d.x, -d.r], 4: [d.x, 0], 5: [0, 0], 6: [t.a / 2, 0], 7: [black, 0] }[id];
 }
-const triangle = (x, gap, rows) => Array.from({ length: rows }, (_, i) => Array.from({ length: i + 1 }, (_, k) => [x + i * gap * Math.sqrt(3) / 2, (k - i / 2) * gap])).flat();
+const STACK = [1, 9, 10, 2, 11, 3, 4, 12, 5, 13, 6, 7, 14, 15, 8]; // the two groups by turns, the 8 on top
 
-export function newGame(kind, { first = 0, reds = 6 } = {}) {
-    const table = createTable(kind === 'pool' ? POOL_TABLE : SNOOKER_TABLE), { a, r } = table, gap = 2 * r + 0.25;
+export function newGame(kind, { first = 0, reds = 15 } = {}) {
+    const table = createTable(kind === 'pool' ? POOL_TABLE : SNOOKER_TABLE), { a, r } = table;
     if (kind === 'pool') {
-        const order = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15];
-        return { kind, table, balls: [ball(0, -a / 2, 0), ...triangle(a / 2, gap, 5).map(([x, z], i) => ball(order[i], x, z))], turn: first, breaks: true, hand: null, over: null, groups: [null, null] };
+        return { kind, table, balls: [ball(0, -a / 2, 0), ...pile(a / 2, 0, r, STACK)], turn: first, breaks: true, hand: null, over: null, groups: [null, null] };
     }
-    const rows = [1, 2, 3, 4, 5].find(n => n * (n + 1) / 2 >= reds), d = baulk(table);
-    return { kind, table, balls: [ball(0, d.x, d.r * 0.5), ...[2, 3, 4, 5, 6, 7].map(id => ball(id, ...spotOf(table, id))), ...triangle(a / 2 + gap + 1, gap, rows).slice(0, reds).map(([x, z], i) => ball(11 + i, x, z))], turn: first, breaks: true, hand: 'D', over: null, scores: [0, 0], phase: 'red', run: 0 };
+    const d = baulk(table);
+    return { kind, table, balls: [ball(0, d.x, d.r * 0.5), ...[2, 3, 4, 5, 6, 7].map(id => ball(id, ...spotOf(table, id))), ...pile(a / 2 + 2 * r + 1.25, 0, r, Array.from({ length: reds }, (_, i) => 11 + i))], turn: first, breaks: true, hand: 'D', over: null, scores: [0, 0], phase: 'red', run: 0 };
 }
 
 const up = game => game.balls.filter(o => !o.down && o.id !== 0).map(o => o.id);
@@ -92,7 +90,7 @@ export function settle(game, v) {
     if (v.group) { game.groups[turn] = v.group; game.groups[1 - turn] = v.group === 'full' ? 'half' : 'full'; }
     for (const id of v.spots.slice().sort((p, q) => q - p)) putBack(game, id);
     if (game.kind === 'snooker') { game.phase = v.next; game.run = v.keep ? game.run + v.points : 0; }
-    game.breaks = false; game.hand = v.hand; game.over = v.over; game.could = null; if (!v.keep) game.turn = 1 - turn;
+    game.breaks = stacked(game.balls); game.hand = v.hand; game.over = v.over; game.could = null; if (!v.keep) game.turn = 1 - turn;
     const white = game.balls[0]; if (white.down || v.hand) { white.down = false; white.vx = white.vz = white.wx = white.wz = 0; Object.assign(white, handSpot(game)); }
     return game;
 }

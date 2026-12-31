@@ -194,6 +194,8 @@ const RESHAPED = /^(chair\.(arm|armrest|armpost)\.|keyboard|mouse|monitor|chande
 const CHAIR = [80, 150];
 /** The robot vacuum's charging dock by the west wall and the switch of its socket across the room (bosses.js vacuum). */
 const DOCK = { at: [-398, F, 150], ry: Math.PI / 2, stop: [-324, F, 150] }, SOCKET = { at: [407, F + 215, 20], ry: -Math.PI / 2, ring: [362, F + 215, 20] };
+/** The games console on the shelf (scenery.js draws it): the z of its three cartridge slots, and their lamps, which the delivery lights. */
+const CONSOLE = { z: 8, slots: [-26, 8, 42], lamps: [] };
 const gamer = {
     arena: {
         id: 'toybox-gamer', room: BEDROOM.room, floor: F, ceiling: BEDROOM.ceiling, fan: { ...BEDROOM.fan, width: 34, periodMs: 3600 }, flags: [],
@@ -205,7 +207,7 @@ const gamer = {
             cyl('desk.lamp', -212, 297, 792, 9, 128), cyl('headphones', 203, 297, 732, 22, 104),
             box('bed.duvet', 60, 165, -582, 370, 24, 420, undefined, { ...soft, hidden: true }), box('bed.pillow', -326, 165, -600, 160, 34, 380, undefined, { ...soft, hidden: true }),
             ball('fan.lamp', 0, 682, 0, 26),
-            box('shelf.board', -377, 330, 60, 70, 12, 300, 0xa87a50), box('shelf.books.0', -384, 342, 170, 52, 74, 60, 0xd23b46), box('shelf.books.1', -384, 342, 108, 52, 62, 44, 0x3fb6c9), box('shelf.console', -380, 342, 0, 60, 18, 90, 0x2a2c38),
+            box('shelf.board', -377, 330, 60, 70, 12, 300, 0xa87a50), box('shelf.books.0', -384, 342, 170, 52, 74, 60, 0xd23b46), box('shelf.books.1', -384, 342, 108, 52, 62, 44, 0x3fb6c9), box('shelf.console', -380, 342, CONSOLE.z, 60, 18, 106, 0x2a2c38, { hidden: true }),
             ball('shelf.globe', -378, 372, -66, 24, 0x5fa8e8),
             box('amp', 366, 0, 350, 76, 120, 110, 0x2a2c38), turned('guitar', 372, 0, 470, 34, 250, 80, 0, 0xd8412f, { hidden: true }),
             box('speaker.w', -160, 297, 786, 44, 84, 40, 0x2a2c38), box('speaker.e', 160, 297, 786, 44, 84, 40, 0x2a2c38),
@@ -213,12 +215,12 @@ const gamer = {
             cyl('can.0', -300, 0, 560, 13, 66, 0x9dff5a, { hidden: true }), cyl('can.1', -262, 0, 548, 13, 66, 0xff3d9a, { hidden: true }),
         ],
     },
-    dock: DOCK, socket: SOCKET,
+    dock: DOCK, socket: SOCKET, console: CONSOLE,
     starts: up([[330, 120, -720, 0], [-240, 420, 520, 2.8], [250, 480, -300, -0.6]]),
     stages: [
         { extra: POOLS.gamer },
         { kind: 'deliver', points: 30, target: 60, why: 'Three game cartridges lie about the room. Fly to them one by one and take each to the console on the shelf.', items: up([[-60, 60, -150], [80, 275, 130], [-150, 240, -480]]),
-            to: { at: [-300, F + 392, 0], r: 44, ry: Math.PI / 2, slots: [-28, 0, 28].map(z => [-380, F + 380, z]) }, screen: { at: [0, F + 409, 771], w: 214, h: 116 } },
+            to: { at: [-300, F + 392, CONSOLE.z], r: 44, ry: Math.PI / 2, slots: CONSOLE.slots.map(z => [-380, F + 380, z]), lamps: CONSOLE.lamps }, screen: { at: [0, F + 409, 771], w: 214, h: 116 } },
         { kind: 'fight', points: 30, target: 65, why: 'The game has started, and its pixel invaders have come out of the screen. Shoot them all down.', targets: { kind: 'invader', march: 95, from: [0, F + 409, 750], at: up([[-150, 480, 430], [-50, 480, 430], [50, 480, 430], [150, 480, 430], [-150, 400, 430], [-50, 400, 430], [50, 400, 430], [150, 400, 430]]) } },
         { from: [{ id: 'vacuum', kind: 'boss', points: 40, target: 95, why: 'The noise has woken the robot vacuum, and it attacks you. Shoot at the batteries on its back to switch its shield off.', boss: { kind: 'vacuum', wait: { at: DOCK.stop, ry: Math.atan2(-23, -300), r: 82, h: 98 }, dock: DOCK, socket: SOCKET, path: up([[-320, 0, -290], [0, 0, -285], [-20, 0, -115], [-180, 0, 0], [-180, 0, 275], [-312, 0, 300], [-335, 0, 0]]) } }, ALT.gamer.drone] },
     ],

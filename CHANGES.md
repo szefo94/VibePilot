@@ -10,6 +10,22 @@
 - **Cost:** about 355,000 triangles and 83 draw calls instead of 82,000 and 33 at the merry-go-round on high. Phones get fewer leaves and less grass.
 - **Code:** `src/toybox/rooms/playground.js` with `playgroundKit.js`, `playgroundYard.js` and `playgroundLife.js`; the old drawing is gone from `src/toybox/scenery.js`.
 
+### Birthday table: the co-pilot no longer waits for ever at the gate
+- If some men were lying down when the squad was sent to the bolt, too few pulled and the co-pilot waited for the rest. It now calls them back and sends all of them.
+
+### Pressed billiards and snooker: a pile to break
+- **The balls are piled up at the start**, as cubes can be: nine, five and one, with the black 8 on top in billiards. The first touch brings the whole pile down; the cubes tumble, push each other aside and end on the grass. The camera is close by when it happens.
+- **Whoever misses the pile** leaves it standing, and the break is still to come.
+- **Snooker has fifteen reds** instead of six, 147 points in all. The times for the stars are longer to match (650 s of your own time instead of 420). `?reds=6` brings the short frame back.
+- **Code:** storeys and falling are in `src/sim/billiards.js` (`pile`, `fall`), as plain numbers like the rest, so Kostek thinks his break through with them.
+
+### Wheels that drive the way they point
+- **What has wheels turns as a real vehicle does:** `A` and `D` turn the wheels, up to 34° (roller 38°, plough 39°, combine 40°), and the circle follows from that angle and from how far apart the axles are (`wheeled()` in `src/player/vehicles/farmDrive.js`). Before, the circle was a number of its own, 26 to 40 units; now it is about 48 to 69 (see `GEAR` of each). The machine turns about the axle that is not steered, so the tail follows the nose and the combine, steered at the back, swings its tail out.
+- **The wheels you see go where the vehicle goes:** each one stands across the line to the middle of the circle, the inner ones more than the outer ones, and rolls as fast as its own way is long (`turnWheels()`). Both drums of the roller are steered, each in a yoke of its own that turns with it, and each rolls the dough the way it points.
+- **The co-pilot** tries a few manoeuvres in its head and backs up when a place cannot be reached in one go (`steerFor()`); its ways round the plough's snowmen, the cutters and the turnip are laid out for the wider circle.
+- **Balance for the wider circle:** the rats fall off the garbage truck in the gentler bends too; Salty, the snowmen and Mister Drift need a little less snow moved; Zakwas grows and crawls back to the stove more slowly.
+- What runs on tracks (tank, excavator, wrecking crane) is unchanged.
+
 ### Sandbox Storm: a lost well starts again beside the well
 - **The bug:** after "The well is lost!" the tank came back far down the road and had to drive to the well again. It now comes back beside the well; the same happens when the tank is destroyed during the defence.
 
@@ -35,6 +51,14 @@
 - **The bots** play by the same rules with the same six inputs as you. They pass, and one stands in the way of a pass. The rivals' level follows your stars and drops one step after you lose; Iskra is as good as they are, but at least "fair".
 - **Code:** the rules and the bot are plain numbers (`src/sim/hockey.js`, `hockeyBot.js`). A second player could take a bot's place later; that is not built yet. `rig.game` in `src/player/vehicles/hovercraft.js` lets a place turn the hovercraft into something else. Outside the story, without hardmode and without a boss.
 - **Tests:** `npm run test:toybox-hockey`; the rules run in `npm run test:sim` too.
+
+### Wheels that drive the way they point
+- **What has wheels turns as a real vehicle does:** `A` and `D` turn the wheels, up to 34° (roller 38°, plough 39°, combine 40°), and the circle follows from that angle and from how far apart the axles are (`wheeled()` in `src/player/vehicles/farmDrive.js`). Before, the circle was a number of its own, 26 to 40 units; now it is about 48 to 69 (see `GEAR` of each). The machine turns about the axle that is not steered, so the tail follows the nose and the combine, steered at the back, swings its tail out.
+- **The wheels you see go where the vehicle goes:** each one stands across the line to the middle of the circle, the inner ones more than the outer ones, and rolls as fast as its own way is long (`turnWheels()`). Both drums of the roller are steered, each in a yoke of its own that turns with it, and each rolls the dough the way it points.
+- **The co-pilot** tries a few manoeuvres in its head and backs up when a place cannot be reached in one go (`steerFor()`); its ways round the plough's snowmen, the cutters and the turnip are laid out for the wider circle.
+- **Balance for the wider circle:** the rats fall off the garbage truck in the gentler bends too; Salty, the snowmen and Mister Drift need a little less snow moved.
+- What runs on tracks (tank, excavator, wrecking crane) is unchanged.
+
 
 ### Toybox: Pressed billiards and Pressed snooker — two games against a bot
 - **Two new places (`?toybox=billiards`, `?toybox=snooker`), 42 in all:** eight-ball in a farmyard and a frame of snooker with six reds on a meadow by lantern light. The balls are pressed cubes of dyed straw, and the tank is the cue. No boss and no shooting: the first Toybox places that are a game **against** somebody.

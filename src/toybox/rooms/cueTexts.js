@@ -17,13 +17,13 @@ const mineOf = (game, who) => (game.kind === 'pool' ? game.groups[who] : null);
 
 export function onNow(game) {
     if (game.kind === 'pool') {
-        if (game.breaks) return 'The break: hit the triangle hard. Hold [fire] and let go when the run-up is long.';
+        if (game.breaks) return 'The break: knock the pile over, and hard. Hold [fire] and let go when the run-up is long.';
         const g = mineOf(game, game.turn), on = legal(game);
         if (!g) return 'The table is open: pot any ball but the 8. The first one decides your group.';
         if (on[0] === 8 && on.length === 1) return 'All your balls are down. Pot the black 8, and you win.';
         return g === 'full' ? 'Your balls are the full ones, 1 to 7: dyed all over.' : 'Your balls are the half ones, 9 to 15: plain straw with a dyed belt.';
     }
-    if (game.breaks) return 'The break: touch a red gently, so that you leave nothing easy for Kostek.';
+    if (game.breaks) return 'The break: hit a red first, and the whole pile comes down.';
     if (game.phase === 'red') return 'Now a red: 1 point. After it you may go for a colour.';
     if (game.phase === 'colour') return 'Now any colour: the number on it is its points. Then it comes back to its spot.';
     return tr`No more reds: the colours go in order. Now ball ${legal(game)[0]}.`;

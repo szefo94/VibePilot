@@ -37,10 +37,10 @@ import { state } from '../../state.js';
 import { HUE, MOUTH, SHOULDER, TIP, truck } from '../../toybox/rooms/yardModels.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { plane } from '../plane.js';
-import { keepOut, newRide, roll } from './farmDrive.js';
+import { keepOut, newRide, roll, turnWheels, wheeled } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, TURBO_FOR = 2.5 * TARGET_FPS, SEAT = { close: 0.82, normal: 1, far: 1.28 }, POINTS = [[0, 21, 17], [0, 0, 17], [0, -21, 17]], EYE = { back: 186, up: 132, ahead: 150 };
-export const GEAR = Object.freeze({ speed: 2.45, back: 1.7, ease: 0.07, brake: 0.14, round: 37 });
+export const GEAR = wheeled({ speed: 2.45, back: 1.7, ease: 0.07, brake: 0.14, steers: 24, fixed: -23 });
 export const HAND = Object.freeze({ turn: 0.085, out: 5, near: 56, far: 360 });
 /** The arm: how far to the side and ahead it reaches, how many frames it takes for a bin and for what it keeps, how many to give it away. */
 export const ARM = Object.freeze({ side: [20, 80], ahead: 40, bin: 74, keeps: 26, gives: 30 });
@@ -108,7 +108,7 @@ function bintruck() {
             turned += wrap(rig.cab - turned) * (1 - Math.pow(0.5, dt)); kick = near(kick, 0, 0.09, dt); m.launcher.rotation.set(-0.42 - 0.25 * clamp((rig.reach - 60) / 300, 0, 1), turned, 0); m.launcher.position.y = m.high - kick * 3;
             const kind = next(rig.rack), color = rig.tint ?? (kind ? HUE[kind] : EMPTY), now = performance.now(); for (const g of [ring, dot]) { g.visible = !state._playerDown; g.position.set(rig.at.x, rig.at.y + 3, rig.at.z); g.material.color.setHex(color); } ring.rotation.y += 0.012 * dt; dot.rotation.y = -ring.rotation.y; ring.material.opacity = kind ? 0.95 : 0.5; dot.visible &&= !!kind;
             const v = Math.abs(t.v) / GEAR.speed; me.rev = near(me.rev, Math.min(1, v + (turbo > 0 ? 0.25 : 0) + (rig.busy ? 0.4 : 0)), 0.08, dt); lift += (0.45 + v + (rig.busy ? 0.6 : 0)) * dt; lean = near(lean, clamp(-t.rate * t.v * 1.1, -0.1, 0.1), 0.12, dt); m.body.position.y = Math.sin(lift * 1.4) * 0.4; m.body.rotation.z = lean; m.body.rotation.x = near(m.body.rotation.x, -0.012 * v + 0.03 * kick, 0.1, dt);
-            m.wheels.forEach((w, i) => { w.rotation.order = 'YXZ'; w.rotation.x += t.v / w.r * dt; if (i < 2) w.rotation.y = near(w.rotation.y, stands ? 0 : -input.turn * 0.42, 0.2, dt); }); m.beacons.forEach((b, i) => { b.material.emissiveIntensity = Math.sin(now / 130 + i * Math.PI) > 0 ? 1.8 : 0.15; });
+            turnWheels(m.wheels, t, GEAR, dt); m.beacons.forEach((b, i) => { b.material.emissiveIntensity = Math.sin(now / 130 + i * Math.PI) > 0 ? 1.8 : 0.15; });
             if (rig.busy && (hiss -= dt) <= 0) { hiss = 22; _playYard('hum'); }
             const s = Math.sin(t.heading), c = Math.cos(t.heading); if (Math.random() < (turbo > 0 ? 0.8 : 0.05 + 0.1 * me.rev) * dt) emit(PUFF, t.x + c * 17 + s * 8, F + 58, t.z - s * 17 + c * 8, { vx: Math.random() * 6 - 3, vy: 20, vz: Math.random() * 6 - 3, life: 1, s0: 2, s1: turbo > 0 ? 12 : 7, color: DARK, a: turbo > 0 ? 0.5 : 0.24 });
         },
