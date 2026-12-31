@@ -68,6 +68,16 @@ GitHub Pages publishes the `master` branch as it is: a push to `master` changes 
 
 **Balance reports:** `npm run balance` (bosses), `balance:ctf`, `balance:waves` (co-op).
 
+### Bots that play like people
+
+`npm run players` lets three kinds of players fly the Toybox missions: a child of 6 to 8, a teenager, and an adult who plays a lot. It is a report, not a test, and it changes nothing in the game. It prints how many got through, how long it took, how often they went down, and the stage and phase where they stopped.
+
+- **How it works:** the scripted pilots of the tests decide what to do. A layer in `tests/helpers/player/` then limits them. The hands are late, inexact, and can only press so many keys. The eyes must notice a goal, an arrow or a target before the pilot may use it. The attention wanders. Only practice teaches the answer to each hardmode blow.
+- **The numbers** are in `tests/helpers/player/profiles.js`. The reaction times of the child and the teenager come from studies named there. The rest are guesses, and are marked so.
+- **Examples:** `npm run players -- --places=room,kitchen --modes=normal,hard --tries=12`; `--whole` for whole missions; `--set=apm:50` to change one number; `--who=machine` for the pilot with no limits; `--film=DIR` for films with the pressed keys on them (needs ffmpeg). All options are at the top of `tests/players.mjs`.
+- **Compare the players with each other,** or one version of a boss with another. The absolute numbers are not those of real people. The bot knows the walls and reads every text.
+- **Not usable yet:** the tank and the helicopter. Their pilots tap the keys too fast for a limited hand, so a failure there says nothing about the mission. The machine missions are not covered.
+
 Good to know:
 
 - The browser suites together take over an hour on four cores. Two at a time are fine; more make pages time out.

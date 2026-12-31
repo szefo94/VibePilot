@@ -33,7 +33,7 @@ export async function driveClinic({ limit = 400, only = 99, until = 99 } = {}) {
         keys.yawLeft = back > 0 ? turn > 0 : on && o > 0.06;
         keys.yawRight = back > 0 ? turn < 0 : on && o < -0.06;
 
-        wheelKeys(keys, t, vehicle.active.gear, { on, off, d, near: h?.near ?? 16, rear: d < 85, back, turn });
+        wheelKeys(keys, t, vehicle().gear, { on, off, d, near: h?.near ?? 16, rear: d < 85, back, turn });
 
         actCool--;
         keys.fire = false;

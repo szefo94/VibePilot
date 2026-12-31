@@ -86,7 +86,7 @@ export default [
         languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: globals.serviceworker },
     },
     {
-        files: ['scripts/**/*.mjs', 'tests/**/*.mjs', 'server/**/*.mjs', 'eslint.config.js'],
+        files: ['scripts/**/*.mjs', 'tests/**/*.mjs', 'tests/helpers/player/*.js', 'server/**/*.mjs', 'eslint.config.js'],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',

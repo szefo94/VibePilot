@@ -9,6 +9,7 @@
 - **The co-pilot** backs up and turns when a place lies inside the vehicle's tightest circle (`steerFor()` in `src/player/vehicles/farmDrive.js`), and backs out from Mister Drift for the next push.
 - **Mister Drift**, phase 2: he shakes off half as much snow each time, because the plough needs longer for a new run-up (`HAIL.digs`).
 - The fire engine's ladder folds for the gas only, not for A or D alone.
+- Pola the ambulance (below) has wheels too and follows the same rule.
 
 ### Toybox: The plush clinic — an ambulance, medical tower defence, and a sequence boss
 - **A 40th Toybox place (`?toybox=clinic`):** a winter cold has swept through the nursery, with **Pola the ambulance** (`src/player/vehicles/ambulance.js`) and no guns at all.
@@ -20,6 +21,9 @@
 
 ### Turrets show how far they reach
 - **A dashed circle in the turret's own colour** round every turret in the sandbox, the restaurant and the plush clinic, and round one that is about to be bought while you stand on its price tag (`src/toybox/rangeRing.js`).
+
+### Bots that play like people (a tool, no change in the game)
+- `npm run players`: a child, a teenager and an experienced adult fly the Toybox missions, each with limited hands, eyes and attention. It reports who gets through, how long it takes and where they stop, and can film the flights with the pressed keys shown. See `docs/development.md`.
 
 ### A gamepad's buttons can be changed
 - **Settings → Controls → Gamepad buttons:** any button can have any action, two for each, with the controller alone: choose a field, press the button. Before, only the keyboard's keys could be changed. Also new on a pad: co-pilot, flight model, mute, all panels, the key list, an ace and a boss.
