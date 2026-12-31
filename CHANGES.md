@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+### What has wheels turns only while it rolls
+- **The bug:** with A or D held and no gas, the fire engine, garbage truck, snow plough, tractor, combine, loader, crane, roller and catapult turned on the spot, some of them by 90° a second. Now they stand still, and driving they turn on the same circle as before.
+- **Backwards the nose goes the other way**, as in a car. The tank, the excavator and the wrecking crane run on tracks: they still turn on the spot, and backwards their nose goes the way the key says.
+- The steered wheels of the plough, the tractor, the combine (at the back), the loader and the catapult turn with the key.
+- **The co-pilot** backs up and turns when a place lies inside the vehicle's tightest circle (`steerFor()` in `src/player/vehicles/farmDrive.js`), and backs out from Mister Drift for the next push.
+- **Mister Drift**, phase 2: he shakes off half as much snow each time, because the plough needs longer for a new run-up (`HAIL.digs`).
+- The fire engine's ladder folds for the gas only, not for A or D alone.
+- Pola the ambulance (below) has wheels too and follows the same rule.
+
+### Toybox: The plush clinic — an ambulance, medical tower defence, and a sequence boss
+- **A 40th Toybox place (`?toybox=clinic`):** a winter cold has swept through the nursery, with **Pola the ambulance** (`src/player/vehicles/ambulance.js`) and no guns at all.
+- **Stage 1 (Quests — Rescue the four plushies):** pick up four sneezing plush toys (up to two aboard at once) with `Space` (`CARE`) and bring them to the red-cross Clinic Tent.
+- **Stage 2 (Ambulance tower defence — Guard the clinic):** five waves of six kinds of germs from three entrances, along a net of bandages with crossings, a cardboard tube and three barriers the player turns. Four aid stations (**teapot**, **mint**, **bell**, **plaster roll**) with three levels each, bought by driving onto a price tag. No two waves come the same way, and arrows show the next one's roads. The clinic can catch a cold, and then the stage starts again.
+- **Stage 3 (Non-combat sequence boss — Baron Fever):** a shivering hot-water bottle at 41.0°C whom you never attack. Three orders of care pads, the first one shown and the others to be remembered, while he sneezes germs onto the pads, until he is at 36.6°C.
+- **The room:** a night nursery with a bed, an open window with snow, a patchwork quilt as the floor of the ward, and models of its own for every plushie, germ and station (`src/toybox/rooms/clinicRoom.js`, `clinicLook.js`, `clinicModels.js`). Rules and numbers: `src/sim/clinic.js`.
+- **Integrated everywhere:** original soundtrack (`src/audio/clinicSong.js`) and SFX (`_playClinic`), side story chapter (*Thirty-six and six*, branching off Grandma's pastry board), Hangar Garage turntable entry with paints/badges/extras (`src/career/garage.js`), touch controls, co-pilot hints (`src/toybox/hints/clinic.js`), Polish and "For kids" texts (`src/lang/plClinic.js`, `src/lang/kids.js`), and pure simulation + browser test suites (`tests/clinic.mjs`, `npm run test:toybox-clinic`).
+
+### Turrets show how far they reach
+- **A dashed circle in the turret's own colour** round every turret in the sandbox, the restaurant and the plush clinic, and round one that is about to be bought while you stand on its price tag (`src/toybox/rangeRing.js`).
+
+### Bots that play like people (a tool, no change in the game)
+- `npm run players`: a child, a teenager and an experienced adult fly the Toybox missions, each with limited hands, eyes and attention. It reports who gets through, how long it takes and where they stop, and can film the flights with the pressed keys shown. See `docs/development.md`.
+
 ### A gamepad's buttons can be changed
 - **Settings → Controls → Gamepad buttons:** any button can have any action, two for each, with the controller alone: choose a field, press the button. Before, only the keyboard's keys could be changed. Also new on a pad: co-pilot, flight model, mute, all panels, the key list, an ace and a boss.
 - **Nothing is lost by accident:** if the button already did something, that action gets the button the field had before. Menu (Start) is always pause.
@@ -9,6 +32,11 @@
 - **The names follow:** hints, the weapons' panel, the co-pilot and the instructions show the button that is set. The missile warning named `Q` for flares whatever the key was; it names the real key or button now.
 - **Settings by gamepad:** with a pad in use its section comes before the keyboard's; up / down goes from row to row, left / right between the two fields.
 - Tests: `padOwnButtons` in `tests/controls.mjs`, the browser probe `padButtons`.
+
+### Recordings of how you play
+- **Every single-player flight can be recorded** for tuning the game: keys, sticks, aim, goals, blows, damage and stage times. The local server keeps them in `playlog/` by itself; elsewhere Settings → Game → *Record how I play* keeps them in the browser and saves them as a file. Nothing is sent anywhere.
+- `npm run playlog` turns them into numbers: presses a minute, reaction to a flash, time to find the goal, hits and crashes.
+- Tests: `tests/playlog.mjs`, `npm run test:playlog`.
 
 ### Steam Deck: the sticks changed places
 - On a Deck's own controls the **left stick does what W A S D do** and the **right stick what the arrows do**, in the jet and in every vehicle. Settings → Controls → Gamepad → Swap sticks exchanges them. Other controllers are as they were.

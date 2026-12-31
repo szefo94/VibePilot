@@ -5,6 +5,7 @@
 - [Where things are](#where-things-are)
 - [Rules worth knowing](#rules-worth-knowing)
 - [Remarks made in the game](#remarks-made-in-the-game)
+- [Recordings of how somebody plays](#recordings-of-how-somebody-plays)
 - [The offline copy](#the-offline-copy)
 - [Measuring performance](#measuring-performance)
 
@@ -50,6 +51,7 @@ GitHub Pages publishes the `master` branch as it is: a push to `master` changes 
 | `npm run test:kids` | The "For kids" mode |
 | `npm run test:offline` | The game without a network; `-- --quick` flies one place |
 | `npm run test:feedback` | Remarks made in the game |
+| `npm run test:playlog` | Recordings of flights: on the local server, in the browser, and their export |
 | `npm run test:audio`, `test:audio-browser` | The sound, as numbers and in the page |
 | `npm run test:toybox-browser` | The Toybox menu, scripted missions, results and stars |
 | `npm run test:toybox-rooms` | The missions of many places; `-- --only=attic,kitchen` |
@@ -59,12 +61,22 @@ GitHub Pages publishes the `master` branch as it is: a push to `master` changes 
 | `npm run test:hardmode` | Hardmode: the choice in the menu, the blows against pilots who dodge and who do not, every boss with a duel in his room (`--places=`, `--part=1/3`), the giants of the islands |
 | `npm run test:toybox-wreck` | What is shot down does not blink on beside what becomes of it |
 | `npm run test:toybox-skins` | The high fantasy look |
-| `npm run test:toybox-<place>` | One place played by a script, and its rules: `barn` `belfry` `birthday` `blocks` `cafe` `camp` `desert` `fair` `field` `fossil` `pastry` `pond` `raid` `railway` `sandbox` `scrap` `snow` `stream` `wheat` `whitebell` `yard`; `tank` covers the road rug |
+| `npm run test:toybox-<place>` | One place played by a script, and its rules: `barn` `belfry` `birthday` `blocks` `cafe` `camp` `clinic` `desert` `fair` `field` `fossil` `pastry` `pond` `raid` `railway` `sandbox` `scrap` `snow` `stream` `wheat` `whitebell` `yard`; `tank` covers the road rug |
 | `npm run test:toybox-wheat` | The field at noon in the browser; `-- --only=` `mission`, `rules`, `lost`, `boss` or `screen`. Its rules without a browser: `node tests/wheat.mjs` |
 | `npm run test:mp` | The multiplayer server and its simulation (Node only) |
 | `npm run test:mp-browser` | Multiplayer with real pages; about 20 minutes |
 
 **Balance reports:** `npm run balance` (bosses), `balance:ctf`, `balance:waves` (co-op).
+
+### Bots that play like people
+
+`npm run players` lets three kinds of players fly the Toybox missions: a child of 6 to 8, a teenager, and an adult who plays a lot. It is a report, not a test, and it changes nothing in the game. It prints how many got through, how long it took, how often they went down, and the stage and phase where they stopped.
+
+- **How it works:** the scripted pilots of the tests decide what to do. A layer in `tests/helpers/player/` then limits them. The hands are late, inexact, and can only press so many keys. The eyes must notice a goal, an arrow or a target before the pilot may use it. The attention wanders. Only practice teaches the answer to each hardmode blow.
+- **The numbers** are in `tests/helpers/player/profiles.js`. The reaction times of the child and the teenager come from studies named there. The rest are guesses, and are marked so.
+- **Examples:** `npm run players -- --places=room,kitchen --modes=normal,hard --tries=12`; `--whole` for whole missions; `--set=apm:50` to change one number; `--who=machine` for the pilot with no limits; `--film=DIR` for films with the pressed keys on them (needs ffmpeg). All options are at the top of `tests/players.mjs`.
+- **Compare the players with each other,** or one version of a boss with another. The absolute numbers are not those of real people. The bot knows the walls and reads every text.
+- **Not usable yet:** the tank and the helicopter. Their pilots tap the keys too fast for a limited hand, so a failure there says nothing about the mission. The machine missions are not covered.
 
 Good to know:
 
@@ -92,6 +104,7 @@ Good to know:
 | `src/ui/`, `src/effects/` | Panels, menus, radar; explosions, fire, shake |
 | `src/audio.js`, `src/audio/` | Sound effects; music and engines, all synthesised, with no recordings |
 | `src/career/`, `src/feedback/` | The pilot's record; remarks made in the game |
+| `src/playlog/` | Recordings of flights, and the metrics read out of them |
 | `src/lang/` | Polish texts |
 | `src/mp/`, `src/net/` | The multiplayer client: fetched only with `?mp` |
 | `server/` | The multiplayer server, its simulation and the files to deploy it |
@@ -114,6 +127,22 @@ Good to know:
 
 - **On the local server** each remark is saved in `feedback/` as a Markdown file with a picture beside it. The folder is not in git. Move a remark to `feedback/done/` once it is dealt with.
 - **Anywhere else** nothing can be saved: **Copy** puts the remark on the clipboard, **Picture** shares or downloads the picture.
+
+## Recordings of how somebody plays
+
+A single-player flight can be recorded: keys, sticks and mouse, position and aim, the goal, a boss's announced blows, damage, crashes and stage times. It is for tuning difficulty and for comparing the test bots with a real player. Nothing is ever sent to anyone.
+
+- **On the local server** (`npm run serve`) every flight is recorded by itself, as one JSON-lines file in `playlog/`. The folder is not in git.
+- **Anywhere else** (GitHub Pages, the Steam Deck app) nothing is recorded until Settings → Game → *Record how I play* is **On**. The flights stay in that browser, the newest 80 of them; **Save the recordings** gives them out as one file.
+- **Who is playing:** `&who=<name>` in the address is written into the recording. A page driven by a test is recorded only with `?playlog`.
+
+```sh
+npm run playlog                    # a table by place: presses a minute, reaction to a flash, time to find the goal, hits, crashes
+npm run playlog -- saved.jsonl     # the same for a saved file
+npm run playlog -- --flights       # a line for every flight; --json gives all the numbers
+```
+
+The events are described in `src/playlog/format.js`, the numbers in `src/playlog/metrics.js`. Reaction to a flash exists only in hardmode, the only mode in which a boss announces his blows.
 
 ## The offline copy
 

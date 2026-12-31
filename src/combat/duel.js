@@ -7,6 +7,7 @@
  *       tempo    how fast he goes on with everything else; busy: a combo is on, or he is open
  *       status   { state, poise, cracks, call, tone, task, count, tough } for ui/bossHud.js; task: what he is doing with the place
  *       feat     what he is doing with the place now (feats.js), or null
+ *       tally    { hit, dodged }: his blows so far that struck home, and those that went by (playlog/record.js)
  *   host: { at(out)  where his blows come from      phase()  the phase of the fight, 0 …      script  a text of combos for each phase (sim/duel.js); the last goes on
  *           velocity(out)  the player's, per frame  flat()   does the player drive on the ground?     range, size   how far he strikes, how large (1: a room)
  *           tough    how many times his HP he has: every hit is divided by it, and the HUD shows it multiplied
@@ -48,7 +49,7 @@ export function createDuel(host) {
     const tough = host.tough ?? 1, feats = host.feats ?? [];
     const me = {
         get state() { return mode; }, get busy() { return mode !== 'rest'; }, get blowNow() { return now; },
-        get tempo() { return DUEL.tempo[mode]; }, poise, tough, get feat() { return feat; },
+        get tempo() { return DUEL.tempo[mode]; }, poise, tough, tally: { hit: 0, dodged: 0 }, get feat() { return feat; },
         /** `echo`: the armour passes a hit on to a part, which was counted before. `shooter`: somebody else's */
         blow(amount, weapon, { echo = false, shooter = null } = {}) {
             if (echo) return amount;
@@ -102,8 +103,8 @@ export function createDuel(host) {
     const ahead = frames => { if (!(state.flareTimer > 0 && target.lengthSq())) target.copy(plane.position).addScaledVector(host.velocity(speed), frames); return target; };
     /** `kind`: the blow that has struck home; null: it went by, and `share` of a dodge is the player's. */
     function hit(kind, from, share = 1) {
-        if (kind === null) { if (share) { if (poise.dodged(share)) stagger(); else sparkle(plane.position, [0.6, 1, 0.8], 5); } return; }
-        poise.struck(); addShake(0.4); host.hurt(HURT[kind], from.clone());
+        if (kind === null) { if (share) { me.tally.dodged++; if (poise.dodged(share)) stagger(); else sparkle(plane.position, [0.6, 1, 0.8], 5); } return; }
+        me.tally.hit++; poise.struck(); addShake(0.4); host.hurt(HURT[kind], from.clone());
     }
     function step(dt) {
         const it = now; it.t += dt; it.run(dt);

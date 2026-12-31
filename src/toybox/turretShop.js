@@ -12,6 +12,7 @@
  *                shot(): what a gun fires, from a pool of the place's · bomb(): what is lobbed · splash, smoke, cold: colours
  *       sight    true: guns and freezers do not work through walls
  *     shop.open            are the price tags out?
+ *     every turret has a dashed circle in its colour round it: how far it reaches (rangeRing.js)
  *     shop.step(dt, s, foes)   the turrets work on `foes`. A foe has `cold` (frames it is slow), `aimUp`, `speedNow`; one with `tough`
  *                          takes that share of the damage, a boss a fifth: he is the player's business
  *     shop.kinds           how many are built · save(), load(saved): with what is in the purse · build(i, kind, level)
@@ -32,6 +33,7 @@ import { state } from '../state.js';
 import { canvasTexture } from '../world/roomKit.js';
 import { solidWorld } from '../world/solidWorld.js';
 import { banner } from './hud.js';
+import { rangeRing } from './rangeRing.js';
 import { V, burst, rnd } from './rooms/spaceKit.js';
 
 export const PRICE = Object.freeze({ gun: 30, freeze: 25, bomb: 45, more: 35 });
@@ -63,11 +65,11 @@ const ICONS = {
     more(c, m) { c.beginPath(); c.moveTo(m, 40); c.lineTo(m + 46, 92); c.lineTo(m + 18, 92); c.lineTo(m + 18, 128); c.lineTo(m - 18, 128); c.lineTo(m - 18, 92); c.lineTo(m - 46, 92); c.fill(); },
 };
 /** A round price tag to lie on the floor, radius 1: what it buys, and for how much. */
-function plateMesh(map) {
+export function plateMesh(map) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughness: 0.8, transparent: true, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.35, polygonOffset: true, polygonOffsetFactor: -4 })); m.userData.noHit = true; m.receiveShadow = true; return m;
 }
-const plateMap = (kind, price, { coin, icons = {} }) => canvasTexture(256, 256, (c, w) => {
-    const m = w / 2; c.fillStyle = '#fbf3df'; c.beginPath(); c.arc(m, m, m - 2, 0, TAU); c.fill(); c.lineWidth = 20; c.strokeStyle = TINTS[kind]; c.beginPath(); c.arc(m, m, m - 13, 0, TAU); c.stroke(); c.fillStyle = c.strokeStyle = TINTS[kind]; c.lineCap = 'round';
+export const plateMap = (kind, price, { coin, icons = {}, tint = TINTS[kind] }) => canvasTexture(256, 256, (c, w) => {
+    const m = w / 2; c.fillStyle = '#fbf3df'; c.beginPath(); c.arc(m, m, m - 2, 0, TAU); c.fill(); c.lineWidth = 20; c.strokeStyle = tint; c.beginPath(); c.arc(m, m, m - 13, 0, TAU); c.stroke(); c.fillStyle = c.strokeStyle = tint; c.lineCap = 'round';
     (icons[kind] ?? ICONS[kind])(c, m);
     c.fillStyle = '#3a2412'; c.textAlign = 'center'; c.font = '800 68px Georgia, serif'; c.fillText(price, m + 18, 200); coin(c, m);
 });
@@ -81,16 +83,19 @@ const chalkMap = () => canvasTexture(256, 256, (c, w) => { c.clearRect(0, 0, w, 
 export function createShop({ scene, solids, fire, purse, pads, plate, reach: REACH, said, looks, sight = false }) {
     const ring = chalkMap(), maps = Object.fromEntries([...KINDS, 'more'].map(k => [k, plateMap(k, PRICE[k], looks)]));
     const spots = pads.map(({ x, z, turn }) => {
-        const mark = chalk(ring); mark.position.copy(V([x, 1.4, z])); scene.add(mark); const at = V([x, 0, z]);
+        const mark = chalk(ring), circle = rangeRing(TINTS.gun); mark.position.copy(V([x, 1.4, z])); circle.position.copy(V([x, 2.4, z])); scene.add(mark, circle); const at = V([x, 0, z]);
         const tag = (kind, a) => { const m = plateMesh(maps[kind]); m.position.set(x + Math.sin(a) * plate.out, F + 1.8, z + Math.cos(a) * plate.out); m.scale.setScalar(plate.r); m.visible = false; scene.add(m); return { kind, mesh: m, dwell: 0 }; };
-        return { at, mark, turn, tags: KINDS.map((k, i) => tag(k, turn + (i - 1) * 1.15)), more: tag('more', turn), turret: null, kind: null, level: 0, wait: 0, heat: 0, solid: { k: 'cyl', id: `turret.${x}.${z}`, cx: x, cz: z, r: 19, y0: F, y1: F + 44, m: 2 } };
+        return { at, mark, turn, tags: KINDS.map((k, i) => tag(k, turn + (i - 1) * 1.15)), more: tag('more', turn), ring: circle, turret: null, kind: null, level: 0, wait: 0, heat: 0, solid: { k: 'cyl', id: `turret.${x}.${z}`, cx: x, cz: z, r: 19, y0: F, y1: F + 44, m: 2 } };
     });
     function build(o, kind, level = 1) { if (o.turret) scene.remove(o.turret.root); o.kind = kind; o.level = level; o.turret = kind ? looks.turret(kind) : null; if (!kind) { solids.remove(o.solid); return; } o.turret.root.position.copy(o.at); o.turret.root.scale.setScalar(level > 1 ? 1.3 : 1.08); scene.add(o.turret.root); solids.add(o.solid); }
     /** Is there nothing solid between a turret's barrel and its target? Its own foot does not count. */
     const sees = (o, g, up) => { const y = o.at.y + 48, d = flat(g, o.at) || 1, dx = (g.x - o.at.x) / d, dz = (g.z - o.at.z) / d; return losFrom(solidWorld().solids, o.at.x + dx * 24, y, o.at.z + dz * 24, dx, 0, dz, g.x, Math.max(y, g.y + up), g.z, 0); };
+    /** The dashed circle: how far it sees, or while the tank stands on a price tag, how far what it buys would. */
+    const reachOf = (kind, level) => REACH[kind] * (level > 1 ? 1.15 : 1);
+    function circle(o) { const on = o.tags.concat(o.more).find(t => t.dwell > 0), kind = on && on !== o.more ? on.kind : o.kind; if (!kind) { o.ring.reach(0); return; } o.ring.material.color.set(TINTS[kind]); o.ring.reach(reachOf(kind, on === o.more ? 2 : o.level)).strong(!!on); }
     const best = (o, foes, reach) => { let u = null, d = reach; for (const f of foes) if (f.hp > 0 && (f.isBoss || !f.userData.decoy)) { const g = f.group.position, q = flat(g, o.at) - (f.isBoss ? 60 : 0) + (o.kind === 'freeze' && f.cold > 0 ? 120 : 0); if (q < d && !(sight && o.kind !== 'bomb' && !sees(o, g, f.aimUp ?? 12))) { d = q; u = f; } } return u; };
     function work(o, dt, foes) {
-        const { head, barrel, muzzle, pose } = o.turret, strong = o.level > 1 ? 1.7 : 1, u = best(o, foes, REACH[o.kind] * (o.level > 1 ? 1.15 : 1)); o.wait -= dt; o.heat = Math.max(0, o.heat - 0.08 * dt); if (pose) pose(o.heat); else barrel.position.z = -4 * o.heat;
+        const { head, barrel, muzzle, pose } = o.turret, strong = o.level > 1 ? 1.7 : 1, u = best(o, foes, reachOf(o.kind, o.level)); o.wait -= dt; o.heat = Math.max(0, o.heat - 0.08 * dt); if (pose) pose(o.heat); else barrel.position.z = -4 * o.heat;
         if (!u) { head.rotation.y += Math.sin(o.at.x + performance.now() / 1500) * 0.006 * dt; return; }
         const g = u.group.position, y = g.y + (u.aimUp ?? 12), d = flat(g, o.at), off = wrap(Math.atan2(g.x - o.at.x, g.z - o.at.z) - head.rotation.y); head.rotation.y += Math.max(-0.09 * dt, Math.min(0.09 * dt, off)); if (!pose) barrel.rotation.x = o.kind === 'bomb' ? 0.55 : -Math.atan2(y - o.at.y - head.position.y, d);
         if (o.wait > 0 || Math.abs(off) > 0.2) return;
@@ -111,6 +116,7 @@ export function createShop({ scene, solids, fire, purse, pads, plate, reach: REA
                     tag.dwell = on ? tag.dwell + s : 0; m.scale.setScalar(plate.r * (on ? 1.18 - 0.25 * tag.dwell : 1)); m.material.emissiveIntensity = on ? 0.9 : 0.35; if (tag.dwell < 0.55) continue;
                     purse.left -= price; tag.dwell = 0; const kind = tag === o.more ? o.kind : tag.kind; build(o, kind, tag === o.more ? 2 : 1); o.wait = 20; sparkle(_v.copy(o.at).setY(F + 30), GOLD, 30); playRebirth(); banner(...(tag === o.more ? ['A stronger one', 'It reaches farther, too'] : said[kind])); shop.bought?.(kind); break;
                 }
+                circle(o);
             }
         },
         save: () => ({ purse: purse.left, spots: spots.map(o => [o.kind, o.level]) }), load(k) { purse.left = k.purse; spots.forEach((o, i) => build(o, ...k.spots[i])); },

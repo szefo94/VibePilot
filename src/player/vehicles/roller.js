@@ -29,7 +29,7 @@ import { keepOut, newRide, roll } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, TURBO_FOR = 2.5 * TARGET_FPS, REACH = { close: 0.8, normal: 1, far: 1.3 }, POINTS = [[-24, 32, 19], [24, 32, 19], [-24, -32, 19], [24, -32, 19]], EYE = { back: 158, up: 150, ahead: 74 };
 /** What he can do, and what takes off his speed: thick dough, dough on his drums. Under full weight he goes `heavy` times as fast. Slower than `rolls` he rolls, faster he pushes. */
-export const GEAR = Object.freeze({ speed: 2.3, back: 1.7, ease: 0.07, brake: 0.14, round: 33, creep: 0.022 }), DRAG = Object.freeze({ thick: 0.28, from: 8, full: 26, sticky: 0.4, heavy: 0.55, rolls: 1.4 });
+export const GEAR = Object.freeze({ speed: 2.3, back: 1.7, ease: 0.07, brake: 0.14, round: 33 }), DRAG = Object.freeze({ thick: 0.28, from: 8, full: 26, sticky: 0.4, heavy: 0.55, rolls: 1.4 });
 /** Flour: how long a full shaker lasts, how long it takes to fill at the heap and by itself; how wide it falls. */
 export const SHAKER = Object.freeze({ lasts: 8 * TARGET_FPS, fills: 1.6 * TARGET_FPS, seeps: 45 * TARGET_FPS, r: 27, behind: 62 });
 const WHITE = [1, 0.99, 0.95];
@@ -66,7 +66,7 @@ function roller() {
         m.level(rig.flour); m.shaker.rotation.z = dusts && rig.flour > 0 ? 0.16 * Math.sin(shake * 2.6 + performance.now() / 28) : 0; dusts = false;
     }
     const me = {
-        id: 'roller', name: 'Walek the roller', sticks: 'drive', points: POINTS.map(([x, z, r]) => [x, r - RIDE + 4, z, r]), velocity: null, rev: 0, materials: [], sightAt: 0,
+        id: 'roller', name: 'Walek the roller', sticks: 'drive', gear: GEAR, points: POINTS.map(([x, z, r]) => [x, r - RIDE + 4, z, r]), velocity: null, rev: 0, materials: [], sightAt: 0,
         mesh() { m = model(); m.root.position.y = -RIDE; return m.root; },
         board() { rig.heavy = false; rig.flour = 1; rig.sticky = 0; weight = 0; },
         place(position, heading) { rig.t = newRide(position.x, position.z, heading); rig.sticky = 0; turbo = 0; snap = true; lift[0] = lift[1] = 0; pose(); },

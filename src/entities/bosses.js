@@ -235,6 +235,8 @@ export function bossStatus() {
         note: b.phases.note(), guarded: b.phases.guarded, marks: b.phases.marks(), duel: b.duel && b.phase === 'fight' ? { ...b.duel.status(), guard: true } : null };
 }
 export const bossShots = () => shots;
+/** The giant that is there now, for a recording (playlog/record.js): { kind, phase, duel }, or null. */
+export const bossNow = () => (active ? { kind: active.boss.kind, phase: active.boss.phases?.index ?? 0, duel: active.boss.duel ?? null } : null);
 /**
  * The boss in the air leaves now — it sinks back or flies off as at the end of its life, and is gone a few seconds later
  * (an 'escape'). Multiplayer's host: the run its boss closed is over. → whether a boss was there to send away.

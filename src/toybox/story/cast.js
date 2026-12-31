@@ -31,6 +31,7 @@ export const CAST = Object.freeze({
     drift: who('drift', 'MISTER DRIFT', 'The snowed-in estate', '#bfe4ff'),
     pike: who('pike', 'THE PIKE', 'The frozen pond', '#b8d480'),
     bonfiend: who('bonfiend', 'THE BONFIEND', 'The scout camp', '#ffb060'),
+    fever: who('fever', 'BARON FEVER', 'The plush clinic', '#ff7a6a'),
     zakwas: who('zakwas', 'ZAKWAS', 'Grandma\'s pastry board', '#f0d898'),
     marzipan: who('marzipan', 'MARSHAL MARZIPAN', 'The birthday table', '#ff8fa6'),
     sack: who('sack', 'THE SACK', 'The tenement yard', '#9fc0ea'),

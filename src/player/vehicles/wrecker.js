@@ -35,7 +35,7 @@ import { plane } from '../plane.js';
 import { keepOut, newRide, roll } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, TURBO_FOR = 2.5 * TARGET_FPS, SEAT = { close: 0.84, normal: 1, far: 1.24 }, POINTS = [[0, 21, 22], [0, -21, 22]], EYE = { back: 256, up: 236, ahead: 150, side: 142 };
-export const GEAR = Object.freeze({ speed: 2.1, back: 1.7, ease: 0.07, brake: 0.14, round: 36, creep: 0.026 });
+export const GEAR = Object.freeze({ speed: 2.1, back: 1.7, ease: 0.07, brake: 0.14, round: 36, pivot: 0.026 });
 export const BALL = 17, BOOM = Object.freeze({ out: TIP.out, up: TIP.up, turn: 0.04, soft: 0.16 }), ROPE = Object.freeze({ min: 52, max: 176, wind: 80, most: 2.2, start: 128 });
 /** Pulling back: frames until it is all the way back, how far that is (radians), how hard the rope pulls, what he adds when he lets go. */
 export const PULL = Object.freeze({ time: 46, angle: 1.12, hard: 0.035, whip: 1.5 });
