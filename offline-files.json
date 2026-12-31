@@ -529,6 +529,7 @@
   "src/toybox/rooms/hockeyMap.js",
   "src/toybox/rooms/hockeyPanel.js",
   "src/toybox/rooms/hockeyPlay.js",
+  "src/toybox/rooms/kasztan.js",
   "src/toybox/rooms/kitchen.js",
   "src/toybox/rooms/kitchenLook.js",
   "src/toybox/rooms/kitchenMap.js",

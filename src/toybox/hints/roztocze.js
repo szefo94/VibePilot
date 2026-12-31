@@ -18,10 +18,11 @@ const best = (list, cost) => { let a = null, least = Infinity; for (const o of l
 const go = (x, z, near = 10, key = null, more = {}) => ({ to: _to.set(x, rig.level(rig.t.x, rig.t.z) + 12, z), near, straight: true, act: key ?? 'boost', ready: true, tap: !!key, heads: Math.hypot(x - rig.t.x, z - rig.t.z) > 150, ...more }); // (what is far off it simply drives at, without planning a manoeuvre)
 const stay = (key = null, more = {}) => go(rig.t.x, rig.t.z, 60, key, more);
 /** Round the first thing that stands on the line to there, on the side that is nearer. */
+let ahead = false, by = 1, dodge = null; // what it is on its way round: with a wider berth, or it would turn back as soon as the way looks clear
 function round(x, z, near = 10, more = [], key = null, extra = {}) {
     const { t } = rig, dx = x - t.x, dz = z - t.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; let first = null, at = d;
-    for (const [ox, oz, r] of [...SOLID, ...more]) { const along = (ox - t.x) * ux + (oz - t.z) * uz, off = (ox - t.x) * uz - (oz - t.z) * ux; if (along > 0 && along < at && Math.abs(off) < r + 34 && Math.hypot(ox - x, oz - z) > r + 8) { at = along; first = { ox, oz, r, side: off > 0 ? -1 : 1 }; } }
-    if (!first) return go(x, z, near, key, extra); const a = first.ox + uz * (first.r + 52) * first.side, b = first.oz - ux * (first.r + 52) * first.side; return go(a, b, 4, key, { ...extra, heads: Math.hypot(a - t.x, b - t.z) > 60 });
+    for (const [ox, oz, r] of [...SOLID, ...more]) { const along = (ox - t.x) * ux + (oz - t.z) * uz, off = (ox - t.x) * uz - (oz - t.z) * ux; if (along > 0 && along < at && Math.abs(off) < r + (dodge === `${Math.round(ox / 40)} ${Math.round(oz / 40)}` ? 58 : 34) && Math.hypot(ox - x, oz - z) > r + 8) { at = along; first = { ox, oz, r, side: off > 0 ? -1 : 1, id: `${Math.round(ox / 40)} ${Math.round(oz / 40)}` }; } }
+    if (!first) { dodge = null; return go(x, z, near, key, extra); } if (first.id === dodge) first.side = by; dodge = first.id; by = first.side; const a = first.ox + uz * (first.r + 52) * first.side, b = first.oz - ux * (first.r + 52) * first.side; const q = Math.hypot(a - t.x, b - t.z) || 1, k = Math.max(1, 140 / q); const o = { x: first.ox, z: first.oz }; ahead = Math.abs(offOf({ x: a, z: b })) < (ahead ? 2 : 1.1) && !(far(o) < first.r + 75 && Math.abs(offOf(o)) < 0.9); return go(t.x + (a - t.x) * k, t.z + (b - t.z) * k, 4, key, { ...extra, heads: ahead }); // (never a point inside its own turning circle)
 }
 /** The wagon and its horse, in one circle. */
 const cart = ({ wagon: w }) => [[w.x + Math.sin(w.yaw) * 36, w.z + Math.cos(w.yaw) * 36, 82]], parked = site => Object.values(site.stands).filter(o => o.there).map(o => [o.x, o.z, o.r]);
@@ -67,8 +68,8 @@ export default {
         const { site } = stage, { bales, wagon } = site, iron = site.now === 'cyclops'; rig = iron ? arm : farm; if (stage.over) return stay(); const held = bales.held, more = parked(site), all = cart(site).concat(more), behind = b => cart(site).some(([x, z, r]) => Math.hypot(b.x - x, b.z - z) < r + 50); // (so near the wagon that it is hard to get at: later, when the wagon has moved on)
         if (!iron && !taste.fork && !held.length) { const o = site.stands.cyclops; if (stage.beside) return stay('fire'); return round(o.x - 80, o.z, 30, cart(site)); }
         const here = onRoad(rig.t.x, rig.t.z).s, comes = Math.abs(wagon.to - Math.max(ROAD.home + 60, Math.min(ROAD.long - 200, here))) > 130, full = held.length === 3 || held[0]?.kind === 'round';
-        /** Too near for the arm: on, to where it reaches. */
-        const reach = (x, z, near, list) => { const { t } = arm; return armTo(t, x, z).reach > 56 ? round(x, z, near, list, 'fire') : go(t.x + Math.sin(t.heading) * 160, t.z + Math.cos(t.heading) * 160, 1, 'fire'); };
+        /** Too near for the arm: on, to where it reaches, or back when something stands ahead. */
+        const reach = (x, z, near, list) => { const { t } = arm; if (armTo(t, x, z).reach > 56) return round(x, z, near, list, 'fire'); const s = Math.sin(t.heading), c = Math.cos(t.heading), shut = all.concat(SOLID).some(([a, b, r]) => { const q = (a - t.x) * s + (b - t.z) * c; return q > 0 && q < r + 90 && Math.abs((a - t.x) * c - (b - t.z) * s) < r + 20; }), w = shut ? -160 : 160; return go(t.x + s * w, t.z + c * w, 1, 'fire', { heads: !shut }); };
         if (iron) {
             const list = bales.fits(bales.free).length ? bales.free.filter(b => !held.length || b.kind === held[0].kind) : [], o = full ? null : best(list, b => far(b) + 25 * Math.abs(offOf(b)) - (b.kind === 'round' ? 60 : 0) + (far(b) > 130 && behind(b) ? 500 : 0));
             if (o && (!held.length || far(o) < far(wagon) + 60)) { const set = !arm.busy && Math.hypot(arm.at.x - o.x, arm.at.z - o.z) < 13; return { ...reach(o.x, o.z, 100, all), ready: set, arm: { x: o.x, z: o.z } }; }

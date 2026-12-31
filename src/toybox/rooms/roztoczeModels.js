@@ -6,7 +6,7 @@
  *   fork        the fork in front of the tractor, in the tractor's own size: { root, act(k) }, k: 0 up … 1 on the ground
  *   cyclops     the loader with the grab: { root, body, wheels, house, grab, pose({ reach, y, shut }) }; ARM: where its post stands and how far it reaches,
  *               in world units (player/vehicles/cyclops.js draws it SIZE times as big as it is made)
- *   horse       Kasztan: { root, legs, neck, tail }
+ *               (Kasztan the horse has a file of his own: kasztan.js)
  *   wreath      the harvest wreath: a crown of ears with flowers and ribbons
  *   strawGeo    a piece of the row that a combine leaves behind · rainLines(n) a box full of rain, to be moved along with the camera
  */
@@ -15,7 +15,7 @@ import { cushion, tube } from '../../world/roomKit.js';
 import { ball, cyl, model, p } from '../models.js';
 import { ciapek } from './barnModels.js';
 
-const TAU = Math.PI * 2, STEEL = 0xaeb8c0, DARK = 0x2a2e35, YELLOW = 0xf0b32a, RED = 0xc23a2c, GREEN = 0x3f7a46, CREAM = 0xf3e6c6, BLUE = 0x4f7ea8, CHESTNUT = 0x9a5228, MANE = 0x3c2418;
+const TAU = Math.PI * 2, STEEL = 0xaeb8c0, DARK = 0x2a2e35, YELLOW = 0xf0b32a, RED = 0xc23a2c, GREEN = 0x3f7a46, CREAM = 0xf3e6c6, BLUE = 0x4f7ea8;
 const smooth = (key, build, look = {}) => { const m = model(`roztocze.${key}`, build); Object.assign(m.material, { flatShading: false, roughness: 0.6, metalness: 0.06, side: THREE.DoubleSide, ...look }); m.userData.noHit = true; return m; };
 const hung = (parent, mesh, x = 0, y = 0, z = 0) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
 const wheel = (key, r, w, hub) => smooth(`wheel.${key}`, () => [p(new THREE.TorusGeometry(r - w * 0.42, w * 0.5, 10, 28), 0x26282b, 0, 0, 0, { ry: Math.PI / 2 }), p(cyl(r * 0.62, r * 0.62, w * 0.6, 20), hub, 0, 0, 0, { rz: Math.PI / 2 }), ...Array.from({ length: 5 }, (_, k) => p(cyl(1, 1, w * 0.7, 6), DARK, 0, Math.sin(k / 5 * TAU) * r * 0.36, Math.cos(k / 5 * TAU) * r * 0.36, { rz: Math.PI / 2 }))], { roughness: 0.85 });
@@ -63,13 +63,6 @@ export function cyclops() {
     pose({ reach: 90, y: 50, shut: 0 }); return { root, body, wheels, house, grab, eye, pose };
 }
 
-export function horse() {
-    const root = new THREE.Group(), neck = new THREE.Group();
-    root.add(smooth('horse', () => [p(ball(13, 22), CHESTNUT, 0, 40, 0, { sz: 1.75, sy: 1.05 }), p(ball(12.4, 18), CHESTNUT, 0, 42, -15, { sy: 1.08 }), p(ball(11.6, 18), CHESTNUT, 0, 42, 15, { sy: 1.1 }), p(new THREE.TorusGeometry(12.6, 2.6, 8, 24), 0x4a2c1a, 0, 44, 18, { rx: 0.35 }), ...[-1, 1].flatMap(s => [p(cushion(2, 3, 62, 0.8), 0x4a2c1a, s * 13.4, 38, -12), p(cushion(2.4, 2.4, 74, 1), 0xb08a56, s * 16.4, 34, -20)]), p(cushion(26, 3, 5, 1), 0x4a2c1a, 0, 53, -2)]));
-    hung(root, neck, 0, 48, 20); neck.add(smooth('horse.neck', () => [p(cyl(5.6, 9.6, 30, 16), CHESTNUT, 0, 11, 7, { rx: 0.6 }), p(ball(7, 18), CHESTNUT, 0, 25, 17, { sz: 1.3 }), p(cyl(4.6, 6, 16, 14), CHESTNUT, 0, 20, 26, { rx: 1.95 }), p(ball(5, 14), 0xc89878, 0, 17, 33), p(cushion(3, 17, 1.6, 0.6), 0xfaf2e4, 0, 25.6, 26.6, { rx: -1.15 }), ...[-1, 1].flatMap(s => [p(ball(1.7, 10), 0x17120f, s * 6, 27, 20), p(new THREE.ConeGeometry(2.2, 8, 8), CHESTNUT, s * 3.6, 34, 13, { rz: s * -0.15 }), p(ball(0.9, 6), 0x3a201a, s * 2, 17, 37.4)]), ...Array.from({ length: 8 }, (_, i) => p(ball(3.6, 9), MANE, i % 2 ? 1.4 : -1.4, 32 - i * 3.9, 9 - i * 2.2, { sy: 1.3 })), p(tube([[-6.4, 20, 27], [-9, 26, 8], [-10, 22, -8]], 0.7, 10, 5), 0x4a2c1a), p(tube([[6.4, 20, 27], [9, 26, 8], [10, 22, -8]], 0.7, 10, 5), 0x4a2c1a), p(ball(2.6, 10), 0xd8413a, 6.4, 32, 11), p(ball(2.6, 10), 0xd8413a, -6.4, 32, 11)]));
-    const legs = [[-7, 16], [7, 16], [-7, -17], [7, -17]].map(([x, z]) => { const g = new THREE.Group(); g.add(smooth('horse.leg', () => [p(cyl(4.4, 3, 18, 12), CHESTNUT, 0, -8), p(cyl(2.7, 2.7, 13, 10), CHESTNUT, 0, -21), p(ball(4.6, 12), 0xf1e6d2, 0, -27, 0, { sy: 0.8 }), p(cyl(3.4, 4.4, 5, 14), 0x2e2622, 0, -31.5)])); return hung(root, g, x, 34, z); });
-    const tail = hung(root, smooth('horse.tail', () => [p(tube([[0, 0, 0], [0, -4, -8], [0, -20, -11], [0, -32, -9]], 3.4, 14, 8), MANE)]), 0, 50, -26); return { root, legs, neck, tail };
-}
 export const wreath = () => smooth('wreath', () => { const out = []; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; out.push(p(ball(4.4, 9), [0xe0b04a, 0xf0c860, 0xcf9a36][i % 3], Math.sin(a) * 19, 3 + i % 2 * 3, Math.cos(a) * 19, { sy: 1.5 })); if (i % 3 === 0) out.push(p(ball(3.4, 9), [0xe03a2a, 0x4a72d8, 0xffffff][i / 3 % 3], Math.sin(a) * 22, 8, Math.cos(a) * 22)); } for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; out.push(p(tube([[Math.sin(a) * 19, 6, Math.cos(a) * 19], [Math.sin(a) * 15, 26, Math.cos(a) * 15], [0, 38, 0]], 3, 12, 8), 0xe0b04a)); } out.push(p(ball(6, 12), 0xf0c860, 0, 40), p(cushion(2, 13, 2, 0.6), YELLOW, 0, 50), p(cushion(9, 2, 2, 0.6), YELLOW, 0, 52)); for (const [x, c] of [[-6, 0xe03a2a], [0, 0xffffff], [6, 0x4a72d8]]) out.push(p(profile([[-2.4, 0], [2.4, 0], [3, -24], [0, -20], [-3, -24]], 0.8), c, x, 3, 21)); return out; });
 
 /** A hump of loose straw, 1 long, 1 wide, with ends that stick out of it. */

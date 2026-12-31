@@ -26,6 +26,7 @@ import { solidWorld } from '../../world/solidWorld.js';
 import { dimSky } from '../../world/sky.js';
 import { rollBale, squareBales, wagon as wagonModel, ciapek } from './barnModels.js';
 import { swaying } from './fieldModels.js';
+import { horse } from './kasztan.js';
 import { clamp01, near, rnd } from './spaceKit.js';
 import { KURGANS, LAND, PARKED, ROAD, height, hillAt, newWheat, onRoad, roadAt, rows } from './roztoczeMap.js';
 import * as M from './roztoczeModels.js';
@@ -41,7 +42,7 @@ export const PRESS = Object.freeze({ hitch: -26, bar: M.BAR * 0.85, size: 0.85, 
 /** What a bale is worth when it is loaded, how big it is drawn, how high it is. */
 export const BALE = Object.freeze({ square: Object.freeze({ worth: 1, size: 0.42, half: 7 }), round: Object.freeze({ worth: 3, size: 0.5, half: 18 }) }), FORK = Object.freeze({ at: 58, half: 21, reach: 17, most: 3 });
 /** The wagon: half its size, how fast it goes, how far ahead of it the horse is, how high its floor. */
-export const WAGON = Object.freeze({ size: 0.72, half: 27, long: 48, pace: 2, horse: 104, floor: 27 });
+export const WAGON = Object.freeze({ size: 0.72, half: 27, long: 48, pace: 2, horse: 112, breed: 0.82, floor: 27 });
 
 const slope = (x, z, out) => out.set(height(x - 6, z) - height(x + 6, z), 12, height(x, z - 6) - height(x, z + 6)).normalize();
 /** Stands something on the slope: `yaw` round the ground's own upright. */
@@ -77,27 +78,31 @@ function createStraw() {
     };
 }
 
+/** How fast the wagon turns round: Kasztan has to walk that arc. */
+const TURN = 0.022, DUST = [0.72, 0.58, 0.4];
+
 // --- The wagon, and Kasztan before it ----------------------------------------------------------------------------------------------------
 function createWagon() {
-    const m = wagonModel(), h = M.horse(), top = new THREE.Group(), wreath = M.wreath(), blocks = [0, 1, 2, 3, 4].map(i => ({ x: 0, z: 0, r: i < 3 ? 27 : 13 })), at = roadAt(150); m.root.scale.setScalar(WAGON.size); h.root.scale.setScalar(0.82); m.grain(0); wreath.visible = false; wreath.scale.setScalar(0.9); m.root.add(top, wreath); scene.add(m.root, h.root);
-    let to = 150, grain = 0, gait = 0, waits = 0, nod = 0;
+    const m = wagonModel(), h = horse(), top = new THREE.Group(), wreath = M.wreath(), blocks = [0, 1, 2, 3, 4].map(i => ({ x: 0, z: 0, r: i < 3 ? 27 : 13 })), at = roadAt(150); m.root.scale.setScalar(WAGON.size); h.root.scale.setScalar(WAGON.breed); m.grain(0); wreath.visible = false; wreath.scale.setScalar(0.9); m.root.add(top, wreath); scene.add(m.root, h.root);
+    let to = 150, grain = 0, v = 0, waits = 0, calls = false;
     const me = {
-        s: 150, x: at.x, z: at.z, yaw: at.a, blocks, top, wreath, moves: false, calls: 0, get to() { return to; }, get grain() { return grain; }, set grain(k) { grain = clamp01(k); m.grain(grain); },
-        call(t) { to = Math.max(ROAD.home + 60, Math.min(ROAD.long - 200, onRoad(t.x, t.z).s)); nod = 40; me.calls++; _playFarm('neigh'); return to; }, home() { to = ROAD.home; }, get there() { return Math.abs(to - me.s) < 3; },
+        s: 150, x: at.x, z: at.z, yaw: at.a, blocks, top, wreath, horse: h, moves: false, calls: 0, get to() { return to; }, get grain() { return grain; }, set grain(k) { grain = clamp01(k); m.grain(grain); },
+        call(t) { to = Math.max(ROAD.home + 60, Math.min(ROAD.long - 200, onRoad(t.x, t.z).s)); calls = true; me.calls++; _playFarm('neigh'); return to; }, home() { to = ROAD.home; }, get there() { return Math.abs(to - me.s) < 3; },
         /** A few steps forwards or back without turning round, `along` measured the way it looks. */
-        creep(along, dt) { const dir = Math.cos(me.yaw - roadAt(me.s).a) > 0 ? 1 : -1, go = Math.max(-0.7, Math.min(0.7, along * 0.05)) * dt * dir; me.s = to = Math.max(ROAD.home, Math.min(ROAD.long - 120, me.s + go)); gait += go * 0.1; },
+        creep(along, dt) { const dir = Math.cos(me.yaw - roadAt(me.s).a) > 0 ? 1 : -1, go = Math.max(-0.7, Math.min(0.7, along * 0.05)) * dt * dir; me.s = to = Math.max(ROAD.home, Math.min(ROAD.long - 120, me.s + go)); },
         local(x, z) { const s = Math.sin(me.yaw), c = Math.cos(me.yaw), dx = x - me.x, dz = z - me.z; return { along: dx * s + dz * c, out: dx * c - dz * s }; },
         over(x, z, more = 0) { const p = me.local(x, z); return Math.abs(p.out) < WAGON.half + more && Math.abs(p.along) < WAGON.long + more; },
         step(dt, t) {
-            const left = to - me.s; me.moves = false; nod -= dt;
+            const left = to - me.s; me.moves = false;
             if (Math.abs(left) > 2) {
-                const dir = Math.abs(left) > 34 ? Math.sign(left) : Math.cos(me.yaw - roadAt(me.s).a) > 0 ? 1 : -1, ahead = roadAt(me.s + dir * 30), here = roadAt(me.s), wish = Math.atan2(ahead.x - here.x, ahead.z - here.z), off = wrap(wish - me.yaw); me.yaw += Math.max(-0.055 * dt, Math.min(0.055 * dt, off));
-                const v = Math.min(Math.abs(left), WAGON.pace * dt), next = roadAt(me.s + Math.sign(left) * v), p = roadAt(me.s + Math.sign(left) * (v + WAGON.horse)), free = !t || [[next.x, next.z, 62], [p.x, p.z, 48]].every(([x, z, r]) => Math.hypot(x - t.x, z - t.z) > r || Math.hypot(x - t.x, z - t.z) > Math.hypot(me.x - t.x, me.z - t.z)); // it never drives into the player: it waits
-                if (Math.abs(off) < 0.7 && free) { me.s += Math.sign(left) * v; gait += v * 0.12; me.moves = true; for (const w of m.wheels) w.rotation.x += Math.sign(left) * dir * v / (18 * WAGON.size); } else if (!free && (waits -= dt) <= 0) { waits = 200; _playFarm('neigh'); }
+                const dir = Math.abs(left) > 34 ? Math.sign(left) : Math.cos(me.yaw - roadAt(me.s).a) > 0 ? 1 : -1, ahead = roadAt(me.s + dir * 30), here = roadAt(me.s), wish = Math.atan2(ahead.x - here.x, ahead.z - here.z), off = wrap(wish - me.yaw); me.yaw += Math.max(-TURN * dt, Math.min(TURN * dt, off));
+                v = near(v, Math.min(WAGON.pace, 0.35 + Math.abs(left) * 0.03), 0.04 * dt); const l = Math.min(Math.abs(left), v * dt), next = roadAt(me.s + Math.sign(left) * l), p = roadAt(me.s + Math.sign(left) * (l + WAGON.horse)), free = !t || [[next.x, next.z, 62], [p.x, p.z, 48]].every(([x, z, r]) => Math.hypot(x - t.x, z - t.z) > r || Math.hypot(x - t.x, z - t.z) > Math.hypot(me.x - t.x, me.z - t.z)); // it never drives into the player: it waits
+                if (Math.abs(off) < 0.7 && free) { me.s += Math.sign(left) * l; me.moves = true; for (const w of m.wheels) w.rotation.x += Math.sign(left) * dir * l / (18 * WAGON.size); } else { v = 0; if (!free && (waits -= dt) <= 0) { waits = 200; calls = true; _playFarm('neigh'); } }
             }
-            const p = roadAt(me.s); me.x = p.x; me.z = p.z; const s = Math.sin(me.yaw), c = Math.cos(me.yaw), hx = me.x + s * WAGON.horse, hz = me.z + c * WAGON.horse, walk = me.moves ? 0.5 : 0;
-            m.root.position.set(me.x, F + height(me.x, me.z), me.z); settle(me.x, me.z, me.yaw, m.root.quaternion); h.root.position.set(hx, F + height(hx, hz) + (me.moves ? Math.abs(Math.sin(gait * 2)) * 1.6 : 0), hz); settle(hx, hz, me.yaw, h.root.quaternion);
-            h.legs.forEach((l, i) => { l.rotation.x = near(l.rotation.x, Math.sin(gait * 2 + (i % 3 ? Math.PI : 0)) * walk, 0.12 * dt); }); h.neck.rotation.x = near(h.neck.rotation.x, nod > 0 ? Math.sin(nod * 0.4) * 0.3 : me.moves ? Math.sin(gait * 2) * 0.08 : 0.12, 0.05 * dt); h.tail.rotation.z = Math.sin(performance.now() / 420) * 0.25;
+            const p = roadAt(me.s); me.x = p.x; me.z = p.z; const s = Math.sin(me.yaw), c = Math.cos(me.yaw), hx = me.x + s * WAGON.horse, hz = me.z + c * WAGON.horse;
+            m.root.position.set(me.x, F + height(me.x, me.z), me.z); settle(me.x, me.z, me.yaw, m.root.quaternion); h.root.position.set(hx, F + height(hx, hz), hz); settle(hx, hz, me.yaw, h.root.quaternion);
+            const down = h.step(dt, { x: hx, z: hz, yaw: me.yaw, scale: WAGON.breed, heed: t, call: calls }); calls = false;
+            if (down && t) { const far = Math.hypot(hx - t.x, hz - t.z); if (far < 420) { _playFarm('hoof', 1 - far / 420); puff(hx, F + height(hx, hz), hz, 1, 10, DUST); } }
             [-34, 0, 34, WAGON.horse - 16, WAGON.horse + 14].forEach((q, i) => { blocks[i].x = me.x + s * q; blocks[i].z = me.z + c * q; });
         },
     };
