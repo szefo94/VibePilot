@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: the stormy attic has new looks
+- **Every piece is drawn anew:** hewn rafters, old boards with damp and soot on them, a brick chimney, a trunk with stickers, a wardrobe, a gramophone with a flower horn, a dappled rocking horse, a clock with Roman numerals, a carpet. Under the eaves stand crates, rolled carpets, a radio, a sledge and paint; pictures, a poster and jars hang on the gables.
+- **Count Brolly is a count:** a monocle, a bow tie, a waistcoat and brocade wings with a gold hem. The moths have eyes on their wings. All of them are hit exactly as before.
+- **Things move:** the clock tells the real time, the record turns once there is power, the roof leaks into a pail, a mouse runs along the wall and a spider hangs on its thread.
+- **Nothing to fly round has changed:** the solids, tasks, boss and times are the same. What is new is not solid, and lies flat, hangs on a wall or stands under the eaves.
+- **Light on phones:** the pictures take less memory than before on the medium and low graphics levels (15 and 10 MB instead of 21), as their size now follows the level. Only brass, paint and china glint.
+- **Code:** `src/toybox/rooms/atticLook.js`, `atticClutter.js`, `atticThings.js`, `atticPaint.js`; `grainKit.js` gives baked parts a wood grain or a weave.
+
 ### Toybox: the gamer's bedroom has new looks
 - **The room is drawn anew:** panelled walls and wallpaper with signs from old games, a deep window on a town at night whose near houses pass the far ones as you fly by, a wall of walnut slats behind the desk, a door with a hooded jumper on it, an arcade carpet, framed posters, a pin board and a shelf of games with their titles on the spines. The amplifier, guitar, skateboard, speakers, bin, toy car and football are modelled instead of being plain boxes.
 - **Things move:** the game on the monitor plays by itself, colours run through the strips and the six-sided panels of light, the PC's fans turn, a neon sign flickers, two model jets turn on their threads and an airliner crosses the sky.

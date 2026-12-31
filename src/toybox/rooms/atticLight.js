@@ -4,7 +4,7 @@
  * in a uniform, never the count of lights, so nothing is recompiled and nothing casts a costly shadow.
  *
  *   LIGHT            the shared uniforms' values: lamps[i].w (0 … 1 brightness), torch, spots, flash, dawn, glow
- *   lit(material)    lets a MeshStandardMaterial be lit by them → the material
+ *   lit(material)    lets a MeshStandardMaterial or MeshLambertMaterial be lit by them → the material; with userData.glint it shines too
  *   dress(object)    lit() for every such material under it → the object
  *   spotAt(p)        is the world point p in a spot of the mirror ball? The same sum as the shader's, a little wider
  *   sunny(k)         turns the scene's own lights from night (0) to morning (1)
@@ -50,22 +50,33 @@ const HEAD = /* glsl */`
             const vec3 sn = vec3(0.0, 0.70711, 0.70711), up = vec3(0.0, 0.70711, -0.70711); vec3 to = normalize(vec3(0.22, 0.78, 0.58));
             vec3 at = vLit + to * dot(uSky - vLit, sn) / dot(to, sn) - uSky; vec2 q = abs(vec2(at.x, dot(at, up)));
             float win = smoothstep(104.0, 92.0, q.x) * smoothstep(112.0, 100.0, q.y) * smoothstep(3.0, 7.0, q.x) * (0.3 + 0.7 * max(dot(n, to), 0.0));
-            sum += vec3(0.62, 0.74, 1.0) * uFlash * (win * 2.0 + 0.5 + 0.35 * n.y) + vec3(1.0, 0.80, 0.50) * uDawn * (win * 3.0 + 0.10);
+            sum += vec3(0.62, 0.74, 1.0) * uFlash * (win * 2.0 + 0.5 + 0.35 * n.y) + vec3(1.0, 0.80, 0.50) * uDawn * (win * 2.4 + 0.12);
         }
         return sum + vec3(1.0, 0.62, 0.36) * uGlow * (0.10 + 0.22 * smoothstep(-20.0, 430.0, vLit.y + 50.0));
-    }`;
+    }
+    #ifdef GLINT
+    // What brass, paint and china throw back of the lamps, the torch and the window
+    vec3 atticGlint(vec3 n) {
+        vec3 sum = vec3(0.0), eye = normalize(cameraPosition - vLit), d; float r;
+        for (int i = 0; i < 3; i++) { if (uLamp[i].w <= 0.0) continue; d = uLamp[i].xyz - vLit; r = length(d); sum += vec3(1.0, 0.82, 0.56) * uLamp[i].w * pow(max(dot(n, normalize(d / r + eye)), 0.0), 60.0) * 1.7 / (1.0 + r * r * 0.00001); }
+        d = uTorch.xyz - vLit; r = length(d); d /= max(r, 1.0);
+        sum += vec3(0.85, 0.93, 1.0) * uTorch.w * smoothstep(0.74, 0.98, dot(-d, uTorchDir)) * pow(max(dot(n, normalize(d + eye)), 0.0), 50.0) * 1.4 / (1.0 + r * r * 0.000008);
+        return sum + vec3(0.7, 0.8, 1.0) * (uFlash + uDawn) * pow(max(dot(n, normalize(normalize(uSky - vLit) + eye)), 0.0), 40.0) * 0.9;
+    }
+    #endif`;
 export function lit(material) {
     if (material.userData.attic) return material;
     material.userData.attic = true;
+    if (material.userData.glint) (material.defines ??= {}).GLINT = '';
     material.onBeforeCompile = s => {
         Object.assign(s.uniforms, LIGHT.all);
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLit;').replace('#include <project_vertex>', '#include <project_vertex>\nvLit = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}`).replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * atticLight(inverseTransformDirection(normal, viewMatrix));\n#include <opaque_fragment>');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}`).replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * atticLight(inverseTransformDirection(normal, viewMatrix));\n#ifdef GLINT\noutgoingLight += (0.35 + diffuseColor.rgb) * atticGlint(inverseTransformDirection(normal, viewMatrix));\n#endif\n#include <opaque_fragment>');
     };
     material.customProgramCacheKey = () => 'attic';
     return material;
 }
-export function dress(object) { object.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) lit(o.material); }); return object; }
+export function dress(object) { object.traverse(o => { if (o.isMesh && (o.material.isMeshStandardMaterial || o.material.isMeshLambertMaterial)) lit(o.material); }); return object; }
 
 export function spotAt(p) {
     const { uBall: { value: b }, uTurn: { value: turn } } = LIGHT.all, x = p.x - b.x, y = p.y - b.y, z = p.z - b.z, lat = Math.asin(y / (Math.hypot(x, y, z) || 1)), row = Math.floor(lat / ROW + 0.5);
