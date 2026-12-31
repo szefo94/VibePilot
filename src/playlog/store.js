@@ -73,7 +73,8 @@ let sure = false;
 async function show() {
     sure = false;
     let n = 0; try { await takeTail(); n = await count(); } catch { /* no IndexedDB here: nothing is kept */ }
-    row.hidden = !n; button('save').textContent = tr`Save the recordings (${n})`; button('delete').textContent = tr('Delete them');
+    row.hidden = !n; if (!n) return; // (hidden, so its words stay the page's own, which the language switch knows)
+    button('save').textContent = tr`Save the recordings (${n})`; button('delete').textContent = tr('Delete them');
 }
 async function save() {
     const name = `vibepilot-playlog-${new Date().toISOString().slice(0, 10)}`, parts = await everything();

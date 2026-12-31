@@ -3,8 +3,8 @@
  * tune with marimba, toy piano and warm upright bass. For Baron Fever, a lively heartbeat rhythm that keeps time with the
  * care sequences without ever feeling hostile.
  */
-const TUNE = 'C5:4 E5:2 G5:2 A5:6 G5:2 E5:4 D5:4 C5:8 D5:4 F5:2 A5:2 G5:6 F5:2 E5:4 D5:4 C5:8 '
-    + 'A5:4 G5:2 E5:2 F5:6 D5:2 E5:4 G5:4 C6:8 B5:4 A5:2 G5:2 F5:4 D5:4 E5:6 D5:2 C5:8';
+const TUNE = 'C5:4 E5:2 G5:2 A5:6 G5:2 E5:4 D5:4 C5:8 D5:4 F5:2 A5:2 G5:6 F5:2 E5:4 D5:4 B4:8 '
+    + 'A5:4 G5:2 E5:2 F5:6 D5:2 E5:4 G5:4 C6:8 B5:4 A5:2 G5:2 F5:4 D5:4 E5:6 C5:2 D5:8';
 
 export const clinic = {
     fly: { bpm: 112, bars: ['C', 'Am', 'Dm', 'G7', 'F', 'C', 'Dm', 'G7'], parts: [
@@ -18,7 +18,7 @@ export const clinic = {
         { i: 'bell', arp: ['0...............', '........2.......'], at: 76, v: 0.09, rev: 0.45, from: 2 },
     ] },
     boss: { bpm: 128, bars: ['Am', 'F', 'C', 'G', 'Dm', 'Am', 'F', 'E7'], parts: [
-        { i: 'pizz', v: 0.28, rev: 0.25, pan: 0.15, tune: 'A5:4 E5:2 A5:2 C6:6 B5:2 A5:4 G5:4 E5:8 F5:4 A5:2 G5:2 E5:4 C5:4 D5:8 -:8 D5:4 F5:2 A5:2 C6:6 A5:2 G5:4 E5:4 A5:8 F5:4 A5:2 G5:2 E5:4 D5:4 E5:8 -:8' },
+        { i: 'pizz', v: 0.28, rev: 0.25, pan: 0.15, tune: 'A5:4 E5:2 A5:2 C6:6 B5:2 A5:4 G5:4 E5:8 E5:4 A5:2 G5:2 E5:4 C5:4 D5:8 -:8 D5:4 F5:2 A5:2 C6:6 A5:2 G5:4 E5:4 A5:8 F5:4 A5:2 G5:2 E5:4 D5:4 E5:8 -:8' },
         { i: 'upright', bass: ['r..r....5.......', 'r..r....5...3...'], at: 33, v: 0.38 },
         { i: 'marimba', arp: '0.1.2.1.0.1.2.3.', at: 60, v: 0.18, pan: -0.28 },
         { i: 'wood', drum: 'x.o.x.o.x.o.x.o.', v: 0.11, pan: 0.35 },

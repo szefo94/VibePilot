@@ -4839,7 +4839,7 @@ const probes = {
         const harder = await press(15);
         const hardest = await press(15);          // the last option: it stays
         const normalAgain = await press(14);
-        await focusOn('timeOfDay');               // the last control of the Game group
+        await focusOn('playLog');                 // the last control of the Game group
         const onDisplay = await press(13);        // Display starts folded: only its header is in the way …
         const onSummary = await focusOn('group:controls');        // … and then the panels, then the Controls header
         const folded = await press(0);            // the group was opened for the pad (06-05); confirm on its header folds it
