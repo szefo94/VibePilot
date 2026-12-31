@@ -30,6 +30,7 @@ import { aimPoint, makeUnit, sees, shoot } from '../toys.js';
 import { trigger } from '../triggers.js';
 import { CLASS, COURSE, PILES } from './classroomMap.js';
 import * as M from './classroomModels.js';
+import { classroomThings } from './classroomThings.js';
 
 const F = groundLevel, TAU = Math.PI * 2, V = ([x, y, z]) => new THREE.Vector3(x, F + y, z);
 const DUST = [0.93, 0.92, 0.86], LAVA = [1, 0.55, 0.15], ROCK = [0.45, 0.32, 0.24], PALE = [1, 0.95, 0.7];
@@ -64,7 +65,7 @@ export function createClass(scene) {
             },
         };
     });
-    let ringing = 0, tick = 0, t = 0, clock = 0, timing = false;
+    const things = classroomThings(scene); let ringing = 0, tick = 0, t = 0, clock = 0, timing = false;
     const room = {
         gates, piles, plates: 6, get clock() { return clock; },
         ring() { ringing = 1.6; tick = 0; timing = true; clock = 0; }, stop() { timing = false; ringing = 0.8; },
@@ -72,7 +73,7 @@ export function createClass(scene) {
         blocks: (q, r) => piles.some((o, i) => !o.down && q.y - r < F + o.top && Math.hypot(q.x - PILES[i].at[0], q.z - PILES[i].at[1]) < 56 + r),
         step(s) {
             t += s; if (timing) clock += s; hands[1].rotation.z = -clock / 60 * TAU; hands[0].rotation.z = -clock / 720 * TAU;
-            if (ringing > 0) { ringing -= s; if ((tick -= s) <= 0) { tick = 0.11; playGlass(0.16); _playKeyClick(); } } clapper.rotation.z = ringing > 0 ? 0.25 + 0.2 * Math.sin(t * 60) : 0.05;
+            if (ringing > 0) { ringing -= s; if ((tick -= s) <= 0) { tick = 0.11; playGlass(0.16); _playKeyClick(); } } things.step(s, ringing > 0); clapper.rotation.z = ringing > 0 ? 0.25 + 0.2 * Math.sin(t * 60) : 0.05;
             balls.rotation.y += s * (timing ? 0.8 : 0.15); for (const g of gates) g.step(s); gates.forEach((g, i) => { if (i !== 2 && g.m.position.y > g.at.y - 1) g.m.rotation.z = Math.sin(t * 1.1 + i * 2) * 0.03; }); for (const o of piles) o.step(s);
         },
     };
@@ -83,7 +84,7 @@ export function createClass(scene) {
 const PLATE_HP = 55, HP = 240, LEFT = 100, SEE = Math.cos(1.05);
 export function spawnGlobe(room) {
     room.settle(); const n = room.plates;
-    const group = new THREE.Group(), tilt = new THREE.Group(), spin = new THREE.Group(), caps = M.caps(), halves = [1, -1].map(s => { const g = new THREE.Group(); g.position.z = -M.GLOBE.mantle; g.add(M.mantle(s)); spin.add(g); return g; }), { group: heart, halo } = M.core();
+    const group = new THREE.Group(), tilt = new THREE.Group(), spin = new THREE.Group(), caps = M.caps(), halves = [1, -1].map(s => { const g = new THREE.Group(); g.position.z = -M.GLOBE.mantle; g.add(M.mantle(s)); spin.add(g); return g; }), { group: heart, halo, face } = M.core();
     group.add(tilt); tilt.add(spin, heart); spin.add(caps); tilt.rotation.z = 0.41; group.position.copy(V(CLASS.globe)); shapeOf(group);
     const home = V([0, 345, 70]), from = group.position.clone(); let t = 0, rise = 0, a = 0, wait = 170, gape = 0, beat = 0, struck = false, turn = 0.3, rest = 0, aimAt = 0;
     const plates = Array.from({ length: n }, (_, i) => { const o = M.plate(n, i); return mount({ parent: spin, mesh: o.mesh, at: o.at, name: 'Crust', hp: PLATE_HP, color: '#8fd06a', radius: 60, labelY: 0 }); }), share = shaken(plates, 0.3), left = () => plates.filter(o => o.alive).length;
@@ -94,7 +95,7 @@ export function spawnGlobe(room) {
             const s = dt / TARGET_FPS, i = fight.index; t += s; rise = Math.min(1, rise + s * 0.45);
             a += s * (0.2 + 0.05 * i); const e = ease(rise); _v.set(Math.sin(a) * 80, Math.sin(t * 0.9) * 20, Math.cos(a) * 70).add(home); group.position.lerpVectors(from, _v, e); if (rise < 1) group.position.y += Math.sin(rise * Math.PI) * 60;
             // The mantle turns by jerks: to somewhere near the plane, then it stands
-            turn = near(turn, [0.35 + 0.1 * (n - left()), 0.95, 0.5][i], s); if (i === 1) { if ((rest -= s) <= 0) { rest = 4.4; aimAt = Math.atan2(plane.position.x - group.position.x, plane.position.z - group.position.z) + rnd(-1.6, 1.6); } const d = Math.atan2(Math.sin(aimAt - spin.rotation.y), Math.cos(aimAt - spin.rotation.y)); spin.rotation.y += near(0, d, 1.9 * s); } else spin.rotation.y += turn * s; heart.scale.setScalar(1 + 0.1 * Math.sin(t * (6 + 5 * i))); halo.scale.setScalar(1.1 + 0.2 * Math.sin(t * 9));
+            turn = near(turn, [0.35 + 0.1 * (n - left()), 0.95, 0.5][i], s); if (i === 1) { if ((rest -= s) <= 0) { rest = 4.4; aimAt = Math.atan2(plane.position.x - group.position.x, plane.position.z - group.position.z) + rnd(-1.6, 1.6); } const d = Math.atan2(Math.sin(aimAt - spin.rotation.y), Math.cos(aimAt - spin.rotation.y)); spin.rotation.y += near(0, d, 1.9 * s); } else spin.rotation.y += turn * s; heart.scale.setScalar(1 + 0.1 * Math.sin(t * (6 + 5 * i))); halo.scale.setScalar(1.1 + 0.2 * Math.sin(t * 9)); face.lookAt(plane.position);
             if (i === 2) { beat += s; const cycle = beat % 9.5, open = cycle > 1.2 && cycle < 7.2; gape = near(gape, open ? 1 : 0, s * 1.8); if (open && gape > 0.8 && !target.armed && !struck) { target.arm(); playScreech('gull'); } if (!open && target.armed) target.rest(); }
             halves.forEach((h, k) => { h.rotation.y = (k ? -1 : 1) * (1.25 * ease(gape) + 0.05 * (i === 1 ? Math.sin(t * 7) : 0)); }); target.at.copy(group.position);
             group.updateMatrixWorld(true); for (const o of plates) o.seat();

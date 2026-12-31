@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Toybox: the classroom has new looks
+- **The room is redone:** waxed oak blocks in a herringbone, green oil paint under plaster, a door with panes, lamps, curtains and a radiator with pots on it. The blackboard carries the day's lesson: the Earth cut open, as the Globe will be. A map of the world hangs on the back wall, and the desks, bags, corkboard and cabinet are full of a class's things.
+- **The windows are real holes:** the schoolyard with its pitch and hopscotch lies below, the town behind it, and maples in autumn stand between. The sun falls on the floor in patches.
+- **The Globe wears the map of the world,** rock shows where its crust has broken, the mantle is cracked lava, and the core has an angry face that keeps looking at you. The big books have covers and titles; the hoops, the bell and the clock's hands are drawn finer. All of them are hit exactly as before.
+- **Things move:** Pan Kostek the skeleton turns his skull after you, and his jaw rattles while the bell rings; leaves sway and fall outside, goldfish swim in the cabinet, a sparrow on the sill flies off when you come close.
+- **Nothing to fly round has changed:** the solids, tasks, bosses and times are the same. The Stapler looks as it did.
+- **Textures follow the graphics level:** about 36 MB on high, 19 on medium and 10 on low, instead of 7 on all three.
+- **Code:** `src/toybox/rooms/classroomShell.js`, `classroomClutter.js`, `classroomThings.js`, `classroomPaint.js`; the furniture stays in `classroomLook.js`. `lookKit.js` holds what the new looks share, taken out of the workshop's files.
+
 ### Toybox: Grandpa's workshop has new looks
 - **The room is redone:** painted brick with the plaster fallen off in places, beams and planks under the roof, a garage door with panes, a window with an orchard behind it and the evening sun coming through. Tools hang on the board, and the bench has drawers, a lamp, a radio and jars of screws.
 - **The table is a small country:** sleepers and gravel under the rails, a station, houses, a road, a pond with a boat, cows, a field with sheaves, trees and grass.

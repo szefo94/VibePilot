@@ -4,7 +4,6 @@
  * workshopThings.js, what moves in the mission in workshopModels.js; the solids and the measures all of them follow are in workshopMap.js.
  *
  *   buildWorkshop   (arena) => { group, blades: null }: the `build` of world/bedroom/index.js enterRoom
- *   piece(L, x, y, z, turn)   the placers of one turned piece in every material
  *
  * The parts go into lists by what they are made of: `wood` with a grain, `matt` (rubber, clay, card, leaves), `paint` (enamel, glaze: it glints),
  * `metal` (it reflects the room), `glass`, `lamp` (bright by itself) and the flat pictures. A list becomes two meshes, the west and the east half of
@@ -13,10 +12,11 @@
  */
 import { kitMaterial, profile } from '../../core/meshkit.js';
 import { quality } from '../../core/quality.js';
-import { block, cloth, contactShadows, cyl, groundShade, inside, stream, tube } from '../../world/roomKit.js';
+import { block, cloth, contactShadows, cyl, inside, stream, tube } from '../../world/roomKit.js';
 import { ball, cushion, lathe } from './atticClutter.js';
 import { capture, shiny } from './bathroomShine.js';
-import { bakeGrain, woodGrain } from './grainKit.js';
+import { woodGrain } from './grainKit.js';
+import { halves, lists, piece } from './lookKit.js';
 import { HALL, SHOP, TOP, WORKSHOP } from './workshopMap.js';
 import { grit, pictures, stuck } from './workshopPaint.js';
 import { buildShell } from './workshopShell.js';
@@ -24,7 +24,6 @@ import { table } from './workshopTable.js';
 
 const TAU = Math.PI * 2, OAK = 0xa87c52, PINE = 0xd9b483, PALE = 0xe8cfa4, DARK = 0x6b4c34, INK = 0x2a2d31, IRON = 0x4a5058, STEEL = 0xb4bcc4, BRASS = 0xc9a052, COPPER = 0xc9815a, RED = 0xc4453a, TEAL = 0x3f8a8c, YELLOW = 0xe5b23c, CREAM = 0xf0e6cf, GREEN = 0x5c8a63, BLUE = 0x4a7299, RUBBER = 0x36383b;
 const torus = (r, t, a = 8, b = 24, arc = TAU) => new THREE.TorusGeometry(r, t, a, b, arc), lay = { rx: Math.PI / 2 }, side = { rz: Math.PI / 2 };
-export const piece = (L, x, y, z, turn) => ({ w: inside(L.wood, x, y, z, turn), m: inside(L.matt, x, y, z, turn), p: inside(L.paint, x, y, z, turn), s: inside(L.metal, x, y, z, turn), g: inside(L.glass, x, y, z, turn), l: inside(L.lamp, x, y, z, turn), stick: stuck(L.flat, x, y, z, turn) });
 /** On the north wall, `ry` leaning it to one side: x runs to the left as one looks at it. */
 const hung = (L, x, y, ry = 0) => piece(L, x, y, HALL.z - 9, { ry: Math.PI, rz: ry });
 const screw = (put, x, y, z, r = 2.4) => { put(cyl(r, r, 1.6, 10), STEEL, x, y, z, lay); };
@@ -170,21 +169,8 @@ function floorThings(L) {
     for (const z of [-90, 90]) { t = piece(L, 60, 672, z); t.p(profile([[-30, -8], [-26, -8], [-14, 6], [14, 6], [26, -8], [30, -8], [16, 11], [-16, 11]], 420, 0), 0xe8ece6, 0, 0, 0, { ry: Math.PI / 2 }); for (const x of [-206, 206]) t.p(cushion(8, 26, 34, 3), CREAM, x, -8, 0); for (const x of [-150, 150]) t.s(cyl(1.4, 1.4, 20, 5), STEEL, x, 18, 0); }
 }
 
-/** The colours as they are named (the renderer writes linear colours out unchanged), and numbers kept as small as they can be: a third less memory. */
-function slim(g) {
-    const n = g.attributes.normal.array, c = g.attributes.color.array, count = g.attributes.position.count, nor = new Int8Array(count * 4), col = new Uint8Array(count * 4);
-    for (let i = 0; i < count; i++) { for (let k = 0; k < 3; k++) { nor[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, n[i * 3 + k] || 0)) * 127); col[i * 4 + k] = Math.round(Math.max(0, Math.min(1, c[i * 3 + k])) * 255); } if (!nor[i * 4] && !nor[i * 4 + 1] && !nor[i * 4 + 2]) nor[i * 4 + 1] = 127; col[i * 4 + 3] = 255; }
-    g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); g.userData = {}; return g;
-}
-const plainly = parts => { for (const o of parts) if (typeof o.color === 'number') o.color = new THREE.Color().setHex(o.color, THREE.LinearSRGBColorSpace); return parts; };
-/** One mesh for each half of the room, the table's middle between them. */
-function halves(parts, material, size, shadow = true) {
-    const half = [[], []], box = new THREE.Box3(), c = new THREE.Vector3();
-    for (const o of plainly(parts)) { box.setFromBufferAttribute(o.geo.attributes.position).getCenter(c); half[c.x + (o.t.x ?? 0) < 0 ? 0 : 1].push(o); }
-    return half.filter(q => q.length).map(q => { const g = groundShade(bakeGrain(q, size), 60, 0.66); if (!material.map) g.deleteAttribute('uv'); const m = new THREE.Mesh(slim(g), material); m.receiveShadow = true; m.castShadow = shadow; return m; });
-}
 export const buildWorkshop = arena => {
-    const group = new THREE.Group(), L = { wood: [], matt: [], paint: [], metal: [], glass: [], lamp: [], flat: [] }; group.name = 'toybox:workshop';
+    const group = new THREE.Group(), L = lists(); group.name = 'toybox:workshop';
     const { dazzle } = buildShell(group, L); table(group, L); ends(L); bench(L); tools(L); round(L); shelves(L); floorThings(L);
     const both = { side: THREE.DoubleSide }, plain = map => { map.colorSpace = THREE.NoColorSpace; return map; }, kit = o => kitMaterial({ flatShading: false, ...both, ...o });
     group.add(...halves(L.wood, new THREE.MeshLambertMaterial({ map: plain(woodGrain()), vertexColors: true, ...both }), 120), ...halves(L.matt, new THREE.MeshLambertMaterial({ map: grit(), vertexColors: true, ...both }), 60),

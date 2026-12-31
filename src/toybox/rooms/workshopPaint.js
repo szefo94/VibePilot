@@ -3,17 +3,15 @@
  * looking repeated is in the colours of the vertices (workshopShell.js) and in the flat pictures laid over them.
  *
  *   bricks(), concrete(), pegboard(), grit(), meadow(), orchard()   a texture each
- *   stuck(list, x, y, z, turn)   a placer for flat pictures on one turned piece: (name, w, h, dx, dy, dz, turn). A picture faces +z before it is turned
+ *   stuck(list, …)               the placer of lookKit.js
  *   pictures(list)               one mesh of all of them out of one sheet; the names are those of PICS
  * The colours come out as they are painted here (NoColorSpace: core/scene.js writes linear colours out unchanged). Nothing three.js is built when
  * this module loads.
  */
-import { groundLevel } from '../../config.js';
-import { quality } from '../../core/quality.js';
-import { canvasTexture, speckle, stream } from '../../world/roomKit.js';
+import { speckle, stream } from '../../world/roomKit.js';
+import { pictures as sheetOf, tex } from './lookKit.js';
 
-const TAU = Math.PI * 2, SCALE = { high: 1, medium: 0.72 };
-const tex = (w, h, paint, repeat) => { const k = SCALE[quality().name] ?? 0.5, t = canvasTexture(Math.round(w * k), Math.round(h * k), c => { c.scale(k, k); paint(c, w, h); }, repeat); t.colorSpace = THREE.NoColorSpace; return t; };
+const TAU = Math.PI * 2;
 const box = (c, x, y, w, h, color) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
 const disc = (c, x, y, r, color, ry = r) => { c.fillStyle = color; c.beginPath(); c.ellipse(x, y, r, ry, 0, 0, TAU); c.fill(); };
 const line = (c, pts, color, w = 3) => { c.strokeStyle = color; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(p => c.lineTo(...p)); c.stroke(); };
@@ -119,28 +117,5 @@ const PICS = {
     crack: [260, 120, (c, w, h) => { const r = stream(9), go = (x, y, a, n, l) => { const p = [[x, y]]; for (let i = 0; i < n; i++) { a += r(-0.5, 0.5); p.push([x += Math.cos(a) * 15, y += Math.sin(a) * 11]); if (l && r() < 0.24) go(x, y, a + r(-1.2, 1.2), 4, 0); } line(c, p, 'rgba(56,46,40,0.8)', l ? 2.6 : 1.4); }; go(8, h / 2, 0, 16, 1); }],
     boot: [70, 150, (c, w) => { c.globalAlpha = 0.36; disc(c, w / 2, 46, 24, '#5a4a3c', 40); disc(c, w / 2 + 2, 122, 18, '#5a4a3c', 20); c.globalCompositeOperation = 'destination-out'; c.globalAlpha = 1; for (let i = 0; i < 12; i++) box(c, 0, 8 + i * 11, w, 3.4, '#000'); }],
 };
-let sheet = null;
-/** Rows of pictures, the tallest first. */
-function layout() {
-    if (sheet) return sheet;
-    const W = 1024, at = {}; let x = 0, y = 0, row = 0;
-    for (const [name, [w, h]] of Object.entries(PICS).sort((a, b) => b[1][1] - a[1][1])) { if (x + w + 4 > W) { x = 0; y += row + 4; row = 0; } at[name] = [x + 2, y + 2, w, h]; x += w + 4; row = Math.max(row, h); }
-    return (sheet = { at, W, H: Math.ceil((y + row + 4) / 64) * 64 });
-}
-export function stuck(list, x, y, z, { rx = 0, ry = 0, rz = 0 } = {}) {
-    const one = new THREE.Vector3(1, 1, 1), frame = new THREE.Matrix4().compose(new THREE.Vector3(x, groundLevel + y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), one);
-    return (name, w, h, dx = 0, dy = 0, dz = 0, t = {}) => list.push({ name, w, h, bend: t.bend ?? 0, m: new THREE.Matrix4().compose(new THREE.Vector3(dx, dy, dz), new THREE.Quaternion().setFromEuler(new THREE.Euler(t.rx ?? 0, t.ry ?? 0, t.rz ?? 0, 'YXZ')), one).premultiply(frame) });
-}
-/** `bend`: the radius of the tin a label is wrapped round, its axis upright behind the picture. */
-export function pictures(list) {
-    const { at, W, H } = layout(), map = tex(W, H, c => { for (const [name, [w, h, paint]] of Object.entries(PICS)) { const [x, y] = at[name]; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); paint(c, w, h); c.restore(); } });
-    const pos = [], nor = [], uv = [], v = new THREE.Vector3(), n = new THREE.Vector3();
-    for (const { name, w, h, m, bend } of list) {
-        const [sx, sy, sw, sh] = at[name], cols = bend ? 8 : 1;
-        const corner = (a, b) => { const q = bend ? (a - 0.5) * w / bend : 0; v.set(bend ? Math.sin(q) * bend : (a - 0.5) * w, (b - 0.5) * h, bend ? (Math.cos(q) - 1) * bend : 0).applyMatrix4(m); n.set(Math.sin(q), 0, Math.cos(q)).transformDirection(m); pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); uv.push((sx + 0.5 + a * (sw - 1)) / W, 1 - (sy + 0.5 + (1 - b) * (sh - 1)) / H); };
-        for (let i = 0; i < cols; i++) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) corner((i + a) / cols, b);
-    }
-    const geo = new THREE.BufferGeometry(); for (const [k, data, size] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(data, size));
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); mesh.receiveShadow = true;
-    return mesh;
-}
+export { stuck } from './lookKit.js';
+export const pictures = list => sheetOf(list, PICS);
