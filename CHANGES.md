@@ -10,6 +10,13 @@
 - **Light on phones:** the pictures take less memory than before on the medium and low graphics levels (15 and 10 MB instead of 21), as their size now follows the level. Only brass, paint and china glint.
 - **Code:** `src/toybox/rooms/atticLook.js`, `atticClutter.js`, `atticThings.js`, `atticPaint.js`; `grainKit.js` gives baked parts a wood grain or a weave.
 
+### Bathroom: a new look
+- **The room is redone:** hand-made tiles that each have their own shade, a painted frieze of fish and boats, seaweed wallpaper, patterned floor tiles, a real window with a garden behind it, curtains that stir and dust in the sunbeam.
+- **Things reflect the room:** the mirror shows it, and so do the bath water, the chrome, the brass and the enamel. The picture is taken once, when the room is built; on Low graphics there is none.
+- **New things to look at:** labels on the bottles, prints, a clock, a dressing gown on the door, a crest on the tub, a fuller fern, a towel on the floor. Nothing solid was added or moved, and the mission plays as before.
+- **Light for a phone:** the pictures are small and repeat, so the room needs about as much graphics memory as the old one did.
+- **Code:** `src/toybox/rooms/bathroomShell.js`, `bathroomPaint.js`, `bathroomShine.js`; the furniture stays in `bathroomLook.js`.
+
 ### Birthday table: the co-pilot no longer waits for ever at the gate
 - If some men were lying down when the squad was sent to the bolt, too few pulled and the co-pilot waited for the rest. It now calls them back and sends all of them.
 

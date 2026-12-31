@@ -30,7 +30,7 @@ export const BATHROOM = {
             box('scales', -330, 0, -480, 112, 18, 100), cyl('pot', -545, 0, -110, 44, 74), { k: 'sph', id: 'fern', c: [-545, F + 130, -110], r: 60, m: SOFT, hidden: true },
         ],
     },
-    sky: { fogDensity: 0.0001, horizon: 0xd9ece6, background: 0xd9ece6, light: { ambient: 0.24, hemi: [0xfdf6e4, 0x8ab0ae, 0.52], sun: [0xffeccb, 0.85], sunDir: [-0.38, 0.7, 0.42] } },
+    sky: { fogDensity: 0.0001, horizon: 0xd9ece6, background: 0xd9ece6, light: { ambient: 0.27, hemi: [0xfdf4e2, 0xa3b0a0, 0.46], sun: [0xffe2b4, 0.56], sunDir: [-0.25, 0.6, 0.8] } },
     starts: [[0, 330, -480, 0], [-420, 380, -120, 1.2], [430, 420, -330, -0.7]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { extra: POOLS.bathroom },
