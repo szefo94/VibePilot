@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: the village playground looks new
+- **Only the looks of `?toybox=playground` changed.** Solids, moving pieces, stages, toys and scoring are the ones it had.
+- **Equipment with small parts:** a steel slide with worn paint, swings on chains, a merry-go-round with carved horses, mirrors and lamps, painted tyres with tread, a climbing frame with clamps and a forgotten cardigan, a bench with a jam jar, a book and a satchel.
+- **Ground and surroundings:** lawn, sand, bark and trodden earth in one mesh, standing grass and flowers, leafy trees, detailed cottages and church, a fence with an open gate, a hopscotch, a small sandpit, fields up to the horizon.
+- **What moves:** wind in grass and leaves, falling leaves, washing, swallows, sparrows that fly off when the plane comes near, the cat's tail, the seesaw, chimney smoke.
+- **Cost:** about 355,000 triangles and 83 draw calls instead of 82,000 and 33 at the merry-go-round on high. Phones get fewer leaves and less grass.
+- **Code:** `src/toybox/rooms/playground.js` with `playgroundKit.js`, `playgroundYard.js` and `playgroundLife.js`; the old drawing is gone from `src/toybox/scenery.js`.
+
 ### The farm sandbox looks like a sandbox
 - **New looks for `?toybox=sandbox`, the same game:** the solids, stages and numbers are untouched. A castle out of bucket moulds with brick walls and scallops over the gates, planks with grain and nails, sand with ruts, rake marks, footprints and finger drawings, heaps that run out into the sand, and new models of the bucket, spade, watering can, drain pipe and biscuit tins.
 - **Grandpa's yard:** a barn, two cottages, apple trees and a hedge, bales, a tricycle, a deck chair, wellingtons, a wheelbarrow, daisies and tall grass.

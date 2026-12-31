@@ -1,6 +1,6 @@
 /**
  * Toybox places that live in a file of their own: map, looks, stages and boss together. The four first ones are spread over
- * places.js, scenery.js and bosses.js; a new one is one module under rooms/ and three lines elsewhere: here, in catalog.js
+ * places.js, scenery.js (the gamer's bedroom) and bosses.js; a new one is one module under rooms/ and three lines elsewhere: here, in catalog.js
  * PLACES (the menu) and in CHANGES.md.
  *
  *   ROOMS[id]()    → a promise of the module; its default export is
@@ -15,6 +15,7 @@
  */
 export const ROOMS = {
     sandbox: () => import('./rooms/sandbox.js'), // (its map is with the first four, in places.js)
+    playground: () => import('./rooms/playground.js'), // (only its looks)
     bathroom: () => import('./rooms/bathroom.js'),
     attic: () => import('./rooms/attic.js'),
     workshop: () => import('./rooms/workshop.js'),
