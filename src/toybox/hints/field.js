@@ -22,7 +22,7 @@ function lanes(o, wide, from) {
     if (far(...way[next % way.length]) < 34) next++;
     return way[next % way.length];
 }
-const round = (r, key = null) => { const a = Math.atan2(rig.t.x - X, rig.t.z - Z) + 0.55; return go(X + Math.sin(a) * r, Z + Math.cos(a) * r, 1, key); };
+const round = (r, key = null) => { const a = Math.atan2(rig.t.x - X, rig.t.z - Z) + 0.55; return { ...go(X + Math.sin(a) * r, Z + Math.cos(a) * r, 8, key), heads: far(X, Z) < 300 }; };
 /** Pulls whatever hangs on the rope away from (x, z). */
 const pull = (tow, x, z, key = null) => { if (tow.holds && tow.strain > 0.2) return stay(key); const a = Math.atan2(rig.t.x - x, rig.t.z - z); return go(x + Math.sin(a) * 400, z + Math.cos(a) * 400, 1, key); };
 
@@ -41,7 +41,8 @@ export default {
         const boss = stage.boss, now = boss?.now, phase = boss?.fight?.index, a = Math.atan2(rig.t.x - X, rig.t.z - Z); if (!now) return null;
         if (phase === 0) { // round her twice, then whatever is left standing
             const g = run.room.field.weeds.grid; if (g.share < 0.62) return round(g.share < 0.42 ? 192 : 122);
-            const i = g.nearest(rig.t.x, rig.t.z, 90); return i >= 0 && Math.abs(wrap(Math.atan2(g.x(i) - X, g.z(i) - Z) - a)) < 0.8 ? go(g.x(i), g.z(i)) : round(160);
+let inner = 0, outer = 0; for (let i = 0; i < g.nx * g.nz; i++) { if (!g.open(i)) continue; const x = g.x(i) - X, z = g.z(i) - Z, on = wrap(Math.atan2(x, z) - a); if (on > 0.3 && on < 2.4) { if (Math.hypot(x, z) < 157) inner++; else outer++; } }
+            return round(inner > outer ? 122 : 192); // (on wheels it cannot cut across to one tuft: it goes round where more of them stand ahead)
         }
         if (phase === 1) return round(145, tool(true));
         if (phase === 2) return now.hitched ? pull(now.tow, X, Z, now.stalled ? 'fire' : null) : go(X, Z, 60);

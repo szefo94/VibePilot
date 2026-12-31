@@ -22,7 +22,7 @@ import { way } from './route.js';
 
 const BACK = 55, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const _eye = new THREE.Vector3(), _nose = new THREE.Vector3(), _from = new THREE.Vector3(), _to = new THREE.Vector3(), _next = new THREE.Vector3(), _d = new THREE.Vector3(), mark = new THREE.Vector3(), prefer = new THREE.Vector3(), goal = new THREE.Vector3(Infinity, 0, 0), wish = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-const _ride = { v: 0, leaves: 0 }; // how it rolls, for steerFor()
+const _ride = { v: 0, steer: 0, leaves: 0 }; // how it rolls, for steerFor()
 let kindNow = null, stuck = 0, back = 0, out = -1, side = 1, waited = 0, leaving = 0, round = 0, stale = 0, health = 0, nudge = 0;
 
 /** What sort of thing it is, by how its keys work. `lob`: it has a mortar; `eye`: how high its gun sits. */
@@ -120,7 +120,7 @@ function drive(dt, v, input, kind, k, flat, heading) {
     }
     if (plan.brief.special?.rear && leg < 90 && Math.abs(off) > 1.9) { input.turn = clamp(-wrap(off + Math.PI) * 2.4, -1, 1); input.forward = -clamp(0.35 + leg / 70, 0.4, 1); return; } // a short way back, for whoever has a boom of one length
     if (v.gear && !v.gear.pivot) { // on wheels: it turns only while it rolls
-        const s = steerFor(_ride, v.gear, off, leg, { near: Math.max(4, _next.distanceTo(_to) < 1 ? close : 4), rear: plan.brief.special?.rear });
+        const s = steerFor(_ride, v.gear, off, leg, { near: Math.max(4, _next.distanceTo(_to) < 1 ? close : 4), rear: plan.brief.special?.rear, heads: plan.brief.special?.heads });
         input.turn = s.turn; input.forward = s.forward * quick * clamp(0.35 + leg / 70, 0.4, 1) * (s.forward > 0 ? clamp(Math.cos(off), 0.7, 1) : 1); return;
     }
     // Backwards when that is shorter, forwards else; on the spot round a corner

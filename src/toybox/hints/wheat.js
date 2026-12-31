@@ -12,6 +12,8 @@ import { BARN, BELT, CROSS, DITCH, HOUSE, LEVEL, PLOT, TREES, WAGON, onDitch } f
 const _to = new THREE.Vector3(), MIDDLE = (BELT.z0 + BELT.z1) / 2, SOLID = [[BARN.x, BARN.z, 158], [HOUSE.x, HOUSE.z, 130], [WAGON.x, WAGON.z, 56], [CROSS.x, CROSS.z, 16], ...TREES.map(([x, z]) => [x, z, 20])];
 let rig = farm, of = null, way = [], next = 0, filling = false, plan = null;
 const far = (o, p = rig.t) => Math.hypot(o.x - p.x, o.z - p.z), nearest = list => list.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
+/** The one it gets to soonest: a machine on wheels does not turn round on the spot. */
+const handy = list => { const cost = o => far(o) + 70 * Math.abs(Math.atan2(Math.sin(Math.atan2(o.x - rig.t.x, o.z - rig.t.z) - rig.t.heading), Math.cos(Math.atan2(o.x - rig.t.x, o.z - rig.t.z) - rig.t.heading))); return list.reduce((a, b) => (a && cost(a) <= cost(b) ? a : b), null); };
 const begin = (key, machine, lanes = []) => { rig = machine; if (of !== key) { of = key; way = lanes; next = 0; filling = false; plan = null; } };
 const go = (x, z, near = 10, key = null) => ({ to: _to.set(x, groundLevel + 12, z), near, straight: true, act: key ?? 'boost', ready: true, tap: !!key });
 const stay = (key = null) => go(rig.t.x, rig.t.z, 40, key);
@@ -35,7 +37,7 @@ function fill(site, low, more) { if (truck.water <= low) filling = true; if (tru
 export default {
     belt({ stage }) {
         const { site, ploughs } = stage;
-        if (!ploughs) { begin(site.belt0 ??= {}, farm, [[-655, 122], [-655, 198], [240, 198]]); const horn = stage.waiting() ? 'fire' : null, p = lane(); if (p) return go(...p, 1, horn); const o = nearest(site.standing().map(i => ({ x: site.wheat.x(i), z: site.wheat.z(i) })).filter(q => far(q) > 60)); return o && go(o.x, o.z, 1, horn); }
+        if (!ploughs) { begin(site.belt0 ??= {}, farm, [[-655, 122], [-655, 198], [240, 198]]); const horn = stage.waiting() ? 'fire' : null, p = lane(); if (p) return go(...p, 1, horn); const o = handy(site.standing().map(i => ({ x: site.wheat.x(i), z: site.wheat.z(i) })).filter(q => far(q) > 60)); return o && go(o.x, o.z, 1, horn); }
         begin(site.belt1 ??= {}, farm, farm.t.x > -240 ? [[240, MIDDLE], [-735, MIDDLE]] : [[-725, MIDDLE], [250, MIDDLE]]); const p = lane(), key = farm.tool ? null : 'missile'; if (p) return go(...p, 1, key); const o = nearest(stage.open()); if (!o) return null;
         way = [[Math.max(-725, o.x - 150), o.z], [Math.min(245, o.x + 150), o.z]]; next = 0; return go(...way[0], 1, key); // (over the gap from one side to the other)
     },
@@ -54,7 +56,7 @@ export default {
         const { site, boss } = stage, now = boss?.now; if (!now) return null; const p = boss.fight.index;
         if (p === 2) {
             begin(site.last ??= {}, farm); if (now.mode === 'glad') return stay(); const a = Math.atan2(farm.t.x - PLOT.x, farm.t.z - PLOT.z), r = far(PLOT); if (r > 190) return go(PLOT.x + Math.sin(a) * 90, PLOT.z + Math.cos(a) * 90, 1);
-            return go(PLOT.x + Math.sin(a + 0.8) * (site.plot.share < 0.55 ? 100 : 84), PLOT.z + Math.cos(a + 0.8) * (site.plot.share < 0.55 ? 100 : 84), 1);
+            return { ...go(PLOT.x + Math.sin(a + 0.8) * (site.plot.share < 0.55 ? 100 : 84), PLOT.z + Math.cos(a + 0.8) * (site.plot.share < 0.55 ? 100 : 84), 1), heads: true };
         }
         begin(site[`lady${p}`] ??= {}, truck); const her = [now.x, now.z, 60], need = fill(site, 0.04, p ? [] : [her]); if (need) return need;
         if (now.throw && far(now.throw) < 78) { const a = Math.atan2(truck.t.x - now.throw.x, truck.t.z - now.throw.z); return go(now.throw.x + Math.sin(a) * 130, now.throw.z + Math.cos(a) * 130, 6); }

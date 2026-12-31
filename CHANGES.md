@@ -34,6 +34,13 @@
 - **Code:** the rules and the bot are plain numbers (`src/sim/hockey.js`, `hockeyBot.js`). A second player could take a bot's place later; that is not built yet. `rig.game` in `src/player/vehicles/hovercraft.js` lets a place turn the hovercraft into something else. Outside the story, without hardmode and without a boss.
 - **Tests:** `npm run test:toybox-hockey`; the rules run in `npm run test:sim` too.
 
+### Wheels that drive the way they point
+- **What has wheels turns as a real vehicle does:** `A` and `D` turn the wheels, up to 34° (roller 38°, plough 39°, combine 40°), and the circle follows from that angle and from how far apart the axles are (`wheeled()` in `src/player/vehicles/farmDrive.js`). Before, the circle was a number of its own, 26 to 40 units; now it is about 48 to 69 (see `GEAR` of each). The machine turns about the axle that is not steered, so the tail follows the nose and the combine, steered at the back, swings its tail out.
+- **The wheels you see go where the vehicle goes:** each one stands across the line to the middle of the circle, the inner ones more than the outer ones, and rolls as fast as its own way is long (`turnWheels()`). Both drums of the roller are steered, each in a yoke of its own that turns with it, and each rolls the dough the way it points.
+- **The co-pilot** tries a few manoeuvres in its head and backs up when a place cannot be reached in one go (`steerFor()`); its ways round the plough's snowmen, the cutters and the turnip are laid out for the wider circle.
+- **Balance for the wider circle:** the rats fall off the garbage truck in the gentler bends too; Salty, the snowmen and Mister Drift need a little less snow moved.
+- What runs on tracks (tank, excavator, wrecking crane) is unchanged.
+
 ### Toybox: Pressed billiards and Pressed snooker — two games against a bot
 - **Two new places (`?toybox=billiards`, `?toybox=snooker`), 42 in all:** eight-ball in a farmyard and a frame of snooker with six reds on a meadow by lantern light. The balls are pressed cubes of dyed straw, and the tank is the cue. No boss and no shooting: the first Toybox places that are a game **against** somebody.
 - **Kostek**, a tank of pressed straw, plays by the same rules and with the same balls. He thinks a shot through on the real table and then misses a little, less with every level; the level follows your stars.
