@@ -39,7 +39,7 @@ import { createExplosion } from '../effects/effects.js';
 import { setRemoteBossStatus } from '../entities/bosses.js';
 import { airUnits, enemyBullets } from '../entities/registry.js';
 import { triggerGameOver } from '../game/gameOver.js';
-import { onHook } from '../game/hooks.js';
+import { onHook, runHooks } from '../game/hooks.js';
 import { respawnPlayer } from '../game/respawn.js';
 import { setRules } from '../game/rules.js';
 import { offBackGuard, onGameOver } from '../game/session.js';
@@ -74,6 +74,7 @@ import { TASKS } from './tasks.js';
 import { loadHints, special, standing } from './copilotHints.js';
 import { bob } from './toys.js';
 import { figureOf } from './bosses.js';
+import { duelNow } from './hardmode.js';
 import { standBy } from './waiting.js';
 
 const PARAMS = new URLSearchParams(location.search), PLACE = placeOf(PARAMS.get('toybox'));
@@ -293,10 +294,19 @@ onHook('feedback', facts => {
     facts.page += BASE && !/[?&]from=/.test(facts.page) ? `&from=${PLACE.bases[BASE].id}` : ''; facts.page += STORY ? '&story' : ids.length ? `&draw=${ids.join()}` : '';
 });
 
+onHook('playlog', view => {
+    Object.assign(view, { place: resultId(PLACE, BASE, false), draw: LIST.map(s => s.id).filter(Boolean), hard: !!flight.hard, story: !!STORY });
+    if (!stage || arrival) return;
+    const { after } = run, over = run.done && !after, now = LIST[run.task];
+    Object.assign(view, { stage: after ? LIST.length : run.task, step: after ? 'the hidden way' : now.step, phase: after ? 0 : stage.boss?.fight?.index ?? 0, rest: run.rest > 0 || over || !!run.lost, losses: run.losses, duel: duelNow() });
+    view.goal = view.rest || state._playerDown || (!after && stage.quiet?.()) ? null : (after ?? stage).goal() ?? null;
+});
+
 /** The mission is over: the results, over the place the plane hangs in. `to`: the place whose hidden way the player has found (the story). */
 function end(to = null) {
     const r = result(), places = kids() ? byLevel() : PLACES, next = places[places.indexOf(PLACE) + 1] ?? null, hard = flight.hard && hardMode(); // (the co-pilot, called on the way, makes a normal flight of it)
     const story = STORY?.closing(to), { record, before } = saveResult(resultId(PLACE, BASE, hard), { ...r, toys: run.toys });
+    runHooks('missionEnd', { stars: r.stars, points: r.points, seconds: r.seconds, times: [...run.times], crashes: run.crashes, losses: run.losses, toys: run.toys });
     _gameOverPos.copy(plane.position); state._goOrbitYaw = plane.rotation.y + Math.PI; state._goOrbitPitch = 0.3;
     state.isGameOver = true; state.speed = 0;
     hideHud(); setRemoteBossStatus(() => null);

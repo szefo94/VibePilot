@@ -9,6 +9,7 @@ import { CHRISTMAS } from './plChristmas.js';
 import { FIELD } from './plField.js';
 import { WHEAT } from './plWheat.js';
 import { FEEDBACK } from './plFeedback.js';
+import { PLAYLOG } from './plPlaylog.js';
 import { COPILOT } from './plCopilot.js';
 import { FLIGHT } from './plFlight.js';
 import { GAME } from './plGame.js';
@@ -44,4 +45,4 @@ import { WHITEBELL } from './plWhitebell.js';
 import { GARAGE } from './plGarage.js';
 import { HARDMODE } from './plHardmode.js';
 
-export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...DESERT, ...FIELD, ...WHEAT, ...RAILWAY, ...SNOW, ...FOSSIL, ...CAMP, ...SCRAP, ...YARD, ...PASTRY, ...POND, ...BLOCKS, ...BIRTHDAY, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...TALE, ...GAME, ...MENUS, ...BRIEF, ...GARAGE, ...FLIGHT, ...COPILOT, ...FEEDBACK, ...KEYS, ...HARDMODE });
+export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...DESERT, ...FIELD, ...WHEAT, ...RAILWAY, ...SNOW, ...FOSSIL, ...CAMP, ...SCRAP, ...YARD, ...PASTRY, ...POND, ...BLOCKS, ...BIRTHDAY, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...TALE, ...GAME, ...MENUS, ...BRIEF, ...GARAGE, ...FLIGHT, ...COPILOT, ...FEEDBACK, ...PLAYLOG, ...KEYS, ...HARDMODE });

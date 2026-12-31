@@ -10,6 +10,11 @@
 - **Settings by gamepad:** with a pad in use its section comes before the keyboard's; up / down goes from row to row, left / right between the two fields.
 - Tests: `padOwnButtons` in `tests/controls.mjs`, the browser probe `padButtons`.
 
+### Recordings of how you play
+- **Every single-player flight can be recorded** for tuning the game: keys, sticks, aim, goals, blows, damage and stage times. The local server keeps them in `playlog/` by itself; elsewhere Settings → Game → *Record how I play* keeps them in the browser and saves them as a file. Nothing is sent anywhere.
+- `npm run playlog` turns them into numbers: presses a minute, reaction to a flash, time to find the goal, hits and crashes.
+- Tests: `tests/playlog.mjs`, `npm run test:playlog`.
+
 ### Steam Deck: the sticks changed places
 - On a Deck's own controls the **left stick does what W A S D do** and the **right stick what the arrows do**, in the jet and in every vehicle. Settings → Controls → Gamepad → Swap sticks exchanges them. Other controllers are as they were.
 

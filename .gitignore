@@ -6,4 +6,6 @@ bench/*.ndjson
 bench/*.log
 # Remarks made in the game (scripts/feedback.mjs): for reading on this computer
 /feedback/
+# Recordings of flights (scripts/playlog.mjs): how the player on this computer plays
+/playlog/
 .DS_Store
