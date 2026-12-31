@@ -6,6 +6,7 @@
  */
 import { tr } from '../core/i18n.js';
 import { craft } from '../player/craft.js';
+import { hasNitro } from '../player/nitro.js';
 import { vehicle } from '../player/vehicle.js';
 import { controls } from './controls.js';
 import { inputMode, promptStyleNow } from './inputMode.js';
@@ -14,9 +15,9 @@ import { padButtons } from './padLayouts.js';
 import { glyph } from './prompts.js';
 
 const NAMED = /\[(fire|missile|bomb|flares)\]/g;
-const JET_LABELS = { shoot: 'GUN', missile: 'MSL', flare: 'FLR', bomb: 'BOMB', napalm: 'NAP', boost: 'BOOST', brake: 'BRAKE' };
+const JET_LABELS = { shoot: 'GUN', missile: 'MSL', flare: 'FLR', bomb: 'BOMB', napalm: 'NAP', boost: 'BOOST', brake: 'BRAKE', nitro: 'NITRO' };
 /** The jet's buttons on a phone, under a craft's own names (player/craft.js `names`, `cry`). */
-export const craftLabels = c => { const { gun, missile, bomb, flare } = c?.names ?? {}, own = { shoot: gun, missile, bomb, flare: c?.cry?.name ?? flare }; return { ...JET_LABELS, ...Object.fromEntries(Object.entries(own).filter(([, name]) => name)) }; };
+export const craftLabels = c => { const { gun, missile, bomb, flare } = c?.names ?? {}, own = { shoot: gun, missile, bomb, flare: c?.cry?.name ?? flare, ...(hasNitro() ? {} : { nitro: null }) }; return { ...JET_LABELS, ...Object.fromEntries(Object.entries(own).filter(([, name]) => name !== undefined)) }; };
 const BUTTON = { fire: 'shoot', missile: 'missile', bomb: 'bomb', flares: 'flare' }; // action → the button of the touch overlay
 
 /** The button of the pad in use: a single Joy-Con flies its own layout, any other the one chosen for its family. */

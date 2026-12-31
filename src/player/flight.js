@@ -22,6 +22,7 @@ import { drive } from './drive.js';
 import { copilot } from './copilot/mode.js';
 import { copilotTrigger, flyCopilot } from './copilot/fly.js';
 import { vehicle } from './vehicle.js';
+import { burnNitro, freshNitro, hasNitro, nitro } from './nitro.js';
 
 const _contact = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 }; // the engine's result record for the room's contact test
 const _res = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, hard: false }; // resolveContact's answer to a soft contact
@@ -106,7 +107,7 @@ function edgeTurn(dt, limX, limZ) {
 function flyClassic(dt) {
     // Speed control — keyboard OR gamepad left stick Y
     // Keys are full strength; stick deflection scales proportionally
-    const throttleUp = keys.throttleUp ? 1 : _gpAxes.throttleUp, throttleDown = keys.throttleDown ? 1 : _gpAxes.throttleDown;
+    const throttleUp = keys.throttleUp || nitro.on ? 1 : _gpAxes.throttleUp, throttleDown = keys.throttleDown ? 1 : _gpAxes.throttleDown;
     if (throttleUp > 0) state.speed = Math.min(maxSpeed, state.speed + acceleration * dt * throttleUp);
     else if (throttleDown > 0) state.speed = Math.max(minSpeed, state.speed - deceleration * dt * throttleDown);
     else state.speed = Math.max(minSpeed, state.speed - naturalDeceleration * dt);
@@ -180,12 +181,24 @@ function flyClassic(dt) {
     return gee;
 }
 
+const _was = new THREE.Vector3(Infinity, 0, 0);
+/** One step of the flight model in force, with the nitro's push on top → how much tighter braking makes the turns (arcade flight pays nothing for a tight turn). */
+function flyPlane(dt) {
+    if (_was.distanceToSquared(plane.position) > 400) freshNitro(); // placed somewhere else: a new flight
+    state.speed = Math.max(minSpeed, state.speed - nitro.extra);
+    let gee = 1;
+    if (copilot()) flyCopilot(dt); else if (arcade()) flyArcade(dt); else gee = flyClassic(dt);
+    if (hasNitro()) burnNitro(dt, keys.nitro || _gpAxes.nitro, arcade(), copilot() ? Math.min(1, state.speed / ARCADE.cruise) : 1);
+    state.speed += nitro.extra;
+    return gee;
+}
+
 // --- Sub-System Functions (§1.2) ---
 export function updatePhysics(dt) {
     if (vehicle()) { drive(dt); return; } // a submarine, a tank: rules of its own
     _nose.set(0, 0, 1).applyQuaternion(plane.quaternion); // to measure this step's turn
-    let gee = 1; // (arcade flight pays nothing for a tight turn)
-    if (copilot()) { flyCopilot(dt); if (mounted()) beatAlong(dt); } else if (mounted()) flyMount(dt); else if (arcade()) flyArcade(dt); else gee = flyClassic(dt);
+    let gee = 1;
+    if (!mounted()) gee = flyPlane(dt); else if (copilot()) { flyCopilot(dt); beatAlong(dt); } else flyMount(dt);
     const edge = solidWorld() ? solidWorld().arena.edge : ISLANDS_EDGE; // a room has walls; an open-air place (src/toybox) an edge of its own
     if (edge && !roomHold()) edgeTurn(dt, edge.x, edge.z); else state._edgeTurn = 0;
     _sv1.set(0, 0, 1).applyQuaternion(plane.quaternion);
@@ -194,7 +207,7 @@ export function updatePhysics(dt) {
     if (gee > 1) state.speed = Math.max(minSpeed, state.speed - deceleration * HIGH_G.bleed * turn * (gee - 1) / HIGH_G.boost * dt);
     updateExhaust(dt, turn);
     moveSurfaces(dt, turn);
-    plane.position.addScaledVector(_sv1, state.speed * dt);
+    plane.position.addScaledVector(_sv1, state.speed * dt); _was.copy(plane.position);
     if (mounted() && !copilot()) plane.position.addScaledVector(drift(_sv2), dt);
     const fire = keys.fire || _mouseLMB || _gpAxes.shoot;
     pullTrigger(dt, copilot() ? copilotTrigger(dt, !!fire) : fire);

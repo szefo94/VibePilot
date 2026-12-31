@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Nitro for the plane
+- **Hold Left Shift** (B on a gamepad, LT in the Classic layout, **NITRO** on a phone) for a burst of speed on top of full throttle. It lasts 3 seconds and fills up again in 14. Burnt out, it lights again only after the key was let go and a quarter of it is back.
+- Every aircraft of the single-player game has it, in both flight models and with the co-pilot. Vehicles, the wyvern and the gryphon have none; online there is none either, because the server would refuse the speed.
+- The engine burns blue, sounds higher, and the view widens (not with reduced motion). A bar beside the weapons shows the store.
+- The key and the button can be changed in Settings → Controls. A pad whose buttons were set before gets nitro on a free one.
+- On a phone NAP moved one place outwards to make room (Arcade stick, Tilt and Pro wheels).
+- Rules: `src/sim/nitro.js`, `src/player/nitro.js`; tests: `tests/nitro.mjs`, `npm run test:arcade-flight`.
+
 ### What has wheels turns only while it rolls
 - **The bug:** with A or D held and no gas, the fire engine, garbage truck, snow plough, tractor, combine, loader, crane, roller and catapult turned on the spot, some of them by 90° a second. Now they stand still, and driving they turn on the same circle as before.
 - **Backwards the nose goes the other way**, as in a car. The tank, the excavator and the wrecking crane run on tracks: they still turn on the spot, and backwards their nose goes the way the key says.

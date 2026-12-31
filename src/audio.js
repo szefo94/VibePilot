@@ -611,6 +611,17 @@ export function _playNapalmDrop() {
     });
 }
 
+/** The nitro: 'lit' with a thump and a rush of blue flame, 'out' with a cough. */
+export function playNitro(what) {
+    counted(`nitro.${what}`);
+    play(t => {
+        const k = fxRange(0.94, 1.06);
+        if (what === 'out') { burst(t, 'bandpass', 700 * k, 180, 1.2, 0.22, 0.14); return burst(t + 0.11, 'bandpass', 480 * k, 120, 1.2, 0.14, 0.16); }
+        sweep(t, 'sine', 130 * k, 42, 0.16, 0.34, 0.24); burst(t, 'bandpass', 500 * k, 2600 * k, 0.8, 0.26, 0.7);
+        return sweep(t, 'sawtooth', 180 * k, 640 * k, 0.5, 0.03, 0.6);
+    });
+}
+
 /** A hit on the player's plane: the thud through the airframe, torn metal and a rattle; it is felt more than anything else. */
 export function _playPlayerHit() {
     play(t => {
