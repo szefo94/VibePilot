@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Kitchen: a new look
+- **The room is redone:** hand-made tiles that each have their own shade, a painted border and bouquets on the limewash, patterned floor tiles, a boarded ceiling with hewn beams, a real opening in the wall with an orchard behind it, a lace curtain that stirs and a sunbeam that shows once the steam is gone.
+- **Things reflect the room:** the copper hood, the pots, the taps, the milk churn and the bosses' steel. The picture is taken once, when the room is built; on Low graphics there is none.
+- **New things to look at:** plates with stamped patterns, a stove of green tiles with a fire in it, a cat asleep beside it, a cuckoo clock, preserves, herbs, things pinned to the fridge. Pierogi have a crimped edge and a proper face. Nothing solid was added or moved, the window still opens only at its latch, and the mission plays as before.
+- **Code:** `src/toybox/rooms/kitchenShell.js`, `kitchenThings.js`, `kitchenPaint.js`, `kitchenShine.js`, `grainKit.js`; the furniture stays in `kitchenLook.js`.
+
 ### Toybox: the stormy attic has new looks
 - **Every piece is drawn anew:** hewn rafters, old boards with damp and soot on them, a brick chimney, a trunk with stickers, a wardrobe, a gramophone with a flower horn, a dappled rocking horse, a clock with Roman numerals, a carpet. Under the eaves stand crates, rolled carpets, a radio, a sledge and paint; pictures, a poster and jars hang on the gables.
 - **Count Brolly is a count:** a monocle, a bow tie, a waistcoat and brocade wings with a gold hem. The moths have eyes on their wings. All of them are hit exactly as before.
