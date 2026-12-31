@@ -80,7 +80,7 @@ export function bakeTerrainMap() {
     for (const s of civilianSites()) landmarks.push({ kind: s.kind, x: s.x, z: s.z, label: s.kind === 'village' ? 'village' : undefined });
     for (const o of obstacles) if (o.userData.type === 'stalagmite') landmarks.push({ kind: 'stack', x: o.position.x, z: o.position.z });
 }
-onHook('worldReady', bakeTerrainMap);
+onHook('worldReady', () => { if (islets.length) bakeTerrainMap(); }); // (a Toybox place has no islands: RULES.islands)
 
 /** Draw the whole map north-up (west on the left, like the minimap facing north) into `canvas` — the start menu's preview. */
 export function drawMapPreview(canvas) {

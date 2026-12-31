@@ -20,7 +20,7 @@
  * goes on (`run.after`) until a hidden way to another place is found.
  *
  * src/main.js imports this module only with the flag, before its own body runs, as src/debug/bedroom.js: the rules are set
- * before the world is populated, and on worldReady the islands are parked and the place is entered over them. Time is
+ * before the world is populated, so the islands are never built, and on worldReady the place is put up. Time is
  * counted in simulation steps (the 'step' hook), so a pause or a slow frame costs nothing.
  *
  *   places.js  the maps, rooms.js  maps in a file of their own · scenery.js  how they look · stages.js  what there is to do
@@ -89,7 +89,7 @@ const RESPAWN_S = 1.5, GRACE_S = 2.5, END_S = 1.8, LOST_S = 3.4;
 const PICK_TOY = 22;
 const CYAN = [0.4, 0.85, 1];
 
-setRules({ enemies: false, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: false, respawn: true, levels: false });
+setRules({ islands: false, enemies: false, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: false, respawn: true, levels: false });
 captureBaseline();
 hideMapPicker(); // the place is the map
 if (PLACE.skin) { const { LOOKS, wear, wearInFlight } = await import('./skins/index.js'); wear(PLACE.skin); wearInFlight(PLACE.skin); setRadarInk(LOOKS[PLACE.skin].radar); } // menus and display of its own

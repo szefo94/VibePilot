@@ -41,6 +41,7 @@ export const ROOMS = {
     barn: () => import('./rooms/barn.js'),
     billiards: () => import('./rooms/billiards.js'),
     snooker: () => import('./rooms/snooker.js'),
+    hockey: () => import('./rooms/hockey.js'),
     desert: () => import('./rooms/desert.js'),
     lake: () => import('./rooms/lake.js'),
     deep: () => import('./rooms/deep.js'),

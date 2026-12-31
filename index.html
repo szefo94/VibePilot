@@ -97,6 +97,7 @@
     <link rel="modulepreload" href="src/lang/plCamp.js">
     <link rel="modulepreload" href="src/lang/plClinic.js">
     <link rel="modulepreload" href="src/lang/plCue.js">
+    <link rel="modulepreload" href="src/lang/plHockey.js">
     <link rel="modulepreload" href="src/lang/plBirthday.js">
     <link rel="modulepreload" href="src/lang/plScrap.js">
     <link rel="modulepreload" href="src/lang/plYard.js">
@@ -209,6 +210,7 @@ src/core/utils.js
 src/entities/fighterModel.js
 src/player/wingTrails.js
 src/player/props.js
+src/player/nitro.js
 src/player/mountState.js
 src/entities/models.js
 src/effects/fire.js
@@ -235,6 +237,7 @@ src/entities/bases.js
 src/entities/looks/aircraft.js
 src/entities/obstacles.js
 src/player/mount.js
+src/player/tow.js
 src/ui/touch.js
 src/player/flight.js
 src/ai.js
@@ -271,12 +274,14 @@ src/sim/aceMissile.js
 src/sim/ace.js
 src/career/nemesis.js
 src/core/loft.js
+src/sim/nitro.js
 src/sim/combatRules.js
 src/entities/minions.js
 src/entities/bossModels.js
 src/entities/mythModels.js
 src/entities/bossDuels.js
 src/entities/bossPhases.js
+src/sim/tow.js
 src/controls/touchLayouts.js
 src/ui/touchIcons.js
 src/player/surfaces.js
@@ -302,6 +307,7 @@ src/audio/snowSong.js
 src/audio/campSong.js
 src/audio/clinicSong.js
 src/audio/cueSongs.js
+src/audio/hockeySong.js
 src/audio/birthdaySong.js
 src/audio/scrapSong.js
 src/audio/yardSong.js
@@ -430,6 +436,11 @@ src/toybox/looks.js
             <span class="ammo-label">NAPALM</span>
             <div class="ammo-track"><div id="napalm-bar" class="ammo-fill"></div></div>
             <span id="napalm-status" class="ammo-status">2/2</span>
+        </div>
+        <div class="ammo-row">
+            <span class="ammo-label">NITRO</span>
+            <div class="ammo-track"><div id="nitro-bar" class="ammo-fill"></div></div>
+            <span id="nitro-status" class="ammo-status">100%</span>
         </div>
     </div>
     <!-- The one objective panel (game/mission.js): the Freaky mode quest when there is one, otherwise the nearest base -->

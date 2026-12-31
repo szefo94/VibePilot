@@ -46,6 +46,7 @@
  *                                            W A S D and the arrows do not say it; its buttons are read off `keys`
  *   touchHint: [line, …]                     the same for a phone
  *   labels: { shoot, missile, bomb, flare }            the buttons on a phone; one without a label is hidden (their places: controls/touchLayouts.js, by id)
+ *   layout = id                              the name of its arrangement in controls/touchLayouts.js, where that changes
  *   materials: []               blink when it is hit
  *   sound: { … }                its motor (audio/motor.js); `rev`, 0…1, is read off the vehicle itself
  *   debris: [colour × 6]        what is left of it
