@@ -5,7 +5,8 @@
  *   convoy   the toy train takes the battery round the table: set the three points before it gets there, keep the nuts off it
  *   hoist    the crane has power, and its magnet follows the plane: lift the Driller's barricade away, piece by piece, into the barrel
  *   boss     the Driller comes for its tracks: its battery, then the crane that has one now, then its bare motor
- * workshopLook.js draws the room, workshopModels.js has what moves in it, workshopPlay.js says how that behaves.
+ * workshopLook.js draws the room (its shell in workshopShell.js, the table in workshopTable.js, the pictures in workshopPaint.js, what stirs by itself
+ * in workshopThings.js), workshopModels.js has what moves in it, workshopPlay.js says how that behaves.
  */
 import { playRebirth } from '../../audio.js';
 import { groundLevel } from '../../config.js';

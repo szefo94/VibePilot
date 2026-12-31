@@ -3,6 +3,7 @@
  *
  *   capture(group, sky, dazzle, hide)   take the pictures: `group` is the room as built, `sky` its light (map.sky), `dazzle` materials that shine
  *                         brighter than white (the window), `hide` what must not be in the mirror's picture (the mirror). Again after a lost context
+ *                         another room (workshopLook.js) gives { from, sharp: false }: the middle of it, and no picture for a mirror
  *   shiny(material, k)    the material reflects the room by k from now on (or as soon as there is a picture) → material
  *   roomCube()            the sharper picture, taken before the mirror, for the mirror and the water; null on the level "low", which has neither
  *   ROOM_GLSL             vec3 roomAt(vec3 from, vec3 dir): what is seen of the room from a point in it, for shaders with the uniforms of roomUniforms()
@@ -22,9 +23,9 @@ export function shiny(material, k = 1) {
 }
 export const roomCube = () => cube?.texture ?? null;
 
-export function capture(group, sky, dazzle = [], hide = []) {
+export function capture(group, sky, dazzle = [], hide = [], { from = [0, 330, -60], sharp = true } = {}) {
     if (!quality().detail) return;
-    if (!again) { again = () => capture(group, sky, dazzle, hide); renderer.domElement.addEventListener('webglcontextrestored', () => again()); }
+    if (!again) { again = () => capture(group, sky, dazzle, hide, { from, sharp }); renderer.domElement.addEventListener('webglcontextrestored', () => again()); }
     const home = group.parent, set = new THREE.Scene(), { ambient, hemi, sun, sunDir } = sky.light, day = new THREE.DirectionalLight(...sun);
     day.position.set(...sunDir).multiplyScalar(100); set.background = new THREE.Color(sky.background);
     set.add(new THREE.AmbientLight(0xffffff, ambient), new THREE.HemisphereLight(...hemi), day, group);
@@ -35,10 +36,11 @@ export function capture(group, sky, dazzle = [], hide = []) {
     };
     // The blurred one, for every shiny thing: the window in it is all white, so that it glints
     for (const m of dazzle) m.color.setScalar(3.2);
-    const wide = look(64, [0, 330, -60], false), blur = new THREE.PMREMGenerator(renderer);
+    const wide = look(64, from, false), blur = new THREE.PMREMGenerator(renderer);
     for (const m of dazzle) m.color.setScalar(1);
     env?.dispose(); env = blur.fromCubemap(wide.texture); blur.dispose(); wide.dispose();
     for (const m of dressed) { m.envMap = env.texture; m.needsUpdate = true; }
+    if (!sharp) { if (home) home.add(group); else set.remove(group); return; }
     // The sharp one
     const shown = hide.map(o => o.visible); for (const o of hide) o.visible = false;
     const old = cube; cube = look(256, EYE, true); old?.dispose();

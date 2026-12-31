@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Toybox: Grandpa's workshop has new looks
+- **The room is redone:** painted brick with the plaster fallen off in places, beams and planks under the roof, a garage door with panes, a window with an orchard behind it and the evening sun coming through. Tools hang on the board, and the bench has drawers, a lamp, a radio and jars of screws.
+- **The table is a small country:** sleepers and gravel under the rails, a station, houses, a road, a pond with a boat, cows, a field with sheaves, trees and grass.
+- **The Driller has teeth, vents and a number plate;** the śrubodrons, the train, the signals, the crane and the fuses are drawn finer. All of them are hit exactly as before.
+- **Things move:** the clock tells the real time, a cat sleeps in the tyres, the stove burns, dust floats in the sunbeam. The lamp, the radio and the village light up once the switch is thrown.
+- **Nothing to fly round has changed:** the solids, tasks, boss and times are the same.
+- **Lighter pictures on lower graphics:** about 17 MB on high, 10 on medium and 5 on low, instead of 13 on all three.
+- **Code:** `src/toybox/rooms/workshopShell.js`, `workshopTable.js`, `workshopThings.js`, `workshopPaint.js`; the furniture stays in `workshopLook.js`. `capture()` in `bathroomShine.js` can now be told where to stand.
+
 ### Toybox: the stormy attic has new looks
 - **Every piece is drawn anew:** hewn rafters, old boards with damp and soot on them, a brick chimney, a trunk with stickers, a wardrobe, a gramophone with a flower horn, a dappled rocking horse, a clock with Roman numerals, a carpet. Under the eaves stand crates, rolled carpets, a radio, a sledge and paint; pictures, a poster and jars hang on the gables.
 - **Count Brolly is a count:** a monocle, a bow tie, a waistcoat and brocade wings with a gold hem. The moths have eyes on their wings. All of them are hit exactly as before.
