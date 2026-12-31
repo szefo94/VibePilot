@@ -108,3 +108,21 @@ body.hud-no-health:not(.hp-matters) #player-stats { display: none; } /* the scor
 #rail-plan { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); width: 216px; height: 154px; z-index: 95; pointer-events: none; background: rgba(38, 24, 12, 0.5); border: 1px solid rgba(255, 210, 110, 0.35); border-radius: 12px; }
 body.touch #rail-plan { right: auto; left: max(8px, env(safe-area-inset-left)); width: 151px; height: 108px; }
 body.menu-open #rail-plan, body.hud-no-rails #rail-plan { display: none; }
+
+/* The two games on straw (rooms/cuePanel.js): the score at the left, the strength of the shot below, the card of rules at the right */
+#cue-panel { position: fixed; left: max(12px, env(safe-area-inset-left)); top: 84px; z-index: 104; width: 236px; pointer-events: none; color: #fff6df; font: 14px 'Share Tech Mono', 'Courier New', monospace; text-shadow: 0 1px 2px #000; }
+#cue-panel[hidden], #cue-shot[hidden], #cue-rules[hidden], .cue-bar u[hidden] { display: none; }
+.cue-side { padding: 5px 10px 6px; margin-bottom: 5px; background: rgba(38, 24, 12, 0.62); border: 1px solid rgba(255, 210, 110, 0.28); border-radius: 10px; opacity: 0.72; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: baseline; }
+.cue-side.on { opacity: 1; border-color: #ffd23a; box-shadow: 0 0 0 1px #ffd23a; }
+.cue-score { color: #ffd23a; } [data-kind='snooker'] .cue-score { font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
+.cue-balls { grid-column: 1 / -1; display: flex; gap: 3px; font-size: 12px; } .cue-balls:empty, .cue-rest:empty { display: none; }
+.cue-rest { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 5px 10px; font-size: 12px; background: rgba(38, 24, 12, 0.62); border-radius: 10px; } .cue-rest span { width: 100%; }
+.cue-ball { font: 700 12px/22px system-ui, sans-serif; width: 22px; height: 22px; text-align: center; border-radius: 6px; color: #fff; background: var(--dye); border: 1px solid rgba(255, 255, 255, 0.35); box-sizing: content-box; }
+.cue-ball.half { background: linear-gradient(#e6cf95 22%, var(--dye) 22% 78%, #e6cf95 78%); } .cue-ball.on { outline: 2px solid #fff; } .cue-ball.gone { opacity: 0.22; } .cue-ball.count { border-radius: 11px; }
+#cue-shot { position: fixed; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 104; width: min(360px, 40vw); pointer-events: none; text-align: center; color: #fff6df; font: 13px 'Share Tech Mono', 'Courier New', monospace; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+.cue-bar { position: relative; height: 14px; border-radius: 7px; background: rgba(38, 24, 12, 0.72); border: 1px solid rgba(255, 210, 110, 0.6); overflow: hidden; margin-bottom: 4px; }
+.cue-bar i { position: absolute; inset: 0; transform-origin: left; background: linear-gradient(90deg, #7fe08a, #ffd23a 55%, #ff5a3a); clip-path: inset(0); } .cue-bar u { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 6px #fff; }
+#cue-rules { position: fixed; right: max(14px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); z-index: 118; width: min(330px, 40vw); max-height: 84vh; overflow: auto; padding: 12px 16px; color: #3a2a14; background: #f6ecd2; border-radius: 12px; border: 3px solid #b98a4a; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); font: 15px/1.4 system-ui, sans-serif; pointer-events: none; }
+#cue-rules h3 { margin: 0 0 6px; font-size: 18px; } #cue-rules ol { margin: 0; padding-left: 20px; } #cue-rules li { margin-bottom: 5px; } #cue-rules p { margin: 8px 0 0; font-size: 13px; opacity: 0.8; }
+body:has(#cue-rules:not([hidden])) #toybox-banner { left: 40%; } /* beside the card */
+@media (max-height: 480px) { #cue-panel { top: 58px; width: 196px; font-size: 12px; } .cue-ball { width: 18px; height: 18px; line-height: 18px; font-size: 10px; } #cue-rules { font-size: 12px; line-height: 1.3; padding: 8px 12px; right: auto; left: 50%; top: 62px; transform: translateX(-50%); width: 420px; max-height: calc(100vh - 76px); } body:has(#cue-rules:not([hidden])) #toybox-banner { display: none; } #cue-shot { bottom: 14px; } }

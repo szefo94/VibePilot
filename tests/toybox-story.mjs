@@ -2,7 +2,7 @@
 //   node tests/toybox-story.mjs       (part of npm run test:sim)
 import { createSolids } from '../src/sim/solids.js';
 import { PL } from '../src/lang/pl.js';
-import { PLACES } from '../src/toybox/catalog.js';
+import { PLACES as ALL } from '../src/toybox/catalog.js';
 import { drawStages, everyStage } from '../src/toybox/draw.js';
 import { MAPS as FIRST } from '../src/toybox/places.js';
 import { STARTS } from '../src/toybox/rooms/raidMap.js'; // (its last camp: from the first one the search would be too long)
@@ -12,6 +12,8 @@ import { LULLABY, SNAPS_AT } from '../src/toybox/story/lullaby.js';
 import { MAIN, ORDER, PIECES, ROUTE, SIDES, waysOut } from '../src/toybox/story/route.js';
 import { finish, go, guestsOf, reached, restart, saga } from '../src/toybox/story/save.js';
 import { CHAPTERS } from '../src/toybox/story/script.js';
+
+const PLACES = ALL.filter(p => !p.versus); // the games against Kostek are no chapters
 
 const MOOD_NAMES = ['calm', 'glad', 'worried', 'angry', 'sad', 'shock']; // ui/portraits.js, which needs a page
 let failures = 0;

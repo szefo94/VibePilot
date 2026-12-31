@@ -5,7 +5,7 @@
  *
  *   buildBarn   (arena) => { group, blades: null }: the `build` of world/bedroom/index.js enterRoom
  *
- *   slab, boards, shingles, at, crown, tree, poplar    what fieldLook.js builds with as well
+ *   slab, boards, shingles, at, crown, tree, poplar    what fieldLook.js builds with as well; redBarn: the barn alone
  *
  * Every y is measured from the ground. Nothing three.js is built when this module loads.
  */
@@ -181,6 +181,13 @@ function growth(group) {
     many(tuft(5, 11, 2.4), 3200, [0xd9b45c, 0xc79c44, 0xe6c878], () => { const z = r(445, Z - 8); return [Math.round(r(-X, X) / 18) * 18 + r(-1.5, 1.5), 0, z, r(0.7, 1.1)]; });
     many(tuft(7, 19, 3.4), 2600, [0x86a04a, 0x6f8f3e, 0xa3b05a, 0x5f8238], () => { const x = r(-X, X), z = r(-Z, 430); if ((Math.abs(x) < PEN.x + 14 && z < PEN.z1 + 14) || (x > -556 && x < 520 && z > -260)) return null; return [x, 0, z, r(0.7, 1.4)]; });
     many(new THREE.BoxGeometry(17, 0.7, 0.9), 2600, [0xe6c464, 0xcfa345, 0xf1d98c], i => { const pen = i % 5 < 3; return [pen ? r(-PEN.x, PEN.x) : r(-520, 420), 0.7, pen ? r(PEN.z0, PEN.z1) : r(-250, 420), r(0.6, 1.3), 0, r(-0.05, 0.05)]; });
+}
+
+/** The red barn by itself, for another place (cueLook.js), standing where it stands here. */
+export function redBarn() {
+    const group = new THREE.Group(), wood = [], matt = [], shiny = []; barn(group, wood, matt, shiny);
+    for (const [parts, look] of [[wood, { roughness: 0.86 }], [matt, { roughness: 0.92 }], [shiny, { roughness: 0.36, metalness: 0.25 }]]) if (parts.length) { const m = new THREE.Mesh(groundShade(bake(parts), 34, 0.72), kitMaterial({ flatShading: false, side: THREE.DoubleSide, ...look })); m.castShadow = m.receiveShadow = true; group.add(m); }
+    return group;
 }
 
 export function buildBarn(arena) {
