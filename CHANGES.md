@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Birthday table: the co-pilot no longer waits for ever at the gate
+- If some men were lying down when the squad was sent to the bolt, too few pulled and the co-pilot waited for the rest. It now calls them back and sends all of them.
+
 ### Pressed billiards and snooker: a pile to break
 - **The balls are piled up at the start**, as cubes can be: nine, five and one, with the black 8 on top in billiards. The first touch brings the whole pile down; the cubes tumble, push each other aside and end on the grass. The camera is close by when it happens.
 - **Whoever misses the pile** leaves it standing, and the break is still to come.
