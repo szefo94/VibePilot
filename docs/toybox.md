@@ -4,6 +4,7 @@ Forty short missions in places from childhood, seen from a toy's height. A place
 
 - [Stars and time](#stars-and-time)
 - [Every flight is a little different](#every-flight-is-a-little-different)
+- [Carrying things by plane](#carrying-things-by-plane)
 - [The places](#the-places)
 - [Every place, stage by stage](#every-place-stage-by-stage)
 - [The story: The Broken Lullaby](#the-story-the-broken-lullaby)
@@ -15,7 +16,7 @@ Forty short missions in places from childhood, seen from a toy's height. A place
 
 ## Stars and time
 
-Every mission is worth up to 100 points, and the points become stars: 3 × 42 = 126 in all.
+Every mission is worth up to 100 points, and the points become stars: 3 × 43 = 129 in all.
 
 | Stars | What it takes |
 |---|---|
@@ -36,6 +37,10 @@ After each flight a place draws its next mission: some places add an extra task,
 
 - `?draw=classic` flies the plain version, and `?draw=` with a list picks the parts by name;
 - with `?seed=` nothing is drawn.
+
+## Carrying things by plane
+
+Some tasks ask you to bring something: cartridges, fuses, gears, socks. Fly up to the thing and the plane lets down a hook on a string. Touch the thing with the hook or with the plane, and it hangs on the string and trails behind you, swinging out in the turns. Fly through the ring at the marked place to deliver it. A crash drops it, and it lies where you found it. While something hangs behind the plane, the camera stands a little farther back.
 
 ## The places
 
@@ -71,8 +76,9 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | 🏗️ [The block corner](#the-block-corner) | Wrecking crane | Medium | 3 |
 | 🦴 [The dig behind the shed](#the-dig-behind-the-shed) | Excavator | Hard | 3 |
 | 🌾 [Barn at harvest](#barn-at-harvest) | Tank | Hard | 3 |
-| 🎱 [Pressed billiards](#pressed-billiards) | Tank, as a cue | Medium | 1 |
-| 🔴 [Pressed snooker](#pressed-snooker) | Tank, as a cue | Medium | 1 |
+| 🎱 [Pressed billiards](#pressed-billiards) | Ram | Medium | 1 |
+| 🔴 [Pressed snooker](#pressed-snooker) | Ram | Medium | 1 |
+| 🏒 [Hovercraft hockey](#hovercraft-hockey) | Hovercraft | Medium | 1 |
 | 🌪️ [Sandbox Storm](#sandbox-storm) | Tank | Hard | 4 |
 | ⛵ [The lake jetty](#the-lake-jetty) | Submarine, Motor boat, Jet | Medium | 3 |
 | 🐙 [The deep](#the-deep) | Submarine | Hard | 3 |
@@ -455,9 +461,9 @@ Roll bales through a straw maze, bring the grain in, and lure the combine out wi
 
 ### Pressed billiards
 
-Eight-ball in the farmyard against Kostek, a tank of pressed straw. The balls are pressed cubes, and your tank is the cue. Nobody shoots, and there is no boss.
+Eight-ball in the farmyard against Kostek, a ram of pressed straw. The balls are pressed cubes, and your cue is Tryk, the farm's ram: he takes a run-up and butts the white. Nobody shoots, and there is no boss.
 
-**You steer:** [Tank, as a cue](controls.md#tank) · **Level:** Medium · **Against:** Kostek, a bot · **Opens with** `?toybox=billiards`
+**You steer:** [Ram](controls.md#ram) · **Level:** Medium · **Against:** Kostek, a bot · **Opens with** `?toybox=billiards`
 
 1. **Win a game of eight-ball**. Pot all the balls of your group, full (1 to 7) or half (9 to 15), and the black 8 after them.
 
@@ -469,12 +475,27 @@ Eight-ball in the farmyard against Kostek, a tank of pressed straw. The balls ar
 
 A short frame against Kostek on a meadow, by the light of lanterns: six reds and the six colours.
 
-**You steer:** [Tank, as a cue](controls.md#tank) · **Level:** Medium · **Against:** Kostek, a bot · **Opens with** `?toybox=snooker`
+**You steer:** [Ram](controls.md#ram) · **Level:** Medium · **Against:** Kostek, a bot · **Opens with** `?toybox=snooker`
 
 1. **Win a frame of snooker**. Pot a red, then a colour, then a red again, and the colours in order at the end. Whoever has more points wins.
 
 - *The rules*, Kostek and the clock are as in [Pressed billiards](#pressed-billiards). The panel shows what every ball is worth, and how much is left on the table.
 - *Simpler than the real game:* six reds instead of fifteen (`?reds=1` to `15` changes it), the colour you go for is not named, there is no free ball and no miss, and a frame that can no longer be won is over.
+
+### Hovercraft hockey
+
+Two against two on the rink behind the school, on a winter night under floodlights, with penguins in the stands. You are Pufek, the orange hovercraft; your partner Iskra is yellow, and the rivals Mrozek and Szron are blue. All three are bots. Nothing breaks, and there is no boss.
+
+**You steer:** [Hovercraft](controls.md#hovercraft) · **Level:** Medium · **Against:** Mrozek and Szron, two bots · **Opens with** `?toybox=hockey`
+
+1. **Win the hockey match**. Get the puck into the blue goal and keep it out of the orange one. The first to 5 goals wins (3 in the "For kids" mode; `?goals=1` to `9` changes it).
+
+- *The puck* clings lightly to your bumper. The shot kicks it where your nose points, at the goal or to Iskra, or shoves a rival away. The gust behind you blows away the puck and the rivals. Neither gusts nor shoves move your own partner.
+- *Interceptions:* rivals catch passes and shots, and take the puck off your bumper by holding theirs to it for about a quarter of a second. You can do the same. A hard bump or a shove shakes it loose too.
+- *The half circle* before a goal pushes every hovercraft out, harder the longer it stays. A puck that is stuck for 7 seconds drops in the middle again.
+- *The rules* are on a card, which is open on the first visit.
+- *The bots learn:* the rivals are weak while you have no star here, fair from the first and good at three, and one step weaker after each lost match. Iskra is as good as they are, but at least fair. They pass, and one stands in the way of a pass. `?bot=easy`, `fair` or `good` sets the level.
+- *Good to know:* The clock runs only while the puck is in play; the target time is 4:10. A lost match costs 6 points and starts again. `?side=1` plays one against one. A second player cannot take a bot's place yet.
 
 ### Sandbox Storm
 

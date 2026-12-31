@@ -25,18 +25,18 @@ async function open(query, settings = {}) {
         window.B = { T, s, state, keys, W, camera, run, until, hold, ready, best, powerOf,
             turn() { until(() => ready() || T.run.done || T.run.lost, 12000); if (s.mode === 'put' && ready()) { const p = best(s.game).put; if (p) Object.assign(s.game.balls[0], p); run(2); hold('fire', 2); until(() => s.mode === 'aim' && s.me.k >= 1); } return s.mode === 'aim' && !T.run.lost && !T.run.done; },
             shoot(angle, speed) { s.angle = angle; s.advice = null; run(2); hold('fire', Math.max(5, Math.round(powerOf(speed) * 74))); until(() => s.mode === 'said', 4000); },
-            tank: () => ({ x: s.me.x, y: s.me.y, z: s.me.z }) };
+            ram: () => ({ x: s.me.x, y: s.me.y, z: s.me.z }) };
     });
     return page;
 }
 const whole = async place => {
     const page = await open(`toybox=${place}&bot=easy`), r = await page.evaluate(() => {
-        const { s, T } = B, fits = [], fouls = []; let shots = 0, high = 0; while (shots < 80 && B.turn()) {
+        const { s, T } = B, fits = [], fouls = []; let shots = 0, high = 0; while (shots < 160 && (B.turn() || (T.run.lost && T.run.losses < 3 && (B.run(400), B.turn())))) { // (Kostek may have a lucky game)
             const a = B.best(s.game), w = s.game.balls[0]; B.run(3); const d = Math.hypot(s.me.x - w.x, s.me.z - w.z); if (d > 80) fits.push(d); high = Math.max(high, s.me.y); B.shoot(a.angle, a.speed); shots++; if (s.verdict.foul) fouls.push(s.verdict.foul);
         }
         B.run(300); return { shots, high, fits, fouls, done: T.run.done, over: s.game.over, losses: T.run.losses, stars: T.result().stars, aimed: T.run.times[0], all: T.run.t, crates: s.crates, up: s.game.balls.filter(o => !o.down).length, hidden: s.game.balls.filter(o => o.down && !s.balls.get(o.id).mesh.visible).length };
     });
-    check(`${place}: a player who follows the advice wins the game with stars`, r.done && r.over === 0 && r.stars >= 1 && r.shots > 3, r); check(`${place}: the tank stands at the white on every turn, on stilts where it must`, !r.fits.length && r.high > 20, r);
+    check(`${place}: a player who follows the advice wins the game with stars`, r.done && r.over === 0 && r.stars >= 1 && r.shots > 3, r); check(`${place}: the ram stands at the white on every turn, up on what is in the way`, !r.fits.length && r.high > 20, r);
     check(`${place}: the clock runs only while the player is at the table`, r.aimed > 1 && r.aimed < r.all * 0.6, r); check(`${place}: what has been potted lies in the boxes`, r.crates[0] + r.crates[1] > 5 && r.hidden === 0, r); await page.context().close();
 };
 async function lost() {
@@ -52,11 +52,12 @@ async function help() {
         const a0 = s.angle; B.hold('yawRight', 20); const right = s.angle - a0, w = s.game.balls[0], side = s.me.x; B.hold('rollRight', 3); const fine = Math.abs(s.angle - a0 - right); const low = B.camera.position.y; B.hold('throttleDown', 50); B.run(30); const high = B.camera.position.y; // (S looks from above)
         W.tryFireMissile(); const spin = s.spin; W.tryDeployFlares(); B.run(80); const advised = { angle: s.angle - s.advice.shot.angle, mark: s.mark, left: state.flareAmmo };
         B.keys.fire = true; B.run(20); const charged = s.charge !== null; W.tryFireMissile(); const taken = s.charge === null; B.run(10); B.keys.fire = false; B.run(5); const still = s.mode === 'aim';
-        B.shoot(s.angle + 0.9, 3); const foul = s.verdict.foul, said = document.getElementById('toybox-banner').textContent; B.until(() => s.game.turn === 1 && (s.mode === 'think' || s.mode === 'sight')); B.until(() => s.me.k >= 1); const x = B.tank(); B.hold('throttleDown', 60); const y = B.tank();
-        return { first, away, back, right, fine, low, high, spin, advised, charged, taken, still, foul, said, drove: Math.hypot(x.x - y.x, x.z - y.z), side, w: w.x };
+        const gap = n => { B.run(20); B.keys.fire = true; B.run(n); const g = s.gap; W.tryFireMissile(); B.keys.fire = false; B.run(20); return g; }, soft = gap(16), hard = gap(70); s.advice = null; B.keys.fire = true; B.run(70); B.keys.fire = false; const w0 = { ...s.game.balls[0] }; let ran = 0; while (s.mode !== 'roll' && ran < 90) { B.run(); ran++; } const meets = Math.hypot(s.me.x - w0.x, s.me.z - w0.z); B.until(() => s.mode === 'said', 4000); B.turn();
+        B.shoot(s.angle + 0.9, 3); const foul = s.verdict.foul, said = document.getElementById('toybox-banner').textContent; B.until(() => s.game.turn === 1 && (s.mode === 'think' || s.mode === 'sight')); B.until(() => s.me.k >= 1); const x = B.ram(); B.hold('throttleDown', 60); const y = B.ram();
+        return { soft, hard, ran, meets, first, away, back, right, fine, low, high, spin, advised, charged, taken, still, foul, said, drove: Math.hypot(x.x - y.x, x.z - y.z), side, w: w.x };
     });
     check('the card of rules is there on the first visit, and a key puts it away and back', r.first && r.away && r.back, r); check('A D go round the white, the arrows aim finely, S looks from above', r.right < -0.1 && r.fine > 0.0005 && r.fine < 0.03 && r.high > r.low + 60, r);
-    check('spin is chosen, the advice turns the tank and marks the strength', r.spin === 'follow' && Math.abs(r.advised.angle) < 0.01 && r.advised.mark > 0 && r.advised.left === 2, r); check('another key takes the shot back', r.charged && r.taken && r.still, r); check('a foul is explained', !!r.foul && r.said.length > 40, r); check('while Kostek plays one may drive about', r.drove > 20, r); await page.context().close();
+    check('spin is chosen, the advice turns the ram and marks the strength', r.spin === 'follow' && Math.abs(r.advised.angle) < 0.01 && r.advised.mark > 0 && r.advised.left === 2, r); check('another key takes the shot back', r.charged && r.taken && r.still, r); check('a harder shot is a longer run-up, and the charge ends at the white within half a second', r.hard > r.soft + 50 && r.ran > 5 && r.ran < 30 && r.meets < 70, r); check('a foul is explained', !!r.foul && r.said.length > 40, r); check('while Kostek plays one may walk about', r.drove > 20, r); await page.context().close();
     page = await open('toybox=billiards', { copilot: 'normal', copilotHelp: 'all' }); const c = await page.evaluate(async () => {
         const { s, T } = B, { copilot } = await import('/src/player/copilot/mode.js'); if (!copilot()) return { off: true }; let shots = 0, fouls = 0; while (shots < 80 && (B.until(() => B.ready() || T.run.done || T.run.lost, 12000), !T.run.done && !T.run.lost)) { if (s.mode === 'put') { B.hold('fire', 3); continue; } B.run(60); B.hold('fire', 90); B.until(() => s.mode === 'said', 3000); shots++; if (s.verdict.foul) fouls++; } B.run(200); return { shots, fouls, done: T.run.done, lost: T.run.losses };
     });

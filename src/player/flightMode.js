@@ -9,6 +9,7 @@ import { state } from '../state.js';
 import { copilot } from './copilot/mode.js';
 import { ONLINE } from './online.js';
 import { craft } from './craft.js';
+import { nitro } from './nitro.js';
 
 /** Speeds in world units and rates in radians, per 60 fps frame. */
 export const ARCADE = Object.freeze({
@@ -42,5 +43,5 @@ export function toggleArcade() { setSetting(FLIGHT_SETTING, arcade() ? 'classic'
 
 /** The top speed an automatic throttle reckons with: it holds CRUISE of it (controls/assist.js). A beast needs none (NaN): on a brake it would hover. */
 export const throttleTop = () => (mounted() ? NaN : arcade() ? ARCADE.cruise / CRUISE : maxSpeed);
-/** How fast a bullet leaves: in a boost the plane must not catch up with its own. With the co-pilot it is quicker still: what it aims at is hit. */
-export const muzzleSpeed = () => (copilot() ? Math.max(3.4, state.speed + 1.2) : arcade() ? Math.max(bulletSpeed, state.speed + 1.2) : bulletSpeed);
+/** How fast a bullet leaves: in a boost or on nitro the plane must not catch up with its own. With the co-pilot it is quicker still: what it aims at is hit. */
+export const muzzleSpeed = () => (copilot() ? Math.max(3.4, state.speed + 1.2) : arcade() ? Math.max(bulletSpeed, state.speed + 1.2) : bulletSpeed + nitro.extra);

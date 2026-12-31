@@ -22,10 +22,10 @@ import { autoThrottle, axis, coordinatedYaw, stickRadial } from './assist.js';
 import { DEFAULT_PAD_TUNE } from './schema.js';
 
 const list = (...items) => Object.freeze(items);
-/** Which buttons fire an action, per layout (one press each, `fire` while held; `pause` is Start / pause / restart). */
+/** Which buttons fire an action, per layout (one press each, `fire` and `nitro` while held; `pause` is Start / pause / restart). */
 export const PAD_BUTTONS = Object.freeze({
-    arcade: Object.freeze({ fire: list(7), missile: list(6), flares: list(4), bomb: list(5), napalm: list(0), laser: list(2), dayNight: list(3, 8), pause: list(9) }),
-    classic: Object.freeze({ fire: list(7), bomb: list(0, 1), missile: list(2), flares: list(3), napalm: list(4), laser: list(5), pause: list(9) }),
+    arcade: Object.freeze({ fire: list(7), nitro: list(1), missile: list(6), flares: list(4), bomb: list(5), napalm: list(0), laser: list(2), dayNight: list(3, 8), pause: list(9) }),
+    classic: Object.freeze({ fire: list(7), nitro: list(6), bomb: list(0, 1), missile: list(2), flares: list(3), napalm: list(4), laser: list(5), pause: list(9) }),
     joycon: Object.freeze({ fire: list(5), bomb: list(1), flares: list(2), napalm: list(3), missile: list(4), pause: list(8, 9) }),
 });
 
