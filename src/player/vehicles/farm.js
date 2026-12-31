@@ -25,7 +25,7 @@ import { bison, ciapek } from '../../toybox/rooms/barnModels.js';
 import { loader as loaderModel, plough as ploughModel } from '../../toybox/rooms/fieldModels.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { plane } from '../plane.js';
-import { GEAR, keepOut, newRide, roll, steerWheels } from './farmDrive.js';
+import { GEAR, keepOut, newRide, roll, turnWheels } from './farmDrive.js';
 
 /** How far the plane flies over the ground its machine stands on. */
 export const RIDE = 12;
@@ -39,9 +39,6 @@ export const rig = {
     shove(dx, dz, mud = 0) { rig.t.px += dx; rig.t.pz += dz; rig.mud = Math.max(rig.mud, mud); addShake(0.25); },
     clear() { rig.onHorn = rig.onTool = rig.horn = null; rig.load = rig.mud = 0; rig.lock = false; rig.blocks.length = 0; },
 };
-
-/** Which pair of wheels steers, and how far: the tractor's small ones in front, the combine's behind, which go the other way. */
-const STEERED = { tractor: [2, 0.42], combine: [2, -0.42], loader: [0, 0.38] };
 
 /** One machine: its model is `build()` → { root, body, wheels, act(tool 0 … 1, dt, v) }. */
 function machine({ id, name, size, points, eye, exhaust, build, ...more }) {
@@ -60,8 +57,7 @@ function machine({ id, name, size, points, eye, exhaust, build, ...more }) {
             // The mouse and the arrows look about; left alone, the eye comes back behind the machine
             if (input.mouseX) { look = wrap(look - input.mouseX); idle = 0; } else if ((idle += dt) > 70 && Math.abs(t.v) > 0.2) look = near(look, 0, 0.05, dt);
             const v = Math.abs(t.v) / gear.speed; me.rev = near(me.rev, Math.min(1, Math.max(v, Math.abs(input.forward) * 0.8) + (turbo > 0 ? 0.3 : 0)), 0.08, dt);
-            for (const w of m.wheels) w.rotation.x += t.v / (w.r * size) * dt;
-            steerWheels(m.wheels, input.turn, dt, ...STEERED[id]);
+            turnWheels(m.wheels, t, gear, dt, size);
             shake += (0.5 + v) * dt; m.body.position.y = Math.sin(shake * 1.7) * 0.5; m.body.rotation.z = Math.sin(shake * 0.31) * 0.008 * (1 + 2 * v) + t.rate * 1.2 * v; m.body.rotation.x = near(m.body.rotation.x, (input.forward > 0 && v < 0.5 ? -0.03 : 0), 0.1, dt);
             tool = near(tool, rig.tool ? 1 : 0, 0.13, dt); m.act?.(tool, dt, t.v);
             const puff = turbo > 0 ? 0.9 : 0.06 + 0.16 * me.rev;

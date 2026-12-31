@@ -30,10 +30,10 @@ import { flexTube } from '../../toybox/hose.js';
 import { GUN, engine } from '../../toybox/rooms/campModels.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { plane } from '../plane.js';
-import { keepOut, newRide, roll } from './farmDrive.js';
+import { keepOut, newRide, roll, turnWheels, wheeled } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, TURBO_FOR = 2.5 * TARGET_FPS, SEAT = { close: 0.82, normal: 1, far: 1.28 }, POINTS = [[0, 20, 16], [0, 0, 16], [0, -20, 16]], EYE = { back: 178, up: 158, ahead: 84 };
-export const GEAR = Object.freeze({ speed: 2.5, back: 1.7, ease: 0.07, brake: 0.14, round: 38 });
+export const GEAR = wheeled({ speed: 2.5, back: 1.7, ease: 0.07, brake: 0.14, steers: 22, fixed: -23 });
 /** The tank: how many frames of water it holds, how many it takes to fill. The cannon: how near and far, how wide it wets; from the ladder a little farther. */
 export const TANK = Object.freeze({ lasts: 600, fills: 190 }), JET = Object.freeze({ near: 66, far: 250, ladder: 285, r: 32, drops: 16 }), HAND = Object.freeze({ turn: 0.08, out: 4.2 });
 const RAISE = 52, WATER = [0.68, 0.88, 1], AIM = 0x7fd4ff, DRY = 0xb0a8a0;
@@ -92,7 +92,7 @@ function firetruck() {
             m.ladder(rig.ladder, turned); const pump = rig.pump; rig.filling = !!pump && rig.water < 1 && Math.hypot(t.x - pump.x, t.z - pump.z) < pump.r; if (rig.filling) { rig.water = Math.min(1, rig.water + dt / TANK.fills); if ((glug -= dt) <= 0) { glug = 20; _playCamp(rig.water >= 0.99 ? 'full' : 'glug'); } if (rig.water >= 1) _playCamp('full'); } m.tank(rig.water);
             plane.position.set(t.x, F + RIDE, t.z); spray(dt); pressed = false; mark();
             const v = Math.abs(t.v) / GEAR.speed, now = performance.now(); me.rev = near(me.rev, Math.min(1, v + (turbo > 0 ? 0.25 : 0) + (kick > 0.5 ? 0.3 : 0)), 0.08, dt); lift += (0.4 + v) * dt; lean = near(lean, clamp(-t.rate * t.v * 1.1, -0.09, 0.09), 0.12, dt); m.body.position.y = Math.sin(lift * 1.3) * 0.35; m.body.rotation.z = lean; m.body.rotation.x = near(m.body.rotation.x, -0.012 * v, 0.1, dt);
-            m.wheels.forEach((w, i) => { w.rotation.order = 'YXZ'; w.rotation.x += t.v / w.r * dt; if (i < 2) w.rotation.y = near(w.rotation.y, stands ? 0 : -input.turn * 0.42, 0.2, dt); }); m.beacons.forEach((b, i) => { b.material.emissiveIntensity = Math.sin(now / (turbo > 0 ? 45 : 130) + i * Math.PI) > 0 ? 1.8 : 0.15; });
+            turnWheels(m.wheels, t, GEAR, dt); m.beacons.forEach((b, i) => { b.material.emissiveIntensity = Math.sin(now / (turbo > 0 ? 45 : 130) + i * Math.PI) > 0 ? 1.8 : 0.15; });
             if (turbo > 0 && (wail -= dt) <= 0) { wail = 48; _playCamp('siren'); }
             const s = Math.sin(t.heading), c = Math.cos(t.heading); if (v > 0.4 && Math.random() < 0.25 * dt) emit(PUFF, t.x - s * 32 + (Math.random() - 0.5) * 34, F + 3, t.z - c * 32 + (Math.random() - 0.5) * 34, { vy: 8, life: 0.8, s0: 2, s1: 9, color: [0.52, 0.48, 0.36], a: 0.28 });
         },

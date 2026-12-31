@@ -9,7 +9,7 @@ export const CUE = {
     'Win a frame of snooker': 'Wygraj partię snookera',
     'Kostek, a ram of pressed straw, who learns as you win': 'Kostek, baran z prasowanej słomy, który gra tym lepiej, im więcej wygrywasz',
     'Eight-ball in the farmyard, with the farm\'s ram for a cue: he takes a run-up and butts the white. The rules are told as you play, and nobody shoots at you.': 'Bilard, czyli ósemka, na podwórku przed stodołą. Zamiast kija masz barana z farmy: bierze rozbieg i taranuje białą. Zasady poznajesz w trakcie gry i nikt do ciebie nie strzela.',
-    'Snooker with six reds on a meadow by lantern light, with the farm\'s ram for a cue. Reds and colours in turn, and the rules are told as you play.': 'Snooker z sześcioma czerwonymi na łące przy lampionach. Zamiast kija masz barana z farmy. Czerwone i kolory na zmianę, a zasady poznajesz w trakcie gry.',
+    'Snooker with fifteen reds on a meadow by lantern light, with the farm\'s ram for a cue. Reds and colours in turn, and the rules are told as you play.': 'Snooker z piętnastoma czerwonymi na łące przy lampionach. Zamiast kija masz barana z farmy. Czerwone i kolory na zmianę, a zasady poznajesz w trakcie gry.',
     'Eight-ball against Kostek. Pot all the balls of your group, and the black 8 after them. Your ram is the cue.': 'Ósemka przeciwko Kostkowi. Wbij wszystkie bile swojej grupy, a po nich czarną 8. Zamiast kija masz barana.',
     'Snooker against Kostek. Pot a red, then a colour, then a red again. Whoever has more points at the end wins.': 'Snooker przeciwko Kostkowi. Wbij czerwoną, potem kolor, potem znowu czerwoną. Wygrywa ten, kto na końcu ma więcej punktów.',
 
@@ -62,12 +62,12 @@ export const CUE = {
     'Whoever misses hands over the table. More points at the end win.': 'Kto nie wbije, oddaje stół. Wygrywa ten, kto na końcu ma więcej punktów.',
 
     // What to do now
-    'The break: hit the triangle hard. Hold [fire] and let go when the run-up is long.': 'Rozbicie: uderz mocno w trójkąt. Przytrzymaj [fire] i puść, gdy rozbieg będzie długi.',
+    'The break: knock the pile over, and hard. Hold [fire] and let go when the run-up is long.': 'Rozbicie: przewróć piramidę mocnym uderzeniem. Przytrzymaj [fire] i puść, gdy rozbieg będzie długi.',
     'The table is open: pot any ball but the 8. The first one decides your group.': 'Stół jest otwarty: wbij dowolną bilę oprócz 8. Pierwsza wbita wyznaczy twoją grupę.',
     'All your balls are down. Pot the black 8, and you win.': 'Wszystkie twoje bile są wbite. Wbij czarną 8, a wygrasz.',
     'Your balls are the full ones, 1 to 7: dyed all over.': 'Twoje bile to pełne, od 1 do 7: farbowane w całości.',
     'Your balls are the half ones, 9 to 15: plain straw with a dyed belt.': 'Twoje bile to połówki, od 9 do 15: zwykła słoma z farbowanym pasem.',
-    'The break: touch a red gently, so that you leave nothing easy for Kostek.': 'Rozbicie: dotknij czerwonej delikatnie, żeby nie zostawić Kostkowi nic łatwego.',
+    'The break: hit a red first, and the whole pile comes down.': 'Rozbicie: traf najpierw w czerwoną, a cała piramida runie.',
     'Now a red: 1 point. After it you may go for a colour.': 'Teraz czerwona: 1 punkt. Po niej możesz grać na kolor.',
     'Now any colour: the number on it is its points. Then it comes back to its spot.': 'Teraz dowolny kolor: liczba na bili to jej punkty. Potem wróci na swoje miejsce.',
     'No more reds: the colours go in order. Now ball {0}.': 'Nie ma już czerwonych, więc kolory idą po kolei. Teraz bila {0}.',

@@ -65,7 +65,7 @@ export function* think(game, level = LEVELS.fair, random = Math.random) {
         if (put) ({ x, z } = put); yield;
     }
     const seen = put ? { ...game, balls: game.balls.map(o => (o.id === 0 ? { ...o, x, z } : o)) } : game, list = [], { looks, tidy } = level;
-    if (game.breaks) list.push(...(game.kind === 'pool' ? [0, 0.012, -0.012] : [0.055, -0.055, 0.075]).map(d => ({ angle: Math.atan2((game.kind === 'pool' ? game.table.a / 2 : game.balls.find(o => isRed(o.id)).x) - x, -z) + d, speed: game.kind === 'pool' ? STRONGEST * 0.94 : 13, spin: SPIN.plain, id: null, was: 0.1 })));
+    if (game.breaks) list.push(...(game.kind === 'pool' ? [0, 0.012, -0.012] : [0.055, -0.055, 0.075]).map(d => ({ angle: Math.atan2((game.kind === 'pool' ? game.table.a / 2 : game.balls.find(o => isRed(o.id)).x) - x, -z) + d, speed: game.kind === 'pool' ? STRONGEST * 0.94 : 13, spin: SPIN.plain, id: null, was: 0.1 })), ...seen.balls.filter(o => o.base).map(o => ({ o, angle: Math.atan2(o.x - x, o.z - z) })).filter(({ o, angle }) => sightLine(seen.table, seen.balls, x, z, angle).hit === o && ids.includes(o.id)).slice(0, 3).map(({ angle }) => ({ angle, speed: 15, spin: SPIN.plain, id: null, was: 0.05 }))); // (the pile may still stand after a miss from anywhere)
     else {
         const good = pots(seen, x, z, ids).map(p => ({ ...p, rank: p.ease * (game.kind === 'snooker' && game.phase === 'colour' ? 1 + valueOf(p.id) * 0.12 : 1) })).sort((p, q) => q.rank - p.rank);
         for (const p of good.slice(0, Math.max(2, Math.ceil(looks / 3)))) for (const [k, spin] of [[1, SPIN.plain], [1.25, SPIN.draw], [1.15, SPIN.follow]].slice(0, tidy ? 3 : 1)) list.push({ angle: p.angle, speed: Math.min(STRONGEST, p.speed * k), spin, id: p.id, pocket: p.pocket, was: sure(p) });

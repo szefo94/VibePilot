@@ -31,17 +31,20 @@ async function open(query, settings = {}) {
 }
 const whole = async place => {
     const page = await open(`toybox=${place}&bot=easy`), r = await page.evaluate(() => {
-        const { s, T } = B, fits = [], fouls = []; let shots = 0, high = 0; while (shots < 160 && (B.turn() || (T.run.lost && T.run.losses < 3 && (B.run(400), B.turn())))) { // (Kostek may have a lucky game)
+        const { s, T } = B, fits = [], fouls = []; let shots = 0, high = 0; const top = () => Math.max(...s.game.balls.filter(o => !o.down).map(o => s.balls.get(o.id).mesh.position.y + 50)), r = s.game.table.r, pile = top() / r, stood = s.game.breaks;
+        const near = () => Math.hypot(B.camera.position.x - s.game.table.a / 2, B.camera.position.z); B.turn(); const first = B.best(s.game); let close = Infinity; s.angle = first.angle; s.advice = null; B.run(2); B.hold('fire', 50); B.until(() => { if (s.mode === 'roll') close = Math.min(close, near()); return s.mode === 'said'; }, 4000); const flat = Math.max(...s.game.balls.map(o => o.h ?? 0)); /* (a ball put back on its spot still drops from above) */ while (shots < 160 && (B.turn() || (T.run.lost && T.run.losses < 3 && (B.run(400), B.turn())))) { // (Kostek may have a lucky game)
+            if (!shots) { const w = s.game.balls[0], was = { x: w.x, z: w.z }, angle = s.angle; w.x = r - s.game.table.a; w.z = 0; s.angle = Math.PI / 2; B.run(40); high = s.me.y; Object.assign(w, was); s.angle = angle; B.run(40); } // the white at the cushion: he has to climb up
             const a = B.best(s.game), w = s.game.balls[0]; B.run(3); const d = Math.hypot(s.me.x - w.x, s.me.z - w.z); if (d > 80) fits.push(d); high = Math.max(high, s.me.y); B.shoot(a.angle, a.speed); shots++; if (s.verdict.foul) fouls.push(s.verdict.foul);
         }
-        B.run(300); return { shots, high, fits, fouls, done: T.run.done, over: s.game.over, losses: T.run.losses, stars: T.result().stars, aimed: T.run.times[0], all: T.run.t, crates: s.crates, up: s.game.balls.filter(o => !o.down).length, hidden: s.game.balls.filter(o => o.down && !s.balls.get(o.id).mesh.visible).length };
+        B.run(300); return { pile, stood, flat, close, shots, high, fits, fouls, done: T.run.done, over: s.game.over, losses: T.run.losses, stars: T.result().stars, aimed: T.run.times[0], all: T.run.t, crates: s.crates, up: s.game.balls.filter(o => !o.down).length, hidden: s.game.balls.filter(o => o.down && !s.balls.get(o.id).mesh.visible).length };
     });
+    check(`${place}: the balls are piled up in three storeys, the break brings them all down, and the camera is there`, r.pile > 4.1 && r.stood && r.flat === 0 && r.close < 480, r);
     check(`${place}: a player who follows the advice wins the game with stars`, r.done && r.over === 0 && r.stars >= 1 && r.shots > 3, r); check(`${place}: the ram stands at the white on every turn, up on what is in the way`, !r.fits.length && r.high > 20, r);
     check(`${place}: the clock runs only while the player is at the table`, r.aimed > 1 && r.aimed < r.all * 0.6, r); check(`${place}: what has been potted lies in the boxes`, r.crates[0] + r.crates[1] > 5 && r.hidden === 0, r); await page.context().close();
 };
 async function lost() {
     const page = await open('toybox=snooker&bot=good'), r = await page.evaluate(() => {
-        const { s, T } = B; let n = 0; while (n++ < 60 && B.turn()) { const o = s.game.balls.find(q => q.id === 7 && !q.down) ?? s.game.balls.find(q => q.id && !q.down), w = s.game.balls[0]; B.shoot(Math.atan2(o.x - w.x, o.z - w.z), 9); }
+        const { s, T } = B; let n = 0; while (n++ < 140 && B.turn()) { const o = s.game.balls.find(q => q.id === 7 && !q.down) ?? s.game.balls.find(q => q.id && !q.down), w = s.game.balls[0]; B.shoot(Math.atan2(o.x - w.x, o.z - w.z), 9); }
         const lostIt = !!T.run.lost, text = document.getElementById('toybox-lost').textContent, was = s.game.scores.join(); B.run(400); return { lostIt, text, was, losses: T.run.losses, now: s.game.scores.join(), level: s.level, again: B.turn(), time: T.run.times[0], task: T.run.task, done: T.run.done };
     });
     check('lost: Kostek wins against one who only hits the black, it says why, and a new game begins', r.lostIt && r.text.length > 30 && r.losses === 1 && r.now === '0,0' && r.again && !r.done && r.time < 5, r); await page.context().close();

@@ -27,11 +27,11 @@ import { state } from '../../state.js';
 import { ambulanceModel } from '../../toybox/rooms/clinicModels.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { plane } from '../plane.js';
-import { keepOut, newRide, roll } from './farmDrive.js';
+import { keepOut, newRide, roll, turnWheels, wheeled } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, TURBO_FOR = 2.2 * TARGET_FPS, SEAT = { close: 0.82, normal: 1, far: 1.28 };
 const POINTS = [[0, 20, 16], [0, 0, 16], [0, -20, 16]], EYE = { back: 175, up: 152, ahead: 86 }, ABOVE = { back: 232, up: 262, ahead: 104 };
-export const GEAR = Object.freeze({ speed: 2.95, back: 1.9, ease: 0.085, brake: 0.16, round: 30 });
+export const GEAR = wheeled({ speed: 2.95, back: 1.9, ease: 0.085, brake: 0.16, steers: 21, fixed: -22 });
 const near = (a, b, k, dt) => a + (b - a) * (1 - Math.pow(1 - k, dt)), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export const rig = {
@@ -118,11 +118,7 @@ function makeAmbulance() {
             m.body.position.y = Math.sin(lift) * 0.45 * v;
             m.body.rotation.z = lean;
             m.body.rotation.x = near(m.body.rotation.x, -0.015 * v, 0.12, dt);
-            m.wheels.forEach((w, i) => {
-                w.rotation.order = 'YXZ';
-                w.rotation.x += (t.v / w.r) * dt;
-                if (i < 2) w.rotation.y = near(w.rotation.y, -input.turn * 0.44, 0.22, dt);
-            });
+            turnWheels(m.wheels, t, GEAR, dt);
             rig._doorHold = Math.max(0, rig._doorHold - dt);
             rig.door = near(rig.door, rig._doorHold > 0 ? 1 : 0, 0.18, dt);
             m.doors(rig.door);

@@ -14,7 +14,9 @@ import { groundLevel } from '../../config.js';
 import { bake, kitMaterial, part } from '../../core/meshkit.js';
 import { canvasTexture, cushion, stream } from '../../world/roomKit.js';
 
-const F = groundLevel, TAU = Math.PI * 2, POWER = 3.6, DUAL = POWER / (POWER - 1), FACE = 0.88;
+const F = groundLevel, TAU = Math.PI * 2, POWER = 3.6, DUAL = POWER / (POWER - 1);
+/** From its middle to a face, in radii: so much lower are the storeys of a pile than those of round balls. */
+export const FACE = 0.88;
 const POOL = { 1: [47, 92, 54], 2: [214, 78, 44], 3: [2, 78, 46], 4: [276, 48, 42], 5: [24, 90, 52], 6: [140, 58, 34], 7: [345, 62, 30], 8: [30, 8, 13] };
 export const DYES = Object.freeze({
     pool: { 0: [48, 40, 88], ...POOL, ...Object.fromEntries(Object.entries(POOL).filter(([id]) => id < 8).map(([id, c]) => [+id + 8, c])) },
@@ -73,6 +75,8 @@ export function pressedBall(kind, id, r) {
     /** How high its middle is over what it stands on, turned as it is now. */
     const stand = () => { const e = rows.makeRotationFromQuaternion(mesh.quaternion).elements; return s * (Math.abs(e[1]) ** DUAL + Math.abs(e[5]) ** DUAL + Math.abs(e[9]) ** DUAL) ** (1 / DUAL); };
     return { mesh, id, stand, m,
+        /** Flat on its bottom, turned by `yaw`: as it lies in a pile. */
+        lay(yaw) { mesh.quaternion.setFromEuler(new THREE.Euler(0, yaw + id * Math.PI / 2, 0)); },
         roll(wx, wz, dt) {
             const w = Math.hypot(wx, wz); if (w > 0.001) mesh.quaternion.premultiply(_q.setFromAxisAngle(_axis.set(wz / w, 0, -wx / w), w * dt / r));
             if (w > 4) return; // slow: over onto the nearest face

@@ -461,7 +461,7 @@ Roll bales through a straw maze, bring the grain in, and lure the combine out wi
 
 ### Pressed billiards
 
-Eight-ball in the farmyard against Kostek, a ram of pressed straw. The balls are pressed cubes, and your cue is Tryk, the farm's ram: he takes a run-up and butts the white. Nobody shoots, and there is no boss.
+Eight-ball in the farmyard against Kostek, a ram of pressed straw. The balls are pressed cubes, piled up in three storeys (nine, five and one, the black 8 on top), and your cue is Tryk, the farm's ram: he takes a run-up and butts the white. Nobody shoots, and there is no boss.
 
 **You steer:** [Ram](controls.md#ram) · **Level:** Medium · **Against:** Kostek, a bot · **Opens with** `?toybox=billiards`
 
@@ -469,18 +469,19 @@ Eight-ball in the farmyard against Kostek, a ram of pressed straw. The balls are
 
 - *The rules* are on a card (`E`), which is open on the first visit. The line at the top says what you have to do now, and every foul is explained when it happens.
 - *Kostek learns:* he is weak while you have no star here, fair from the first and good at three, and one step weaker after you lose. `?bot=easy`, `fair` or `good` sets him.
+- *The break* brings the whole pile down, however softly it is touched. Whoever misses it leaves it standing for the other.
 - *Good to know:* The clock counts only your own time at the table. A lost game costs 6 points and starts again. Pockets are not called, and the 8 on the break does not decide the game.
 
 ### Pressed snooker
 
-A short frame against Kostek on a meadow, by the light of lanterns: six reds and the six colours.
+A frame against Kostek on a meadow, by the light of lanterns: fifteen reds, piled up in three storeys, and the six colours.
 
 **You steer:** [Ram](controls.md#ram) · **Level:** Medium · **Against:** Kostek, a bot · **Opens with** `?toybox=snooker`
 
 1. **Win a frame of snooker**. Pot a red, then a colour, then a red again, and the colours in order at the end. Whoever has more points wins.
 
 - *The rules*, Kostek and the clock are as in [Pressed billiards](#pressed-billiards). The panel shows what every ball is worth, and how much is left on the table.
-- *Simpler than the real game:* six reds instead of fifteen (`?reds=1` to `15` changes it), the colour you go for is not named, there is no free ball and no miss, and a frame that can no longer be won is over.
+- *Simpler than the real game:* the colour you go for is not named, there is no free ball and no miss, and a frame that can no longer be won is over. `?reds=6` makes it a short frame (1 to 15).
 
 ### Hovercraft hockey
 

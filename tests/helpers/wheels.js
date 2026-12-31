@@ -8,9 +8,9 @@
 import { steerFor } from '/src/player/vehicles/farmDrive.js';
 
 let tried = 1;
-export function wheelKeys(keys, t, gear, { on, off, d, near = 8, rear = false, back = 0, turn = 1 }) {
+export function wheelKeys(keys, t, gear, { on, off, d, near = 8, rear = false, heads = false, back = 0, turn = 1 }) {
     if (!gear || gear.pivot) return;
     let s = { forward: 0, turn: 0 };
-    if (back > 0) s = { forward: -tried, turn }; else if (on) { s = steerFor(t, gear, off, d, { near, rear }); tried = s.forward; }
+    if (back > 0) s = { forward: -tried, turn }; else if (on) { s = steerFor(t, gear, off, d, { near, rear, heads }); tried = s.forward; }
     keys.throttleUp = s.forward > 0; keys.throttleDown = s.forward < 0; keys.yawLeft = s.turn < -0.13; keys.yawRight = s.turn > 0.13;
 }
