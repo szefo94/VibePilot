@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Toybox: Hovercraft hockey — one against one with a bot
+- **A new place (`?toybox=hockey`), 43 in all:** a rink behind the school on a winter night, with floodlights and penguins in the stands. Pufek, the orange hovercraft, plays Mrozek, a blue one. First to 5 goals wins (3 in the "For kids" mode, `?goals=1` to `9`).
+- **The match:** the puck clings lightly to the bumper. `Space` shoots it or shoves Mrozek, `R` blows a gust out behind you, `Q` is turbo, and `E` turns the camera to the puck. The half circle before a goal pushes every hovercraft out, and a puck that is stuck drops in the middle again.
+- **Mrozek** plays by the same rules with the same six inputs as you. His level follows your stars, and he is one step weaker after you lose.
+- **Code:** the rules and the bot are plain numbers (`src/sim/hockey.js`, `hockeyBot.js`). A second player could take Mrozek's place later; that is not built yet. `rig.game` in `src/player/vehicles/hovercraft.js` lets a place turn the hovercraft into something else. Outside the story, without hardmode and without a boss.
+- **Tests:** `npm run test:toybox-hockey`; the rules run in `npm run test:sim` too.
+
 ### Toybox: Pressed billiards and Pressed snooker — two games against a bot
 - **Two new places (`?toybox=billiards`, `?toybox=snooker`), 42 in all:** eight-ball in a farmyard and a frame of snooker with six reds on a meadow by lantern light. The balls are pressed cubes of dyed straw, and the tank is the cue. No boss and no shooting: the first Toybox places that are a game **against** somebody.
 - **Kostek**, a tank of pressed straw, plays by the same rules and with the same balls. He thinks a shot through on the real table and then misses a little, less with every level; the level follows your stars.

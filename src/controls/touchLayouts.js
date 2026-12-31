@@ -37,6 +37,7 @@ export const TOUCH_LAYOUTS = Object.freeze({
     boat: Object.freeze({ shoot: [52, 52, 104], missile: [150, 84, 66] }),
     heli: Object.freeze({ stick: [66, 66, 132], shoot: [182, 40, 80], missile: [176, 118, 58], bomb: [122, 166, 64] }),
     hovercraft: Object.freeze({ stick: [62, 62, 120], shoot: [178, 46, 88], flare: [168, 132, 60] }),
+    hovercraftHockey: Object.freeze({ stick: [62, 62, 120], shoot: [178, 46, 88], missile: [168, 128, 62], flare: [112, 160, 56], bomb: [44, 160, 48] }), // with the four buttons of a match (toybox/rooms/hockeyPlay.js)
     sub: Object.freeze({ lever: [28, 92, 56, 184], shoot: [112, 48, 96], bomb: [104, 136, 68], missile: [186, 96, 60] }),
 });
 

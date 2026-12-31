@@ -12,6 +12,7 @@ const ICONS = {
     MINE: '<path d="M4 16a8 6 0 0 1 16 0zM2 20h20M12 10V6M6 11 4 8M18 11l2-3"/>',
     SHOT: '<path d="M3 21 13 11M11.500 9.500l3 3"/><circle cx="17.500" cy="6.500" r="4"/>',
     SPIN: '<circle cx="12" cy="12" r="4"/><path d="M4 12a8 8 0 0 1 14-5.300M20 12a8 8 0 0 1-14 5.300M18 2.500v4.500h-4.500M6 21.500V17h4.500"/>',
+    CAMERA: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
     RULES: '<path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/>',
     ADVICE: '<path d="M9 18h6M10 21h4M8.500 15.500a7 7 0 1 1 7 0V18h-7z"/>',
     SPRING: '<path d="M6 21h12M7 18l10-2.500M7 13l10 2.500M7 13l10-2.500M12 8V2M8.5 5.5 12 2l3.5 3.5"/>',
