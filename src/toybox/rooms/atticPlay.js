@@ -33,6 +33,7 @@ import { LIGHT, dress, spotAt, sunny } from './atticLight.js';
 import { ATTIC, BEAMS, roofAt } from './atticMap.js';
 import * as M from './atticModels.js';
 import { createNav } from './atticNav.js';
+import { atticThings } from './atticThings.js';
 
 const F = groundLevel, TAU = Math.PI * 2, V = ([x, y, z]) => new THREE.Vector3(x, F + y, z);
 const GLASS = [0.9, 0.95, 1], DUST = [0.75, 0.68, 0.55], WARM = [1, 0.8, 0.4], NIGHT = [0.5, 0.4, 0.8], STRING = [0xff6a4a, 0xffc83a, 0x5fd0ff, 0x7ae07a];
@@ -66,6 +67,7 @@ export function createAttic(scene) {
         };
         return lamp;
     });
+    const things = atticThings(scene);
     let t = 0, bolt = 1.2, flash = 0, glowK = 0, spin = 0, spots = 0, fall = 0, shed = 0, swing = 0;
     const room = {
         lamps, skylight: leaf.group, powered: false, uncovered: false, dropped: false, opened: false, dawn: 0, get spinning() { return room.uncovered && !room.dropped; },
@@ -73,7 +75,7 @@ export function createAttic(scene) {
         cut() { room.powered = false; }, bare() { room.uncovered = true; }, open() { room.opened = true; },
         drop() { room.uncovered = room.dropped = true; },
         step(s) {
-            t += s;
+            t += s; things.step(s, room);
             // Lightning: one soft flash every few seconds, weaker where motion is to be reduced. It ends with the night
             if ((bolt -= s) <= 0 && !room.opened) { bolt = rnd(4.5, 7.5); flash = 1; playThunder(room.powered ? 0.35 : 0.6); }
             flash = Math.max(0, flash - s * 0.85);

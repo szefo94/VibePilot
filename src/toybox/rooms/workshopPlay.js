@@ -34,6 +34,7 @@ import { aimPoint, along, headingToPlayer, makeUnit, sees, shoot, turnTo } from 
 import { trigger } from '../triggers.js';
 import { HALL, LINE, LOOP, RAIL, SHOP, TOP } from './workshopMap.js';
 import * as M from './workshopModels.js';
+import { workshopThings } from './workshopThings.js';
 
 const F = groundLevel, TAU = Math.PI * 2, V = ([x, y, z]) => new THREE.Vector3(x, F + y, z);
 const STEEL = [0.8, 0.88, 1], HOT = [1, 0.75, 0.35], VOLT = [0.5, 0.8, 1], SMOKE = [0.3, 0.3, 0.32], PAINT = [0.25, 0.5, 0.85];
@@ -56,7 +57,7 @@ export function createShop(scene) {
     // The crane: bridge along x, trolley along z, the magnet on its cable
     const span = 2 * HALL.z - 40, bridge = add(M.bridge(span), [SHOP.magnet[0], 622, 0]), trolley = add(M.trolley(), [SHOP.magnet[0], 566, 0]), magnet = add(M.hook(), SHOP.magnet), cable = add(M.cable(), SHOP.magnet), panel = add(M.button(), [SHOP.button[0], SHOP.button[1] + 20, SHOP.button[2]]);
     const where = { x: SHOP.magnet[0], y: SHOP.magnet[1], z: 0 }, ride = { d: LINE.start, branch: -1, turned: 1, held: 0, stand: 0 };
-    let t = 0, lit = 0, spray = 0;
+    const things = workshopThings(scene); let t = 0, lit = 0, spray = 0;
     // The fuse box, and what the Driller has put up before himself
     add(M.fuseBox(), SHOP.fuseBox); const lamps = [-44, 0, 44].map(z => add(M.fuseLamp(), [SHOP.fuseBox[0] + 14, SHOP.fuseBox[1] + 24, SHOP.fuseBox[2] + z])), solids = movables(solidWorld());
     const irons = SHOP.irons.map(([kind, x, y, z]) => {
@@ -108,7 +109,7 @@ export function createShop(scene) {
             t += s;
             knife.rotation.z = near(knife.rotation.z, shop.on ? 0 : -1.1, s * 7);
             lit = near(lit, shop.on ? 1 : 0, s * 1.4); const k = lit < 1 && lit > 0 ? (Math.sin(t * 47) > 0.1 ? lit : lit * 0.3) : lit; // they flicker once and burn
-            for (const m of tubes) m.material.color.setRGB(0.1 + 1.0 * k, 0.11 + 1.05 * k, 0.12 + 1.1 * k); pool.visible = k > 0.02; pool.material.opacity = k;
+            for (const m of tubes) m.material.color.setRGB(0.1 + 1.0 * k, 0.11 + 1.05 * k, 0.12 + 1.1 * k); pool.visible = k > 0.02; pool.material.opacity = k; things.step(s, k);
             if (shop.on && shop.charge < 1) { shop.charge = Math.min(1, shop.charge + s / CHARGE_S * (1 - 0.8 * shop.brake)); if (Math.random() < s * 8 * (1 - shop.brake)) sparkle(_v.copy(cell.position).setY(F + TOP + 70), VOLT, 1); }
             cell.material.emissive.setRGB(0.02, 0.22 * shop.charge * (shop.charge < 1 ? 0.6 + 0.4 * Math.sin(t * 9) : 1), 0.05 * shop.charge);
             // The train

@@ -1,10 +1,10 @@
 /**
  * The Toybox places: maps as data. An `arena` for the collision engine and the room seam (sim/solids.js,
- * world/bedroom/index.js enterRoom), and what the mission puts in it (index.js). What is only looked at is in scenery.js.
+ * world/bedroom/index.js enterRoom), and what the mission puts in it (index.js). What a place looks like is in rooms/.
  *
  *   arena      { id, room, floor, ceiling, solids, flags: [] }; an open-air place also has `edge` { x, z, top }: past it
  *              the plane is turned back (player/flight.js), well before it meets the invisible shell
- *   solids     primitives of sim/solids.js with a `color`; `hidden` ones are solid but drawn by scenery.js in a better shape
+ *   solids     primitives of sim/solids.js with a `color`; `hidden` ones are solid but drawn in a better shape by rooms/
  *   sky        world/sky.js holdSky: `light` changes the day preset, `dome` leaves the sky open; without one, the Bedroom's (world/bedroom/look.js)
  *   starts     [x, y, z, heading]: the first begins the mission; after a crash the plane comes back at the nearest
  *   stages     what there is to do, in order; an entry may also be a choice, { from } or { extra } (draw.js): { kind, points, target, why, … } — the kinds and what each needs are in
@@ -134,7 +134,7 @@ const sandbox = {
 
 // --- The village playground --------------------------------------------------------------------------------------------
 const STEEL = 0x8fa0ad;
-/** The chute as steps for the collision engine, which has no sloping box; scenery.js draws the slope they follow. */
+/** The chute as steps for the collision engine, which has no sloping box; rooms/playgroundKit.js draws the slope they follow. */
 const SLIDE = { x: -430, z0: 90, z1: -190, y0: 196, y1: 14, w: 80 };
 const chute = Array.from({ length: 10 }, (_, i) => { const t = (i + 0.5) / 10; return box(`slide.step.${i}`, SLIDE.x, SLIDE.y0 + (SLIDE.y1 - SLIDE.y0) * t - 10, SLIDE.z0 + (SLIDE.z1 - SLIDE.z0) * t, SLIDE.w, 20, 28, RED, { hidden: true }); });
 /** Three tyres standing upright in a row, their holes along the row: balls round each ring. */
@@ -194,7 +194,7 @@ const RESHAPED = /^(chair\.(arm|armrest|armpost)\.|keyboard|mouse|monitor|chande
 const CHAIR = [80, 150];
 /** The robot vacuum's charging dock by the west wall and the switch of its socket across the room (bosses.js vacuum). */
 const DOCK = { at: [-398, F, 150], ry: Math.PI / 2, stop: [-324, F, 150] }, SOCKET = { at: [407, F + 215, 20], ry: -Math.PI / 2, ring: [362, F + 215, 20] };
-/** The games console on the shelf (scenery.js draws it): the z of its three cartridge slots, and their lamps, which the delivery lights. */
+/** The games console on the shelf (rooms/gamerLook.js draws it): the z of its three cartridge slots, and their lamps, which the delivery lights. */
 const CONSOLE = { z: 8, slots: [-26, 8, 42], lamps: [] };
 const gamer = {
     arena: {

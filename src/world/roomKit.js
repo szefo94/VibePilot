@@ -1,5 +1,5 @@
 /**
- * What the indoor and toy-scale places are drawn with (world/bedroom/look.js, toybox/scenery.js): shapes, painted
+ * What the indoor and toy-scale places are drawn with (world/bedroom/look.js, toybox/rooms/): shapes, painted
  * surfaces, soft shadows and glow, all with y measured from the floor (groundLevel).
  *
  *   block, cyl, ball, put, solidPart   parts for core/meshkit.js bake: a chamfered box, a cylinder, a sphere; a part placed

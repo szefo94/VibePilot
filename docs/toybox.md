@@ -16,7 +16,7 @@ Forty short missions in places from childhood, seen from a toy's height. A place
 
 ## Stars and time
 
-Every mission is worth up to 100 points, and the points become stars: 3 × 43 = 129 in all.
+Every mission is worth up to 100 points, and the points become stars: 3 × 44 = 132 in all.
 
 | Stars | What it takes |
 |---|---|
@@ -65,6 +65,7 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | 🪖 [The road rug](#the-road-rug) | Tank | Hard | 3 |
 | 🚜 [Grandpa's field](#grandpas-field) | Tractor, Combine harvester, Loader | Medium | 4 |
 | 🔥 [The field at noon](#the-field-at-noon) | Combine harvester, Tractor, Excavator, Fire engine | Hard | 4 |
+| 🐴 [Harvest in Roztocze](#harvest-in-roztocze) | Combine harvester, Tractor, Cyclops | Medium | 3 |
 | 🚂 [The cellar railway](#the-cellar-railway) | Train | Hard | 3 |
 | ❄️ [The snowed-in estate](#the-snowed-in-estate) | Snow plough | Hard | 3 |
 | 🐟 [The frozen pond](#the-frozen-pond) | Hovercraft | Hard | 3 |
@@ -317,6 +318,22 @@ The wheat is on fire, and there are no guns. Take away what the fire feeds on: w
 
 - *Good to know:* A lost stage begins again by itself, and what has been mown, ploughed and dug stays so. The third stage is lost when the barn burns down or less than 40% of the wheat is left.
 
+### Harvest in Roztocze
+
+One day of harvest between the hills and the kurgans of Roztocze, in the south-east of Poland, with no guns and no boss. Every stage works on what the one before it has left behind. Nothing here can be lost, but a storm is coming up over the hills.
+
+![The combine on a hill, with the wagon on the field road](img/roztocze.jpg)
+
+**You steer:** [Combine harvester](controls.md#tractor-combine-and-loader), [Tractor](controls.md#tractor-combine-and-loader), [Cyclops](controls.md#cyclops) · **Level:** Medium · **Against:** Nobody, only the storm · **Opens with** `?toybox=roztocze`
+
+1. **Mow the wheat on the hills** *(combine harvester)*. The tank fills up about three times. `Space` (`HORN`) calls Kasztan, the horse, who brings the wagon along the field road to the place nearest to you. Drive up so that the wagon stands on your right, swing out the pipe with `R` (`UNLOAD`), and stand still. The straw stays lying exactly where you have driven.
+2. **Press the straw into bales** *(tractor)*. Drive along the rows with the press. `R` (`BALES`) chooses: small square bales drop out while you drive; a big round one counts for three, but you have to stop until it is tied, and on a slope it rolls away.
+3. **Load the bales before the rain** *(tractor or Cyclops)*. The tractor lifts bales with a fork. `Space` beside the Cyclops, a loader with a long arm, changes over to it, and back again. The wagon comes when it is called here too.
+
+![The Cyclops loads bales on the wagon while the storm comes up](img/roztocze-cyclops.jpg)
+
+- *Good to know:* Nobody drives over the kurgans, burial mounds some four thousand years old. A round bale that rolls down to the road saves a trip.
+
 ### The cellar railway
 
 Grandpa's model railway in the cellar, and no guns: gas, brake, and points to throw behind you. The Late One has been behind time for years.
@@ -470,6 +487,7 @@ Eight-ball in the farmyard against Kostek, a ram of pressed straw. The balls are
 - *The rules* are on a card (`E`), which is open on the first visit. The line at the top says what you have to do now, and every foul is explained when it happens.
 - *Kostek learns:* he is weak while you have no star here, fair from the first and good at three, and one step weaker after you lose. `?bot=easy`, `fair` or `good` sets him.
 - *The break* brings the whole pile down, however softly it is touched. Whoever misses it leaves it standing for the other.
+- *Szufla the mole* lives in the pockets. He shoots every potted ball into the trough of whoever potted it, and throws a ball that comes back into the game onto its place.
 - *Good to know:* The clock counts only your own time at the table. A lost game costs 6 points and starts again. Pockets are not called, and the 8 on the break does not decide the game.
 
 ### Pressed snooker
@@ -675,7 +693,7 @@ The route is `src/toybox/story/route.js`.
 
 Hardmode turns the fight with a boss into a duel. You choose it in the start menu, beside the mission: **Boss fights: Normal / Hardmode**. Normal is the default. Hardmode is off while the game is set for kids, and while the co-pilot is on. If you call the co-pilot during a flight, the duel ends and the flight counts as a normal one.
 
-The 13 machine missions have no hardmode, because nobody shoots there: the pastry board, Grandpa's field, the field at noon, the cellar railway, the snowed-in estate, the frozen pond, the scout camp, the plush clinic, the scrapyard, the birthday table, the tenement yard, the block corner and the dig behind the shed. The cat on Christmas Eve has no duel either, so Hardmode draws General Nut.
+The 14 machine missions have no hardmode, because nobody shoots there: the pastry board, Grandpa's field, the field at noon, the harvest in Roztocze, the cellar railway, the snowed-in estate, the frozen pond, the scout camp, the plush clinic, the scrapyard, the birthday table, the tenement yard, the block corner and the dig behind the shed. The cat on Christmas Eve has no duel either, so Hardmode draws General Nut.
 
 ### Rounds
 

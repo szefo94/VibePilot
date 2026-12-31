@@ -4,6 +4,7 @@
  *   music     the start menu · calm flight in two layers · a fight · a boss, louder once it is angry · how it ended
  *   heat      0…1, how hot the fight is: shots given and taken, hits and missile locks raise it, quiet cools it. The fight's
  *             music starts at HOT and ends at COOL, so that it does not flicker
+ *   setMood   a place without a boss may ask for another section of its song (rooms/roztocze.js: the storm comes nearer); null: as usual
  *   effects   fanfares, the ground warning, a heart that struggles, what flies past, radio voices
  *
  * The orchestra itself, the start menu's music and the menus' clicks are audio/band.js, which is there before the game.
@@ -34,7 +35,8 @@ const draw = () => takeOf(PLACE, crypto.getRandomValues(new Uint8Array(1))[0] / 
 let SONG = draw(), flown = false;
 const HOT = 0.55, COOL = 0.2, COOLING = 0.045; // heat a second: a lone fight's music lasts some ten seconds past the last shot
 
-let heat = 0, fighting = false, ended = false, wasOver = false;
+let heat = 0, fighting = false, ended = false, wasOver = false, mood = null;
+export const setMood = section => { mood = section; };
 const flying = () => !state.awaitingStart && !state.isPaused && !state.isGameOver;
 const diving = () => vehicle()?.id === 'sub';
 const warm = (amount, most = 1) => { if (heat < most) heat = Math.min(most, heat + amount); };
@@ -46,6 +48,7 @@ function wanted() {
     const boss = bossStatus();
     if (boss && boss.phase !== 'leave') return { song: SONG, section: variantOf(SONG, `boss_${boss.kind}`, 'boss'), level: boss.enraged || boss.hp < boss.maxHp * 0.4 ? 2 : 1 };
     if (fighting) return { song: SONG, section: 'fight', level: 2 };
+    if (mood) return { song: SONG, section: mood, level: 1 };
     return { song: SONG, section: diving() ? variantOf(SONG, 'under', 'fly') : 'fly', level: heat > 0.08 || TOYBOX !== null ? 1 : 0 };
 }
 setScene(wanted);

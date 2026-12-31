@@ -1,6 +1,6 @@
 /**
  * Toybox places that live in a file of their own: map, looks, stages and boss together. The four first ones are spread over
- * places.js, scenery.js and bosses.js; a new one is one module under rooms/ and three lines elsewhere: here, in catalog.js
+ * places.js, scenery.js (what moves in them) and bosses.js; a new one is one module under rooms/ and three lines elsewhere: here, in catalog.js
  * PLACES (the menu) and in CHANGES.md.
  *
  *   ROOMS[id]()    → a promise of the module; its default export is
@@ -14,7 +14,10 @@
  *   All but `map` are optional. `run` (index.js) is the same object for all of them: a room may keep its own state on run.room.
  */
 export const ROOMS = {
-    sandbox: () => import('./rooms/sandbox.js'), // (only its stages: the map and the looks are with the first four)
+    room: () => import('./rooms/room.js'), // (only its looks: the map is with the first four)
+    sandbox: () => import('./rooms/sandbox.js'), // (its map is with the first four, in places.js)
+    playground: () => import('./rooms/playground.js'), // (only its looks)
+    gamer: () => import('./rooms/gamer.js'), // (only its looks: the map is with the first four)
     bathroom: () => import('./rooms/bathroom.js'),
     attic: () => import('./rooms/attic.js'),
     workshop: () => import('./rooms/workshop.js'),
@@ -27,6 +30,7 @@ export const ROOMS = {
     rug: () => import('./rooms/rug.js'),
     field: () => import('./rooms/field.js'),
     wheat: () => import('./rooms/wheat.js'),
+    roztocze: () => import('./rooms/roztocze.js'),
     railway: () => import('./rooms/railway.js'),
     snow: () => import('./rooms/snow.js'),
     pond: () => import('./rooms/pond.js'),

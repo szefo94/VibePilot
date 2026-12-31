@@ -4,7 +4,8 @@
  *   taps    shoot the two wheels: the water rises, rights the boats and lifts them over the rim
  *   fleet   the boats hide in the foam the water made; the shower's lever rinses it off, for a while
  *   boss    the rubber duck: her guns, then the bath plug, then the valve in her belly on the dry bottom
- * bathroomLook.js draws the room, bathroomModels.js what moves in it, bathroomPlay.js says how that behaves.
+ * bathroomLook.js draws the room (with bathroomShell.js, bathroomPaint.js and bathroomShine.js), bathroomModels.js what moves in it,
+ * bathroomPlay.js says how that behaves.
  */
 import { groundLevel } from '../../config.js';
 import { scene } from '../../core/scene.js';
@@ -14,7 +15,7 @@ import { state } from '../../state.js';
 import { banner } from '../hud.js';
 import { STAGES } from '../stages.js';
 import { trigger } from '../triggers.js';
-import { buildBathroom } from './bathroomLook.js';
+import { buildBathroom, stirBathroom } from './bathroomLook.js';
 import { BATH, createBath, spawnDuck, spawnFleet } from './bathroomPlay.js';
 import { BATHROOM as map } from './bathroomMap.js';
 
@@ -74,7 +75,7 @@ export default {
     bosses: { duck: { name: 'ADMIRAL QUACK', title: 'rubber, class dreadnought', make: () => spawnDuck(current.bath) } },
     step(dt, s, run) {
         const { bath } = bathOf(run), p = plane.position;
-        bath.step(s);
+        bath.step(s); stirBathroom(s);
         for (const b of enemyBullets) if (bath.wet(b.position)) { b.life = 0; }
         if (bath.rinsing && !state._playerDown && p.y < F + 540 && Math.hypot(p.x - BATH.rose[0], p.z - BATH.rose[1]) < 58) p.y -= 30 * s; // the shower beats the plane down
     },

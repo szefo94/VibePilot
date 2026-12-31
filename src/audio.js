@@ -177,8 +177,16 @@ const FARM = {
     snap: (t, k) => { burst(t, 'highpass', 1600 * k, 900, 0.7, 0.3, 0.05); return sweep(t, 'triangle', 420 * k, 110, 0.07, 0.24, 0.12); },
     pop: (t, k) => { burst(t, 'lowpass', 900, 90, 0.7, 0.5, 0.4); return sweep(t, 'sine', 130 * k, 640 * k, 0.12, 0.42, 0.18); },
     pour: (t, k) => burst(t, 'bandpass', 3200 * k, 2600 * k, 0.8, 0.06, 0.2),
+    // The harvest in Roztocze (toybox/rooms/roztocze*.js): the loader's horn, Kasztan the horse, the press at work, a knot tied, a bale that comes down
+    'horn.cyclops': t => { honk(t, [277, 349], 0.16); return honk(t + 0.22, [277, 349], 0.3); },
+    neigh: (t, k) => { for (let i = 0; i < 15; i++) { const f = (i < 3 ? 760 + i * 170 : 1180 - (i - 3) * 52) * k * (i % 2 ? 1.07 : 0.95), v = 0.075 * (1 - i / 20); sweep(t + i * 0.068, 'sawtooth', f, f * 0.94, 0.05, v, 0.08); sweep(t + i * 0.068, 'triangle', f * 2, f * 1.9, 0.05, v * 0.5, 0.07); } burst(t, 'bandpass', 1500 * k, 900, 2, 0.06, 0.9); return burst(t + 1.08, 'bandpass', 420 * k, 240, 3, 0.22, 0.26); },
+    hoof: (t, k, loud) => { burst(t, 'bandpass', 520 * k, 260, 2, 0.16 * loud, 0.05); return sweep(t, 'sine', 125 * k, 62, 0.05, 0.22 * loud, 0.08); },
+    press: (t, k) => { burst(t, 'lowpass', 420 * k, 120, 1, 0.22, 0.1); return burst(t + 0.09, 'bandpass', 1500 * k, 900, 1.4, 0.07, 0.07); },
+    knot: (t, k) => { burst(t, 'bandpass', 2300 * k, 1500, 4, 0.2, 0.04); return sweep(t + 0.07, 'triangle', 620 * k, 930 * k, 0.05, 0.16, 0.12); },
+    bale: (t, k) => { burst(t, 'lowpass', 340 * k, 90, 0.9, 0.5, 0.16); return burst(t + 0.02, 'highpass', 3000 * k, 2200, 0.7, 0.08, 0.14); },
+    grab: (t, k) => { sweep(t, 'triangle', 170 * k, 240 * k, 0.1, 0.14, 0.18); return burst(t + 0.12, 'bandpass', 1200 * k, 700, 2.4, 0.24, 0.06); },
 };
-export function _playFarm(kind) { counted(`farm.${kind}`); play(t => FARM[kind](t, fxRange(0.94, 1.06))); }
+export function _playFarm(kind, loud = 1) { counted(`farm.${kind}`); play(t => FARM[kind](t, fxRange(0.94, 1.06), loud)); }
 
 /** The model railway (player/vehicles/train.js, toybox/rooms/rail*.js): steel, steam, two whistles, a station bell and two mice. */
 const TRAIN = {
@@ -312,6 +320,8 @@ const CUE_SFX = {
     no: t => run(t, [60, 57], 0.1, 0.12, 0.25),
     hop(t, k) { burst(t, 'bandpass', 400 * k, 1500, 1.2, 0.1, 0.16); return sweep(t, 'triangle', 170 * k, 470 * k, 0.16, 0.1, 0.2); },
     land(t, k) { burst(t, 'lowpass', 900 * k, 200, 0.6, 0.12, 0.1); return sweep(t, 'sine', 130 * k, 60, 0.06, 0.13, 0.12); },
+    dig(t, k) { let last; for (let i = 0; i < 3; i++) last = burst(t + i * 0.05, 'bandpass', (420 + i * 90) * k, 180, 1.1, 0.13, 0.06); return last; },
+    pop(t, k) { burst(t, 'bandpass', 700 * k, 1700, 1.2, 0.14, 0.1); return sweep(t, 'sine', 170 * k, 620 * k, 0.09, 0.24, 0.12); },
     tumble(t, k) { let last; for (let i = 0; i < 7; i++) { burst(t + i * 0.06, 'bandpass', (900 - i * 70) * k, 240, 0.9, 0.13 - i * 0.01, 0.12); last = sweep(t + i * 0.06, 'triangle', (190 - i * 14) * k, 62, 0.06, 0.12, 0.12); } return last; },
     hoof(t, k, v) { burst(t, 'bandpass', 620 * k, 240, 1.4, 0.03 + 0.09 * v, 0.05); return sweep(t, 'sine', 120 * k, 62, 0.04, 0.03 + 0.1 * v, 0.07); },
     baa(t, k, v) { let last; for (let i = 0; i < 9; i++) last = sweep(t + i * 0.055, 'sawtooth', (i % 2 ? 268 : 312) * k, (i % 2 ? 290 : 284) * k * (1 - 0.012 * i), 0.05, (0.028 + 0.03 * v) * Math.min(1, (i + 1) / 2) * (1 - i / 12), 0.075); return last; }, // the ram, trembling as they do

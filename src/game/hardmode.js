@@ -13,7 +13,7 @@
 import { savedSetting, settings } from '../core/settings.js';
 import { ONLINE } from '../player/online.js';
 
-const MACHINES = Object.freeze(['pastry', 'field', 'wheat', 'railway', 'snow', 'pond', 'camp', 'scrap', 'birthday', 'yard', 'blocks', 'fossil', 'clinic', 'billiards', 'snooker', 'hockey']);
+const MACHINES = Object.freeze(['pastry', 'field', 'wheat', 'roztocze', 'railway', 'snow', 'pond', 'camp', 'scrap', 'birthday', 'yard', 'blocks', 'fossil', 'clinic', 'billiards', 'snooker', 'hockey']);
 export const canBeHard = id => !MACHINES.includes(id);
 export const held = () => (settings.kids ? 'kids' : savedSetting('copilot') !== 'off' ? 'copilot' : null);
 export const hardMode = () => settings.bossMode === 'hard' && !ONLINE && !held();

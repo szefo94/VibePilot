@@ -1,95 +1,185 @@
 /**
- * Grandmother's kitchen as it stands before anything is switched: counter, stove and hood, cupboards, fridge, the round
- * table, the tiled stove and the dresser. What moves in the mission is in kitchenModels.js; the solids and the measures both
- * follow are in kitchenMap.js.
+ * Grandmother's kitchen as it stands before anything is switched: counter, stove and hood, cupboards, fridge, the round table, the tiled
+ * stove and the dresser. Walls, window and light are in kitchenShell.js, what stands and hangs about in kitchenThings.js, what is painted in
+ * kitchenPaint.js, the reflections in kitchenShine.js, what moves in the mission in kitchenModels.js; the solids and the measures all of
+ * them follow are in kitchenMap.js. Nothing here can be hit or stops a shot.
  *
  *   buildKitchen   (arena) => { group, blades: null }: the `build` of world/bedroom/index.js enterRoom
+ *   stirKitchen(s, steam)   `s` seconds for what stirs by itself; `steam` 1 thick … 0 gone
  *
- * Every y is measured from the floor. Nothing three.js is built when this module loads.
+ * Every part goes on the list of what it is made of (`on`), and every list is drawn in one go. Every y is measured from the floor.
+ * Nothing three.js is built when this module loads.
  */
+import { groundLevel } from '../../config.js';
 import { bake, kitMaterial, profile } from '../../core/meshkit.js';
-import { ball, block, canvasTexture, cloth, contactShadows, cushion, cyl, glows, groundShade, inside, put, sheet, speckle, stream, surface, tube } from '../../world/roomKit.js';
-import { COUNTER, HALL, HOOD, POTS, SPOT, TABLE } from './kitchenMap.js';
+import { quality } from '../../core/quality.js';
+import { ball, block, contactShadows, cushion, cyl, groundShade, inside, put, tube } from '../../world/roomKit.js';
+import { bakeGrain, weave, woodGrain } from './grainKit.js';
+import { COUNTER, HALL, HOOD, KITCHEN, POTS, SPOT, TABLE } from './kitchenMap.js';
+import { stickers, tableCheck } from './kitchenPaint.js';
+import { buildShell } from './kitchenShell.js';
+import { capture, shiny } from './kitchenShine.js';
+import { clutter, lathe, movingThings } from './kitchenThings.js';
 
-const TAU = Math.PI * 2, CREAM = 0xf4ecd6, MINT = 0x9ccab4, OAK = 0xb8854e, PINE = 0xd3a86c, WHITE = 0xf2f1ea, STEEL = 0xb6bfc6, DARK = 0x33363c, BRASS = 0xd6a850, BLUE = 0x3d6ea8, RED = 0xcb3f33, GREEN = 0x5d8f4c, CLAY = 0xb8643e, YELLOW = 0xeab02a;
-const lathe = (points, n = 24) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
+const F = groundLevel, TAU = Math.PI * 2, Q = Math.PI / 2, NORTH = Math.PI, EAST = -Q; // (which way a picture on that wall is turned)
+const CREAM = 0xfaf3df, MINT = 0xb9dcc8, OAK = 0xc39360, PINE = 0xdcb17a, DARK = 0x33363c, WHITE = 0xeeebe0, IRON = 0x3a3d42;
+export const NICKEL = 0xc9cfd3, BRASS = 0xd9ae5a, COPPER = 0xc98a66;
+const metals = new Set([NICKEL, BRASS, COPPER]);
 
-function shell(group, wood, matt, arena) {
-    const rnd = stream(23), { x: X, z: Z, h: H } = HALL;
-    const floor = canvasTexture(512, 512, (ctx, w, h) => { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { ctx.fillStyle = (i + j) % 2 ? '#efe6d0' : '#b9674a'; ctx.fillRect(i * w / 4, j * h / 4, w / 4, h / 4); ctx.strokeStyle = 'rgba(80,60,46,0.5)'; ctx.lineWidth = 3; ctx.strokeRect(i * w / 4, j * h / 4, w / 4, h / 4); } speckle(ctx, w, h, rnd, 2600, ['rgba(255,255,255,0.1)', 'rgba(60,40,30,0.08)'], 0.6, 2); }, [3, 3]);
-    group.add(sheet(2 * X, 2 * Z, surface(floor, 0.45), 0, 0, 0));
-    const wall = canvasTexture(1024, 512, (ctx, w, h) => { // whitewash over a tiled dado, a stencilled border between
-        ctx.fillStyle = '#f3e9cf'; ctx.fillRect(0, 0, w, h); speckle(ctx, w, h, rnd, 1400, ['rgba(255,255,255,0.2)', 'rgba(150,120,80,0.05)'], 1, 4);
-        const top = h * 0.54; for (let j = 0; j < 7; j++) for (let i = 0; i < 28; i++) { ctx.fillStyle = `hsl(152, ${rnd(22, 30)}%, ${rnd(72, 80)}%)`; ctx.fillRect(i * w / 28 + 1, top + j * (h - top) / 7 + 1, w / 28 - 2, (h - top) / 7 - 2); }
-        for (let i = 0; i < 32; i++) { const x = (i + 0.5) * w / 32; ctx.fillStyle = i % 2 ? '#cb3f33' : '#3d6ea8'; for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(x + Math.cos(k * TAU / 5) * 5, top - 18 + Math.sin(k * TAU / 5) * 5, 3.6, 0, TAU); ctx.fill(); } ctx.fillStyle = '#eab02a'; ctx.beginPath(); ctx.arc(x, top - 18, 3, 0, TAU); ctx.fill(); ctx.fillStyle = '#5d8f4c'; ctx.fillRect(x + 10, top - 20, 12, 3); }
-        ctx.fillStyle = '#5d8f4c'; ctx.fillRect(0, top - 34, w, 2); ctx.fillRect(0, top - 3, w, 3);
-    });
-    const paint = surface(wall, 0.8); group.add(sheet(2 * X, H, paint, 0, H / 2, Z, { rx: 0, ry: Math.PI }), sheet(2 * X, H, paint, 0, H / 2, -Z, { rx: 0 }), sheet(2 * Z, H, paint, X, H / 2, 0, { rx: 0, ry: -Math.PI / 2 }), sheet(2 * Z, H, paint, -X, H / 2, 0, { rx: 0, ry: Math.PI / 2 }));
-    group.add(sheet(2 * X, 2 * Z, new THREE.MeshStandardMaterial({ color: 0xf0e6d0, roughness: 1, emissive: 0x3a3428 }), 0, H, 0, { rx: Math.PI / 2 }));
-    for (let x = -480; x <= 480; x += 320) wood.push(put(cushion(34, 34, 2 * Z, 4), OAK, x, H - 17, 0));
-    // The window's outside: an orchard (its two sashes move: kitchenModels.js)
-    const pane = canvasTexture(256, 256, (ctx, w, h) => { const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#9fd2ee'); g.addColorStop(0.62, '#e4f2e4'); g.addColorStop(0.64, '#9cc06a'); g.addColorStop(1, '#6f9e48'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); for (let i = 0; i < 7; i++) { const x = rnd(0, w), y = rnd(120, 180), r = rnd(22, 40); ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x - 3, y, 6, 50); for (let k = 0; k < 9; k++) { ctx.fillStyle = `hsl(${rnd(88, 112)}, 42%, ${rnd(34, 48)}%)`; ctx.beginPath(); ctx.arc(x + rnd(-r, r), y - rnd(0, r), rnd(9, 17), 0, TAU); ctx.fill(); } ctx.fillStyle = '#d8402f'; for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.arc(x + rnd(-r, r), y - rnd(0, r), 3, 0, TAU); ctx.fill(); } } });
-    group.add(sheet(280, 240, new THREE.MeshBasicMaterial({ map: pane }), -X + 2, 466, 60, { rx: 0, ry: Math.PI / 2 })); for (const s of [-1, 1]) wood.push(put(cushion(16, 270, 16, 3), CREAM, -X + 8, 466, 60 + s * 148)); wood.push(put(cushion(16, 16, 312, 3), CREAM, -X + 8, 594, 60), put(cushion(48, 14, 416, 4), CREAM, -X + 24, 337, 60));
-    matt.push(cloth(26, 6, (u, v) => [-X + 34 + Math.sin(u * 44) * 5, 684 - v * (84 + 20 * Math.abs(Math.sin(u * 13))), 60 - 176 + u * 352], (u, v) => (v > 0.8 ? [0.75, 0.08, 0.06] : Math.floor(u * 26) % 2 ? [0.92, 0.88, 0.76] : [0.86, 0.8, 0.66]))); wood.push(put(cyl(4, 4, 380, 10), BRASS, -X + 36, 686, 60, { rx: Math.PI / 2 }));
-    group.add(glows([{ at: [-X + 24, 466, 60], w: 620, h: 560, color: 0xfff0c8, k: 0.22, ry: Math.PI / 2 }, { at: [-240, 1.4, 20], w: 640, h: 520, color: 0xffe6b0, k: 0.2, rx: -Math.PI / 2 }, { at: [0, HOOD.y - 6, 526], w: 480, h: 200, color: 0xffe2a8, k: 0.3, rx: Math.PI / 2 }]));
-    // The embroidered wall cloth over the table side: every such kitchen has one
-    const text = canvasTexture(768, 384, (ctx, w, h) => { ctx.fillStyle = '#fbf8ee'; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = ctx.fillStyle = '#2f5fa8'; ctx.lineWidth = 5; ctx.setLineDash([14, 7]); ctx.strokeRect(22, 22, w - 44, h - 44); ctx.setLineDash([]); ctx.textAlign = 'center'; ctx.font = 'italic 700 50px Georgia, serif'; ctx.fillText('Gdzie kucharek sześć,', w / 2, 112); ctx.fillText('tam nie ma co jeść', w / 2, 330);
-        ctx.beginPath(); ctx.ellipse(w / 2, 226, 74, 34, 0, 0, Math.PI); ctx.fill(); ctx.fillRect(w / 2 - 82, 216, 164, 12); for (const s of [-1, 1]) { ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(w / 2 + s * 86, 234, 13, 0, TAU); ctx.stroke(); for (let k = 0; k < 3; k++) { const x = w / 2 + s * (160 + k * 62); ctx.fillStyle = k % 2 ? '#2f5fa8' : '#cb3f33'; for (let j = 0; j < 6; j++) { ctx.beginPath(); ctx.arc(x + Math.cos(j * TAU / 6) * 13, 222 + Math.sin(j * TAU / 6) * 13, 9, 0, TAU); ctx.fill(); } } ctx.fillStyle = '#2f5fa8'; } ctx.lineWidth = 4; for (const x of [-26, 0, 26]) { ctx.beginPath(); ctx.moveTo(w / 2 + x, 206); ctx.bezierCurveTo(w / 2 + x - 14, 190, w / 2 + x + 14, 176, w / 2 + x, 156); ctx.stroke(); } });
-    group.add(sheet(330, 165, surface(text, 0.95), -60, 470, -Z + 5, { rx: 0 })); wood.push(put(cyl(4, 4, 350, 10), OAK, -60, 556, -Z + 8, { rz: Math.PI / 2 }));
-    group.add(contactShadows(arena.solids));
+// --- Along the north wall ---
+/** A cupboard door that looks to -z: a frame round narrow boards, a china knob; `picture` painted on it, or `glass`. */
+function leaf({ white, glass, gloss }, stick, x, y, w, h, z, { picture = null, pane = false, knob = 1 } = {}) {
+    const rim = 17, iw = w - 2 * rim, ih = h - 2 * rim; for (const s of [-1, 1]) white.push(put(cushion(rim, h, 9, 3), CREAM, x + s * (w - rim) / 2, y, z), put(cushion(iw + 4, rim, 8, 3), CREAM, x, y + s * (h - rim) / 2, z));
+    if (pane) { glass.push(put(block(iw, ih, 2), 0xbcd8dc, x, y, z + 3)); white.push(put(cushion(5, ih, 5, 2), CREAM, x, y, z), put(cushion(iw, 5, 5, 2), CREAM, x, y + ih * 0.12, z)); } else { const n = Math.round(iw / 15); for (let i = 0; i < n; i++) white.push(put(block(iw / n - 1.2, ih, 5), MINT, x + (i - (n - 1) / 2) * iw / n, y, z + 2.5)); }
+    if (picture) stick(picture, iw * 0.62, iw * 0.62 * 1.625, x, y, z - 0.9, { ry: NORTH });
+    gloss.push(put(cyl(3, 4, 6, 10), WHITE, x + knob * (w / 2 - 9), y - (pane ? h * 0.34 : -h * 0.22), z - 6, { rx: Q }), put(ball(5.6, 12), WHITE, x + knob * (w / 2 - 9), y - (pane ? h * 0.34 : -h * 0.22), z - 11)); for (const s of [-1, 1]) gloss.push(put(cyl(2.4, 2.4, 13, 8), BRASS, x - knob * (w / 2 + 1), y + s * h * 0.34, z - 2));
 }
-function counter(shiny, wood, matt) {
-    const { y } = COUNTER, front = COUNTER.front;
+function drawer({ white, gloss }, x, y, w, h, z) {
+    white.push(put(cushion(w, h, 9, 4), CREAM, x, y, z), put(cushion(w - 26, h - 22, 4, 2), MINT, x, y, z - 3.6));
+    gloss.push(put(profile(Array.from({ length: 9 }, (_, i) => [Math.cos(i * Math.PI / 8) * 17, Math.sin(i * Math.PI / 8) * 11]), 10, 1), BRASS, x, y - 3, z - 9)); // a cup handle
+}
+function counter(on, stick) {
+    const { white, wood, gloss, check } = on, { y, front } = COUNTER, z = front + 9;
     for (const [x, w, n] of [[-430, 420, 3], [395, 350, 3]]) {
-        wood.push(put(cushion(w, y - 40, 118, 4), MINT, x, (y - 16) / 2 + 12, 540), put(cushion(w + 4, 20, 136, 5), PINE, x, y - 10, 533), put(block(w, 22, 100), DARK, x, 11, 546));
-        for (let i = 0; i < n; i++) { const X = x + (i - (n - 1) / 2) * w / n; wood.push(put(cushion(w / n - 12, 150, 8, 4), CREAM, X, 112, front + 9), put(cushion(w / n - 34, 122, 6, 4), MINT, X, 112, front + 5), put(cushion(w / n - 12, 60, 8, 4), CREAM, X, 228, front + 9)); shiny.push(put(ball(6), BRASS, X, 228, front + 2), put(ball(6), BRASS, X + w / n * 0.32, 160, front + 2)); }
+        const sink = x < 0; white.push(put(block(w, y - 40, 116), MINT, x, (y - 16) / 2 + 12, 541), put(block(w - 6, 24, 96), DARK, x, 12, 548));
+        // The top: oak staves glued side by side, with a rounded nose
+        for (let k = 0; k < 6; k++) wood.push(put(block(w + 3, 19, 22), [OAK, 0xcb9d6a, 0xb98856][k % 3], x, y - 9.8, 479 + k * 22.4)); wood.push(put(cushion(w + 5, 20, 12, 6), OAK, x, y - 10, 470));
+        for (let i = 0; i < n; i++) {
+            const X = x + (i - (n - 1) / 2) * w / n, W = w / n - 10;
+            if (sink && i === 1) { check.push(folds(X, 262, W + 6, 214, front + 3)); gloss.push(put(cyl(2.6, 2.6, W + 10, 10), BRASS, X, 263, front + 3, { rz: Q })); continue; } // a gingham skirt under the sink
+            leaf(on, stick, X, 114, W, 166, z, { picture: i === (sink ? 0 : 1) ? 'door' : null, knob: i === n - 1 ? -1 : 1 }); drawer(on, X, 235, W, 58, z);
+        }
     }
-    for (const [x, w, n] of [[-430, 410, 3], [400, 300, 2]]) { wood.push(put(cushion(w, 170, 74, 4), MINT, x, 565, 562), put(cushion(w + 16, 14, 88, 4), PINE, x, 652, 558)); for (let i = 0; i < n; i++) { const X = x + (i - (n - 1) / 2) * w / n; wood.push(put(cushion(w / n - 10, 150, 8, 4), CREAM, X, 564, 522)); if (i === 1) matt.push(put(cushion(w / n - 40, 116, 4, 2), 0x9cc4cc, X, 564, 518)); else wood.push(put(cushion(w / n - 40, 116, 5, 3), MINT, X, 564, 518)); shiny.push(put(ball(6), BRASS, X + w / n * 0.32, 508, 515)); } }
-    // The stove: enamel, the oven's window, a rail with a towel; the burners' grates
-    shiny.push(put(cushion(436, y - 26, 124, 7), WHITE, 0, (y - 26) / 2 + 12, 537), put(cushion(444, 16, 134, 5), 0x3b3f46, 0, y - 8, 534), put(cushion(436, 44, 10, 4), STEEL, 0, SPOT.knobY, front + 4), put(cushion(330, 150, 10, 7), WHITE, 0, 142, front + 5), put(cushion(236, 84, 6, 6), 0x2a2320, 0, 134, front), put(cyl(5, 5, 330, 12), STEEL, 0, 218, front - 12, { rz: Math.PI / 2 }), put(cushion(430, 22, 90, 4), DARK, 0, 13, 548)); for (const s of [-1, 1]) shiny.push(put(cyl(5, 5, 18, 10), STEEL, s * 150, 218, front - 4, { rx: Math.PI / 2 }));
-    for (let i = 0; i < 3; i++) shiny.push(put(cyl(2, 2, 224, 6), 0xd08a3a, 0, 112 + i * 20, front - 3.6, { rz: Math.PI / 2 }));
-    matt.push(cloth(10, 8, (u, v) => [70 + u * 74, 222 - v * 92, front - 17 - Math.sin(u * 16) * 3 * v], (u, v) => (Math.floor(v * 8) % 3 === 2 ? [0.6, 0.06, 0.05] : [0.86, 0.84, 0.78])));
-    for (const p of POTS) { for (let i = 0; i < 4; i++) shiny.push(put(cushion(94, 5, 6, 2), DARK, p.x, y + 3, 540, { ry: i * Math.PI / 4 })); shiny.push(put(cyl(20, 24, 7, 20), STEEL, p.x, y + 1, 540)); }
-    // The hood: copper, a grille below, two lamps, pans on hooks along it
-    shiny.push(put(cushion(HOOD.w, 30, HOOD.d, 6), 0xc27a48, 0, HOOD.y + 15, 535), put(profile([[-HOOD.w / 2 + 6, 0], [HOOD.w / 2 - 6, 0], [78, 66], [-78, 66]], 90), 0xb26c3e, 0, HOOD.y + 28, 552), put(cushion(150, HALL.h - HOOD.y - 70, 80, 6), 0xc27a48, 0, (HALL.h + HOOD.y + 70) / 2, 560), put(cushion(HOOD.w + 8, 7, HOOD.d + 6, 3), BRASS, 0, HOOD.y + 30, 534)); for (let i = 0; i < 17; i++) shiny.push(put(cushion(5, 5, 108, 1.5), STEEL, -184 + i * 23, HOOD.y - 1, 535)); for (const s of [-1, 1]) shiny.push(put(cyl(17, 17, 4, 20), 0xfff2c8, s * 120, HOOD.y - 4, 500));
-    // Sink with its tap and the washing up, bread bin, jars, scales, a board with a knife
-    shiny.push(put(cushion(150, 5, 96, 4), STEEL, -400, y + 1, 532), put(cushion(124, 3, 74, 4), 0x7f8a92, -400, y + 3.4, 528), put(tube([[-400, y, 572], [-400, y + 84, 572], [-400, y + 98, 556], [-400, y + 84, 536], [-400, y + 72, 534]], 6, 24, 10), STEEL, 0, 0, 0)); for (const s of [-1, 1]) shiny.push(put(cyl(6, 8, 16, 12), STEEL, -400 + s * 28, y + 8, 574), put(cushion(20, 5, 6, 2), s < 0 ? RED : BLUE, -400 + s * 28, y + 18, 574)); for (let i = 0; i < 4; i++) shiny.push(put(lathe([[0, 0], [22, 0], [34, 6], [34, 8], [21, 3], [0, 3]], 26), i % 2 ? WHITE : 0xcfe0ea, -412, y + 6 + i * 5, 524, { rz: i * 0.03 }));
-    let t = inside(wood, -560, y, 545); t(cushion(118, 60, 78, 16), PINE, 0, 34, 0); t(cushion(110, 6, 4, 2), OAK, 0, 26, -39); shiny.push(put(ball(5), BRASS, -560, y + 40, 503));
-    for (let i = 0; i < 3; i++) { const x = -300 + i * 40, h = 66 - i * 9; shiny.push(put(cyl(17, 17, h, 20), [0xe9c9a0, 0xb4542f, 0xf4ead2][i], x, y + h / 2, 560), put(cyl(18.5, 18.5, 9, 20), [RED, BLUE, RED][i], x, y + h + 3, 560)); }
-    t = inside(shiny, 300, y, 552); t(cushion(60, 18, 48, 6), RED, 0, 9, 0); t(cyl(4, 4, 22, 10), STEEL, 0, 26, 0); t(lathe([[0, 34], [26, 36], [38, 46], [36, 46], [25, 38], [0, 37]], 28), STEEL); t(cyl(16, 16, 4, 24), CREAM, 0, 12, -24, { rx: Math.PI / 2 }); t(cushion(1.6, 12, 2, 0.5), RED, 2, 15, -27, { rz: -0.5 });
-    wood.push(put(cushion(110, 7, 66, 4), OAK, 395, y + 4, 520, { ry: 0.1 })); for (let i = 0; i < 6; i++) matt.push(put(cyl(9 - i * 0.6, 9 - i * 0.6, 3, 16), i % 2 ? 0xf08a34 : 0xf59c48, 372 + i * 9, y + 10, 512 + (i % 3) * 8, { rz: 0.4 * i })); shiny.push(put(cushion(46, 2, 9, 1), 0xdfe5ea, 420, y + 9, 536, { ry: 0.5 })); wood.push(put(cushion(26, 6, 8, 2), DARK, 388, y + 10, 553, { ry: 0.5 }));
-    // Pans, a ladle and a grater on the rail between hood and cupboard, the socket
-    shiny.push(put(cyl(4, 4, 170, 10), BRASS, 330, 462, 588, { rz: Math.PI / 2 })); for (const [i, c] of [[0, 0xc27a48], [1, DARK]]) { const x = 270 + i * 118; shiny.push(put(cyl(26, 22, 11, 26), c, x, 398, 590, { rx: Math.PI / 2 }), put(cushion(8, 40, 4, 2), c, x, 440, 590)); }
-    shiny.push(put(cushion(44, 44, 8, 5), WHITE, SPOT.socket[0], SPOT.socket[1], 595), put(cyl(15, 15, 5, 24), 0xd9d6cb, SPOT.socket[0], SPOT.socket[1], 591, { rx: Math.PI / 2 }));
+    // Wall cupboards: a cornice, a shelf behind glass, a scalloped board underneath
+    for (const [x, w, n] of [[-430, 410, 3], [400, 300, 2]]) {
+        white.push(put(block(w, 168, 7), MINT, x, 565, 595), put(block(w, 7, 74), MINT, x, 484, 562), put(block(w, 7, 74), MINT, x, 646, 562), put(cushion(w + 12, 10, 84, 4), CREAM, x, 652, 558), put(cushion(w + 20, 8, 90, 3), CREAM, x, 660, 556)); for (let i = 0; i <= n; i++) white.push(put(block(8, 164, 70), MINT, x + (i / n - 0.5) * (w - 8), 565, 562));
+        for (let i = 0; i < n; i++) { const X = x + (i - (n - 1) / 2) * w / n, pane = n === 3 ? i !== 1 : i === 1; leaf(on, stick, X, 565, w / n - 7, 160, 521, { pane, picture: pane ? null : 'door', knob: i === n - 1 ? -1 : 1 }); if (pane) dishes(on, stick, X, w / n - 40); }
+        for (let i = 0; i < Math.round(w / 30); i++) white.push(put(cyl(14, 14, 5, 14), CREAM, x - w / 2 + 15 + i * (w - 30) / (Math.round(w / 30) - 1), 480, 526, { rx: Q }));
+    }
+    // The sink: a deep one of white china, a tall tap, plates to dry in a rack
+    gloss.push(put(cushion(158, 7, 10, 3), WHITE, -400, y + 3, 484), put(cushion(158, 7, 10, 3), WHITE, -400, y + 3, 574), put(cushion(10, 7, 100, 3), WHITE, -474, y + 3, 529), put(cushion(10, 7, 100, 3), WHITE, -326, y + 3, 529), put(block(140, 2, 84), 0xcfd4d2, -400, y + 0.8, 529), put(cyl(9, 9, 2, 20), NICKEL, -372, y + 2, 520), put(cyl(5, 5, 2.6, 12), DARK, -372, y + 2, 520));
+    gloss.push(put(cyl(10, 13, 10, 18), NICKEL, -400, y + 6, 574), put(tube([[-400, y + 8, 574], [-400, y + 72, 574], [-400, y + 94, 562], [-400, y + 86, 540], [-400, y + 70, 536]], 5.6, 26, 12), NICKEL, 0, 0, 0), put(cyl(7.4, 7.4, 6, 14), BRASS, -400, y + 69, 536));
+    for (const s of [-1, 1]) { gloss.push(put(cyl(5, 7, 14, 12), NICKEL, -400 + s * 27, y + 12, 575)); for (let k = 0; k < 2; k++) gloss.push(put(cushion(24, 5, 6, 2), NICKEL, -400 + s * 27, y + 21, 575, { ry: 0.5 + k * Q })); gloss.push(put(cyl(4.4, 4.4, 4, 12), s < 0 ? 0xd9453a : 0x3b78c9, -400 + s * 27, y + 25, 575)); }
+    for (let i = 0; i < 7; i++) gloss.push(put(tube([[-456 + i * 11, y + 6, 502], [-456 + i * 11, y + 30, 514], [-456 + i * 11, y + 6, 552]], 1.1, 8, 5), NICKEL, 0, 0, 0)); for (let i = 0; i < 5; i++) { gloss.push(put(lathe([[0, 0], [16, 0.6], [26, 4], [26, 5.6], [15, 2.2], [0, 1.8]], 26), i % 2 ? WHITE : 0xdfe9f2, -451 + i * 11, y + 29, 527, { rz: -Q + 0.14 })); }
+    stick('plate1', 50, 50, -405.4, y + 29.4, 527, { ry: Q });
 }
-function rest(group, shiny, wood, matt) {
-    // Table under its cloth: checks printed on top, the edge falling in folds
-    const map = canvasTexture(512, 512, (ctx, w, h) => { ctx.fillStyle = '#fbf6ea'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = 'rgba(190,72,60,0.36)'; for (let i = 0; i < 16; i += 2) { ctx.fillRect(i * w / 16, 0, w / 16, h); ctx.fillRect(0, i * h / 16, w, h / 16); } });
-    const top = new THREE.Mesh(new THREE.CircleGeometry(TABLE.r + 2, 64), surface(map, 0.9)); top.rotation.x = -Math.PI / 2; top.position.set(TABLE.x, sheet(1, 1, null, 0, 0, 0).position.y + TABLE.y + 1, TABLE.z); top.receiveShadow = true; group.add(top);
-    matt.push(cloth(120, 5, (u, v) => { const a = -u * TAU, r = TABLE.r + 2 + v * (7 + 8 * Math.sin(a * 17) + 4 * Math.sin(a * 7)); return [TABLE.x + Math.cos(a) * r, TABLE.y + 1 - v * 46, TABLE.z + Math.sin(a) * r]; }, (u, v) => (Math.floor(u * 60) % 2 ? v > 0.7 ? [0.6, 0.07, 0.05] : [0.78, 0.3, 0.24] : [0.93, 0.89, 0.8])));
-    wood.push(put(cyl(TABLE.r - 6, TABLE.r - 6, 14, 40), OAK, TABLE.x, TABLE.y - 9, TABLE.z), put(lathe([[96, 0], [100, 12], [50, 26], [26, 50], [34, 90], [24, 130], [30, 190], [60, 236]], 24), OAK, TABLE.x, 0, TABLE.z)); for (let i = 0; i < 4; i++) wood.push(put(cushion(100, 18, 22, 7), OAK, TABLE.x + Math.cos(i * TAU / 4) * 66, 10, TABLE.z + Math.sin(i * TAU / 4) * 66, { ry: -i * TAU / 4 }));
-    for (const [x, z, ry, c] of [[-330, -110, Math.PI / 2, CREAM], [330, -160, -Math.PI / 2, MINT], [40, -420, 0, CREAM]]) { const t = inside(wood, x, 0, z, { ry }); for (const a of [-1, 1]) for (const b of [-1, 1]) t(cyl(6, 5, 138, 10), OAK, a * 36, 69, b * 36); t(cushion(92, 12, 90, 8), c, 0, 140, 0); for (const a of [-1, 1]) t(cyl(5, 6, 150, 10), OAK, a * 38, 222, -40, { rx: 0 }); for (const y of [205, 245, 285]) t(cushion(84, 18, 8, 4), c, 0, y, -40); for (const y of [50, 80]) t(cyl(4, 4, 72, 8), OAK, 0, y, 36, { rz: Math.PI / 2 }); }
-    // Fridge of the round kind, magnets and a drawing on it
-    let t = inside(shiny, 550, 0, 160, { ry: -Math.PI / 2 }); t(cushion(186, 520, 168, 24), 0xf0e4bf, 0, 278, 0); t(cushion(180, 330, 14, 14), 0xf6ecce, 0, 202, 84); t(cushion(180, 146, 14, 14), 0xf6ecce, 0, 450, 84); for (const [y, h] of [[330, 70], [402, 46]]) t(cushion(9, h, 12, 4), STEEL, 72, y, 97); t(cushion(70, 14, 4, 2), STEEL, -30, 496, 93); for (const a of [-1, 1]) t(cyl(12, 14, 18, 12), DARK, a * 70, 9, 60); for (const [x, y, c] of [[-50, 300, RED], [-14, 318, YELLOW], [-34, 262, BLUE]]) t(cyl(8, 8, 4, 16), c, x, y, 93, { rx: Math.PI / 2 }); matt.push(put(block(3, 52, 66), 0xfffdf5, 456, 268, 190)); for (const [y, c] of [[262, GREEN], [276, 0x8fc7ea], [282, YELLOW]]) matt.push(put(cushion(4, 9, 40, 2), c, 454.6, y, 190));
-    t = inside(wood, 560, 540, 160); for (const s of [-1, 1]) for (const y of [14, 38]) { t(cushion(6, 18, 126, 2), PINE, s * 50, y, 0); t(cushion(106, 18, 6, 2), PINE, 0, y, s * 60); } for (let i = 0; i < 8; i++) shiny.push(put(cyl(10, 10, 46, 14), [0x7f2436, 0xc9772a, 0x5c7a34][i % 3], 530 + (i % 2) * 48, 566, 116 + Math.floor(i / 2) * 29), put(cyl(11, 11, 7, 14), BRASS, 530 + (i % 2) * 48, 592, 116 + Math.floor(i / 2) * 29));
-    // Dresser with plates on edge, cups on hooks; the milk churn; the tiled stove, warm; onions and garlic
-    wood.push(put(cushion(156, 270, 296, 5), OAK, -560, 145, -430), put(cushion(170, 14, 308, 5), PINE, -558, 280, -430)); for (const y of [300, 384, 468, 548]) wood.push(put(cushion(78, 10, 296, 3), OAK, -600, y, -430)); for (const s of [-1, 1]) { wood.push(put(block(78, 262, 10), OAK, -600, 414, -430 + s * 146)); for (const z of [-74, 74]) wood.push(put(cushion(8, 190, 128, 5), PINE, -481, 116, -430 + z), put(cushion(8, 44, 128, 5), PINE, -481, 244, -430 + z)); } wood.push(put(block(6, 262, 296), 0x8f6538, -636, 414, -430));
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) shiny.push(put(lathe([[0, 0], [20, 1], [33, 6], [33, 8], [20, 3], [0, 2]], 28), i % 2 ? 0xdbe8f2 : WHITE, -618, 340 + j * 84, -536 + i * 70, { rz: -Math.PI / 2 + 0.16 }), put(new THREE.TorusGeometry(26, 1.6, 6, 28), BLUE, -612, 340 + j * 84, -536 + i * 70, { ry: Math.PI / 2 })); for (let i = 0; i < 6; i++) { const z = -536 + i * 42; shiny.push(put(lathe([[0, 0], [10, 0], [14, 10], [14, 24], [12, 24], [12, 6], [0, 4]], 18), [RED, WHITE, BLUE][i % 3], -590, 474, z), put(new THREE.TorusGeometry(7, 2, 6, 14), [RED, WHITE, BLUE][i % 3], -574, 487, z)); }
-    shiny.push(put(lathe([[0, 0], [50, 0], [54, 6], [54, 100], [34, 132], [34, 150], [40, 156], [40, 164], [0, 172]], 32), 0xc2ccd2, -560, 0, -180), put(new THREE.TorusGeometry(54, 3, 8, 32), STEEL, -560, 96, -180, { rx: Math.PI / 2 })); for (const s of [-1, 1]) shiny.push(put(tube([[-560, 126, -180 + s * 42], [-560, 142, -180 + s * 62], [-560, 104, -180 + s * 62], [-560, 96, -180 + s * 54]], 4, 14), STEEL));
-    for (let j = 0; j < 6; j++) for (let i = 0; i < 4; i++) shiny.push(put(cushion(10, 60, 64, 5, 3), (i + j) % 2 ? 0x3f8a72 : 0x4c9a80, 480, 52 + j * 64, -536 + i * 68)); shiny.push(put(cushion(150, 400, 276, 6), 0x3a7f69, 562, 206, -440), put(cushion(176, 22, 300, 8), 0x4c9a80, 556, 414, -440), put(cushion(16, 70, 90, 6), DARK, 474, 92, -440), put(cushion(8, 40, 58, 4), 0xff9038, 466, 92, -440)); for (let i = 0; i < 5; i++) shiny.push(put(cushion(6, 44, 5, 1), DARK, 462, 92, -462 + i * 11));
-    t = inside(matt, 560, 0, -210); t(lathe([[0, 0], [50, 0], [60, 80], [56, 80], [47, 6], [0, 5]], 24), 0xb98a4e); for (let i = 1; i < 6; i++) t(new THREE.TorusGeometry(50 + i * 1.8, 3, 6, 28), i % 2 ? 0xcaa062 : 0xa8783e, 0, i * 14, 0, { rx: Math.PI / 2 }); for (let i = 0; i < 14; i++) t(ball(15, 12), i % 4 ? 0xc99a5a : 0xb88848, Math.cos(i * 2.4) * (12 + i * 2), 74 + (i % 3) * 6, Math.sin(i * 2.4) * (12 + i * 2), { sy: 0.8 });
-    matt.push(put(tube([[250, 640, -588], [254, 520, -580], [246, 380, -576]], 5, 12), 0xc9ae74)); for (let i = 0; i < 16; i++) matt.push(put(lathe([[0, 0], [9, 2], [13, 10], [9, 20], [3, 28], [0, 30]], 12), i % 5 === 4 ? 0xb4543c : 0xf3ead8, 250 + Math.cos(i * 2.2) * 16, 372 + i * 10, -574 + Math.sin(i * 2.2) * 10, { rx: 0.4, ry: i }));
-    for (const z of [-122, 242]) { t = inside(matt, -612, 344, z); t(lathe([[0, 0], [15, 0], [21, 26], [23, 28], [23, 33], [18, 33], [0, 28]], 20), CLAY); for (let i = 0; i < 22; i++) t(cushion(9, 3, 15, 1.4, 1), i % 3 ? 0x5a9a48 : 0x74b05a, Math.cos(i * 2.4) * (4 + i * 0.8), 36 + (i % 6) * 6, Math.sin(i * 2.4) * (4 + i * 0.8), { ry: i * 2.4, rx: -0.5 }); }
-    t = inside(shiny, HALL.x - 8, 520, -160, { ry: -Math.PI / 2 }); t(cyl(44, 44, 12, 40), RED, 0, 0, 0, { rx: Math.PI / 2 }); t(cyl(37, 37, 3, 40), 0xfdfaf0, 0, 0, 6, { rx: Math.PI / 2 }); for (let i = 0; i < 12; i++) t(cushion(2.4, i % 3 ? 5 : 9, 2, 0.6), DARK, Math.sin(i * TAU / 12) * 31, Math.cos(i * TAU / 12) * 31, 8); t(cushion(3.4, 22, 2, 1), DARK, 5, 9, 9, { rz: -0.5 }); t(cushion(2.4, 30, 2, 1), DARK, -11, 9, 9, { rz: 0.9 });
+const folds = (x, top, w, h, z) => { const n = 34, geo = new THREE.PlaneGeometry(w, h, n, 6), p = geo.attributes.position, col = []; geo.rotateY(Math.PI); for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w, v = 0.5 - p.getY(i) / h, k = 0.85 + 0.15 * Math.sin(u * 44); p.setZ(i, Math.sin(u * 44) * 3.4 * (0.4 + v)); col.push(k, k, k); } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); return { geo, color: null, t: { x, y: F + top - h / 2, z } }; };
+/** What is seen behind a glass door: plates on edge, bowls, glasses. */
+function dishes({ white, gloss, glass }, stick, x, w) {
+    white.push(put(block(w + 26, 5, 60), CREAM, x, 566, 566)); for (const s of [-1, 1]) { gloss.push(put(cyl(25, 25, 3, 28), WHITE, x + s * w * 0.27, 596, 586, { rx: Q - 0.12 })); stick(s < 0 ? 'plate0' : 'plate2', 50, 50, x + s * w * 0.27, 596, 583.6, { ry: NORTH, rx: -0.12 }); }
+    for (let i = 0; i < 3; i++) glass.push(put(lathe([[0, 0], [8, 0], [11, 26], [9.6, 26], [7, 2], [0, 2]], 14), 0xd4e6e8, x - w * 0.36 + i * 25, 488, 560)); gloss.push(put(lathe([[0, 0], [12, 0], [24, 18], [22, 18], [11, 3], [0, 3]], 22), 0x4d76b8, x + w * 0.26, 488, 562), put(lathe([[0, 0], [12, 0], [24, 18], [22, 18], [11, 3], [0, 3]], 22), WHITE, x + w * 0.26, 495, 562));
+}
+
+function stove(on, stick) {
+    const { gloss, matt, fabric, lamps } = on, { y, front } = COUNTER, z = front;
+    gloss.push(put(cushion(436, y - 26, 118, 9), WHITE, 0, (y - 26) / 2 + 12, 541), put(cushion(446, 14, 136, 6), IRON, 0, y - 7, 533), put(cushion(436, 46, 10, 5), WHITE, 0, SPOT.knobY, z + 5), put(cushion(430, 20, 92, 4), DARK, 0, 12, 548)); for (const s of [-1, 1]) gloss.push(put(cushion(436, 3, 4, 1.4), NICKEL, 0, SPOT.knobY + s * 23, z + 1));
+    // The oven: a door of enamel in a nickel frame, bread behind its glass
+    gloss.push(put(cushion(334, 152, 12, 9), WHITE, 0, 142, z + 6), put(cushion(252, 98, 5, 8), NICKEL, 0, 132, z + 0.6), put(cushion(238, 84, 6, 6), 0x1d1512, 0, 132, z)); lamps.push(put(block(228, 74, 1), 0x7a3a14, 0, 132, z - 3.2));
+    for (const q of [106, 142]) gloss.push(put(cyl(1.6, 1.6, 226, 6), NICKEL, 0, q, z - 4.4, { rz: Q }));
+    for (const s of [-1, 1]) { matt.push(put(ball(24, 18), 0xd9924a, s * 48, 117, z - 3.4, { sx: 1.7, sy: 0.75, sz: 0.16 })); for (let i = -1; i <= 1; i++) matt.push(put(cushion(5, 22, 2, 1), 0xf0c58a, s * 48 + i * 17, 120, z - 7, { rz: 0.35 })); }
+    gloss.push(put(cyl(5.5, 5.5, 318, 14), NICKEL, 0, 214, z - 15, { rz: Q })); for (const s of [-1, 1]) gloss.push(put(cyl(5, 7, 17, 12), NICKEL, s * 146, 214, z - 6, { rx: Q }), put(ball(7.4, 12), BRASS, s * 160, 214, z - 15));
+    gloss.push(put(cushion(334, 40, 9, 6), WHITE, 0, 42, z + 6), put(cushion(70, 7, 8, 3), NICKEL, 0, 50, z)); stick('stove', 92, 23, 0, 233.5, z - 0.6, { ry: NORTH });
+    // A towel over the rail: down on both sides, a red band at its end
+    const nu = 22, nv = 16, geo = new THREE.PlaneGeometry(1, 1, nu, nv), p = geo.attributes.position, col = []; for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = 0.5 - p.getY(i), s = v < 0.36 ? -1 : 1, drop = s < 0 ? (0.36 - v) * 170 : (v - 0.36) * 150, wave = Math.sin(u * 15) * 3.2 * Math.min(1, drop / 24); p.setXYZ(i, 108 - u * 74, F + 221 - drop, z - 15 + (s < 0 ? 7 : -8 - wave) * Math.min(1, drop / 5)); const k = 0.86 + 0.12 * Math.sin(u * 15), band = v > 0.82 && v < 0.94 && Math.floor(v * 50) % 3; col.push(...(band ? [0.6 * k, 0.05 * k, 0.04 * k] : [0.93 * k, 0.89 * k, 0.8 * k])); } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); fabric.push({ geo, color: null, t: {} });
+    // Burners: a cap, a ring of brass, a grate of cast iron on feet
+    for (const { x } of POTS) { gloss.push(put(cyl(31, 34, 3, 30), 0x23262a, x, y + 1.4, 540), put(cyl(17, 21, 6, 24), BRASS, x, y + 2, 540), put(cyl(14, 14, 3, 24), IRON, x, y + 5, 540), put(new THREE.TorusGeometry(46, 2.4, 6, 32), IRON, x, y + 3.4, 540, { rx: Q })); for (let i = 0; i < 4; i++) { const a = i * Q + Q / 2; gloss.push(put(cushion(40, 5, 5, 2), IRON, x + Math.cos(a) * 34, y + 3.6, 540 + Math.sin(a) * 34, { ry: -a })); } }
+    // Hood: beaten copper between bands of brass, its grille, two lamps, a shelf along it
+    const beaten = (geo, seed) => { const p = geo.attributes.position; geo.computeVertexNormals(); const n = geo.attributes.normal; for (let i = 0; i < p.count; i++) { const h = Math.sin(p.getX(i) * 0.31 + seed) * Math.sin(p.getY(i) * 0.37 + seed * 2) * Math.sin(p.getZ(i) * 0.33); n.setXYZ(i, n.getX(i) + h * 0.16, n.getY(i) + Math.cos(p.getX(i) * 0.29) * 0.1 * Math.sin(p.getY(i) * 0.4), n.getZ(i)); } return geo; };
+    { // three sloping faces, each a fine grid
+        const parts = [], W = HOOD.w / 2 - 6, D = HOOD.d / 2 - 4;
+        const face = (a, b, c, d) => { const g = new THREE.PlaneGeometry(1, 1, 24, 7), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) + 0.5, v = 0.5 - p.getY(i), q = [0, 1, 2].map(k => (a[k] * (1 - u) + b[k] * u) * (1 - v) + (d[k] * (1 - u) + c[k] * u) * v); p.setXYZ(i, ...q); } parts.push(beaten(g, 3)); };
+        face([75, 68, -15], [-75, 68, -15], [-W, 0, -D], [W, 0, -D]); face([-75, 68, -15], [-75, 68, 65], [-W, 0, D], [-W, 0, -D]); face([75, 68, 65], [75, 68, -15], [W, 0, -D], [W, 0, D]);
+        for (const g of parts) gloss.push(put(g, COPPER, 0, HOOD.y + 30, 535));
+    }
+    gloss.push(put(cushion(HOOD.w, 28, HOOD.d, 5), COPPER, 0, HOOD.y + 16, 535), put(beaten(new THREE.BoxGeometry(150, HALL.h - HOOD.y - 96, 80, 16, 8, 8), 5), COPPER, 0, (HALL.h + HOOD.y + 96) / 2, 560)); for (const [w, h, q, d] of [[HOOD.w + 8, 6, HOOD.y + 3, HOOD.d + 6], [HOOD.w + 8, 7, HOOD.y + 30, HOOD.d + 6], [160, 8, HOOD.y + 99, 88]]) gloss.push(put(cushion(w, h, d, 2.4), BRASS, 0, q, d > 100 ? 534 : 558));
+    for (let i = 0; i < 17; i++) gloss.push(put(ball(2.6, 8), BRASS, -200 + i * 25, HOOD.y + 16, 469.6)); for (let i = 0; i < 26; i++) gloss.push(put(new THREE.BoxGeometry(4, 4, 112), NICKEL, -188 + i * 15, HOOD.y - 1, 535)); matt.push(put(block(396, 2, 118), 0x2a2220, 0, HOOD.y + 2, 535)); for (const s of [-1, 1]) { gloss.push(put(cyl(20, 20, 4, 24), BRASS, s * 120, HOOD.y - 3, 500)); lamps.push(put(cyl(15, 16, 4, 22), 0xfff2cc, s * 120, HOOD.y - 5, 500)); }
+    // Behind the pots: a picture of twenty-four tiles
+    stick('rooster', 288, 187, 0, 438, HALL.z - 7.6, { ry: NORTH });
+}
+
+// --- The rest of the furniture ---
+/** The table's cloth in one piece, its checks running on over the edge and down the folds, a hem of lace at its foot. */
+function table(group, on, stick) {
+    const N = 160, rows = [0, 0.3, 0.62, 0.86, 1, 1.02], drops = [0.12, 0.3, 0.55, 0.8, 1], pos = [], uv = [], col = [], index = [], { x, y, z, r } = TABLE, R = r + 2;
+    const ring = (rad, h, fold, v) => { for (let i = 0; i <= N; i++) { const a = i / N * TAU, wave = Math.sin(a * 19) * 0.62 + Math.sin(a * 8 + 1) * 0.38, q = rad + fold * (0.7 + wave), out = rad + v * 50, k = v ? 0.9 + 0.13 * wave * Math.min(1, v * 2) - v * 0.06 : 1; pos.push(x + Math.cos(a) * q, F + h, z + Math.sin(a) * q); uv.push(Math.cos(a) * out / 300, Math.sin(a) * out / 300); col.push(k, k, k); } };
+    for (const k of rows) ring(R * Math.min(k, 1), y + 1 - (k > 1 ? 1.4 : 0), k > 1 ? 1.4 : 0, 0); for (const v of drops) ring(R + 1, y + 1 - v * 52, 3 + 11 * v, v);
+    for (let j = 0; j < rows.length + drops.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1; index.push(a, b, c, b, c + 1, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(index); g.computeVertexNormals();
+    const linen = new THREE.MeshLambertMaterial({ map: tableCheck(), vertexColors: true, side: THREE.DoubleSide }), cloth = new THREE.Mesh(g, linen); cloth.castShadow = cloth.receiveShadow = true; group.add(cloth);
+    stick('doily', 236, 236, x, y + 1.7, z, { rx: -Q });
+    // Under it: a turned leg on four feet
+    on.wood.push(put(cyl(r - 6, r - 6, 13, 48), OAK, x, y - 9, z), put(lathe([[60, 18], [40, 26], [24, 44], [30, 56], [23, 66], [31, 96], [33, 128], [24, 158], [28, 168], [23, 178], [40, 212], [82, 234]], 28), OAK, x, 0, z));
+    for (let i = 0; i < 4; i++) { const at = inside(on.wood, x, 0, z, { ry: i * Q + Q / 2 }); at(tube([[22, 38, 0], [52, 34, 0], [80, 16, 0], [98, 9, 0]], 10, 14, 10), OAK); at(ball(13, 14), 0xb07c4a, 100, 11, 0, { sy: 0.8 }); }
+    return linen;
+}
+function chairs(on, stick) {
+    const { wood, white, fabric } = on;
+    for (const [x, z, ry, c, pillow] of [[-330, -110, Q, CREAM, 0xc8402f], [330, -160, -Q, MINT, 0x3d6ea8], [40, -420, 0, CREAM, 0xc8402f]]) {
+        const t = inside(wood, x, 0, z, { ry }), w = inside(white, x, 0, z, { ry }), f = inside(fabric, x, 0, z, { ry }), O = c === CREAM ? 0xb98856 : OAK;
+        for (const a of [-1, 1]) { t(lathe([[4, 0], [6, 6], [4.4, 14], [6.4, 44], [6.4, 92], [4.8, 100], [6.4, 108], [6.4, 136]], 12), O, a * 36, 0, 36); t(lathe([[4.4, 0], [6.4, 20], [6.4, 136], [6, 290], [4, 296], [7, 302], [5, 309], [0, 311]], 12), O, a * 38, 0, -39); for (const y of [44, 84]) t(cyl(3.8, 3.8, 74, 8), O, a * 37, y, 0, { rx: Q }); }
+        for (const y of [52, 90]) t(cyl(3.8, 3.8, 72, 8), O, 0, y, 36, { rz: Q }); w(cushion(88, 9, 88, 4), c, 0, 136, 0);
+        for (const [y, h] of [[206, 16], [242, 16], [278, 26]]) w(cushion(74, h, 7, 3), c, 0, y, -39); f(cushion(78, 12, 78, 9, 4), pillow, 0, 143, 2); for (const a of [-1, 1]) f(tube([[a * 34, 146, -30], [a * 41, 150, -36], [a * 42, 134, -44]], 1.6, 8, 5), 0xf4ecd8);
+        const put_ = (dx, dy, dz) => [x + dx * Math.cos(ry) + dz * Math.sin(ry), dy, z - dx * Math.sin(ry) + dz * Math.cos(ry)]; stick('heart', 17, 17, ...put_(0, 279, -35.2), { ry }); stick('heart', 17, 17, ...put_(0, 279, -42.8), { ry: ry + Math.PI });
+    }
+}
+/** Rounded as they were in the fifties; what the family pins to it. */
+function fridge(on, stick) {
+    const t = inside(on.gloss, 550, 0, 160, { ry: -Q }), C = 0xe6d8b4; t(cushion(184, 520, 160, 30), C, 0, 278, 0); t(cushion(180, 330, 18, 14), 0xeadebc, 0, 200, 84); t(cushion(180, 144, 18, 14), 0xeadebc, 0, 448, 84); t(cushion(184, 5, 150, 2), NICKEL, 0, 370, 12);
+    for (const [y, h] of [[318, 84], [408, 52]]) { t(cushion(10, h, 9, 4), NICKEL, 72, y, 103); for (const s of [-1, 1]) t(cushion(12, 9, 14, 3), NICKEL, 72, y + s * (h / 2 - 5), 97); } for (const y of [62, 78, 94]) t(cushion(150, 4, 4, 1.6), NICKEL, 0, y, 93.4); for (const a of [-1, 1]) t(cyl(10, 13, 18, 14), IRON, a * 70, 9, 60);
+    const X = 455.4, at = (name, w, h, y, z, rz = 0) => stick(name, w, h, X, y, z, { ry: EAST, rz }); at('frost', 80, 24, 484, 190); at('child', 72, 54, 268, 176, 0.05); at('list', 36, 48, 292, 116 + 6, -0.06); at('postcard', 50, 34, 214, 196, -0.08); at('photo', 40, 50, 430, 150, 0.04);
+    for (const [y, z, c] of [[298, 176, 0xc8402f], [319, 122, 0xeab02a], [233, 197, 0x3d6ea8], [458, 151, 0x5d8f4c], [196, 128, 0xc8402f]]) on.gloss.push(put(ball(5, 12), c, X, y, z, { sx: 0.6 }));
+}
+/** The stove of green tiles, warm: a cornice, a crown, an iron door with the fire behind it. */
+function tileStove(on, stick) {
+    const { gloss, lamps } = on, G = [0x5fa88c, 0x4f9a80, 0x6bb296, 0x549f86], z0 = -440;
+    gloss.push(put(block(146, 392, 268), 0x3f7f69, 562, 200, z0)); const tile = (x, y, z, w, h, ry, i) => { const t = inside(gloss, x, y, z, { ry }), c = G[i % 4]; t(cushion(w - 3, h - 3, 9, 3), c); if (i % 3 === 1) { t(cushion(w * 0.5, w * 0.5, 7, 2), G[(i + 1) % 4], 0, 0, 3.4, { rz: Q / 2 }); t(ball(5.5, 10), 0xe0c98a, 0, 0, 6.6, { sz: 0.5 }); } else { t(cushion(w - 18, h - 18, 7, 3), G[(i + 2) % 4], 0, 0, 2.6); } };
+    for (let j = 0; j < 6; j++) { for (let i = 0; i < 4; i++) tile(486, 50 + j * 60, z0 - 100.5 + i * 67, 67, 60, -Q, i + j * 5 + 1); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) tile(526 + i * 72, 50 + j * 60, z0 + s * 134, 72, 60, s > 0 ? 0 : Math.PI, i * 3 + j * 2 + (s > 0 ? 1 : 0)); }
+    gloss.push(put(cushion(170, 18, 292, 7), 0x3f7f69, 558, 10, z0), put(cushion(166, 10, 288, 5), 0x6bb296, 558, 384, z0), put(cushion(182, 16, 304, 7), 0x4f9a80, 556, 398, z0), put(cushion(174, 14, 296, 6), 0x5fa88c, 558, 414, z0));
+    // Fire door with its bars, the ash door below, a rail to dry a cloth on
+    gloss.push(put(cushion(10, 84, 104, 5), IRON, 478, 88, z0), put(cushion(8, 26, 70, 3), IRON, 477, 30, z0), put(cushion(6, 6, 18, 2), BRASS, 471, 30, z0), put(cushion(8, 8, 20, 3), BRASS, 470, 88, z0 + 44)); for (const s of [-1, 1]) gloss.push(put(cyl(4, 4, 18, 10), BRASS, 472, 88 + s * 28, z0 - 50)); for (let i = 0; i < 6; i++) gloss.push(put(cushion(5, 52, 5, 1.4), IRON, 471.5, 92, z0 - 29 + i * 12));
+    gloss.push(put(cyl(3.6, 3.6, 220, 10), BRASS, 466, 306, z0, { rx: Q })); for (const s of [-1, 1]) gloss.push(put(cyl(3, 4, 16, 10), BRASS, 474, 306, z0 + s * 100, { rz: Q })); lamps.push(put(cushion(3, 50, 66, 1.4), 0xffa040, 473.4, 92, z0));
+    on.fabric.push(...[0, 1].map(k => { const n = 18, m = 12, g = new THREE.PlaneGeometry(1, 1, n, m), p = g.attributes.position, col = [], w = k ? 46 : 62, zz = z0 + (k ? 62 : -30), len = k ? 66 : 92; for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = 0.5 - p.getY(i), s = v < 0.3 ? 1 : -1, drop = s > 0 ? (0.3 - v) * len : (v - 0.3) / 0.7 * len; p.setXYZ(i, 466 + s * (4 + Math.sin(u * 13 + k) * 2.4) * Math.min(1, drop / 5), F + 311 - drop, zz + u * w); const a = Math.floor((v - 0.3) * 14) % 3 === 0, c = 0.86 + 0.13 * Math.sin(u * 13 + k); col.push(...(a ? (k ? [0.08 * c, 0.2 * c, 0.45 * c] : [0.6 * c, 0.1 * c, 0.06 * c]) : [0.93 * c, 0.88 * c, 0.78 * c])); } g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return { geo: g, color: null, t: {} }; }));
+}
+/** Pine, waxed: plates from Bolesławiec on edge, cups on hooks, carved boards. */
+function dresser(on, stick) {
+    const { wood, gloss } = on, z0 = -430, C = 0xcf9f68, D = 0xb98452;
+    wood.push(put(block(144, 262, 290), D, -564, 145, z0), put(cushion(172, 13, 312, 5), PINE, -557, 280, z0), put(cushion(152, 20, 300, 4), D, -562, 10, z0));
+    for (const s of [-1, 1]) {
+        const Z = z0 + s * 74, X = -488; for (const e of [-1, 1]) wood.push(put(cushion(8, 186, 18, 3), C, X, 118, Z + e * 56), put(cushion(8, 18, 100, 3), C, X, 118 + e * 84, Z)); for (let i = 0; i < 6; i++) wood.push(put(block(5, 152, 15), i % 2 ? PINE : C, X - 2, 118, Z - 40 + i * 16));
+        wood.push(put(cushion(9, 46, 130, 4), C, X, 243, Z), put(cushion(4, 28, 106, 2), PINE, X + 4, 243, Z)); for (const [y, dz] of [[243, 0], [140, -s * 56]]) gloss.push(put(ball(5.4, 12), WHITE, X + 10, y, Z + dz), put(cyl(3, 3, 8, 8), WHITE, X + 5, y, Z + dz, { rz: Q })); stick('heart', 34, 34, X + 0.9, 146, Z, { ry: Q });
+        wood.push(put(profile([[-40, -131], [30, -131], [30, -70], [40, -40], [40, 126], [-40, 126]], 10, 1), C, -598, 414, z0 + s * 146));
+    }
+    for (let i = 0; i < 12; i++) wood.push(put(block(5, 262, 23), i % 2 ? 0xa8753f : D, -637, 414, z0 - 132 + i * 24)); for (const y of [292, 384, 468]) wood.push(put(cushion(76, 9, 290, 3), C, -600, y, z0), put(cushion(4, 5, 284, 1.6), PINE, -578, y + 7, z0)); wood.push(put(cushion(84, 10, 306, 4), C, -598, 545, z0), put(cushion(90, 8, 314, 3), PINE, -596, 551, z0));
+    for (let i = 0; i < 9; i++) wood.push(put(cyl(17, 17, 6, 16), C, -561, 540, z0 - 128 + i * 32, { rz: Q }));
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) { const y = 338 + j * 84, z = z0 - 105 + i * 70; gloss.push(put(lathe([[0, 0], [20, 1], [33, 6], [33, 8], [20, 3], [0, 2]], 32), WHITE, -617, y, z, { rz: -Q + 0.16 })); stick(`plate${(i + j * 2) % 3}`, 63, 63, -610.6 + 1.2, y + 1, z, { ry: Q, rx: -0.16 }); }
+    for (let i = 0; i < 6; i++) { const z = z0 - 105 + i * 42, c = [0xf4f1e4, 0x3f6cb4][i % 2]; gloss.push(put(lathe([[0, 0], [9, 0], [14, 9], [14.4, 25], [12.6, 25], [12, 8], [0, 3]], 20), c, -592, 473, z), put(new THREE.TorusGeometry(7, 2, 6, 14), c, -576, 486, z)); on.wrap(i % 2 ? 'stamps2' : 'stamps', 14.9, 11, -592, 489, z, Q, 3); }
+}
+
+let stir = null, time = 0;
+export function stirKitchen(s, steam) { time += s; stir?.(time, Math.min(1, Math.max(0, 1 - steam * 1.6))); }
+/** Vertex data a third as large: normals in 8 bits, colours in 16. */
+function slim(geo) {
+    const pack = (name, Kind, one, last) => { const a = geo.attributes[name], out = new Kind(a.count * 4).fill(last); for (let i = 0; i < a.count; i++) for (let k = 0; k < 3; k++) out[i * 4 + k] = Math.round(Math.max(-one, Math.min(one, a.array[i * 3 + k] * one))); geo.setAttribute(name, new THREE.BufferAttribute(out, 4, true)); };
+    pack('normal', Int8Array, 127, 0); pack('color', Uint16Array, 65535, 65535); return geo;
 }
 
 export const buildKitchen = arena => {
-    const group = new THREE.Group(), wood = [], matt = [], shiny = [];
+    const group = new THREE.Group(), pictures = stickers(), { stick, wrap } = pictures, on = { white: [], wood: [], gloss: [], metal: [], matt: [], fabric: [], check: [], glass: [], lamps: [], wrap };
     group.name = 'toybox:kitchen';
-    shell(group, wood, matt, arena); counter(shiny, wood, matt); rest(group, shiny, wood, matt);
-    for (const [parts, look] of [[wood, { roughness: 0.65 }], [matt, { roughness: 0.9, side: THREE.DoubleSide }], [shiny, { roughness: 0.28, metalness: 0.08 }]]) {
-        const mesh = new THREE.Mesh(groundShade(bake(parts), 60, 0.7), kitMaterial({ flatShading: false, metalness: 0, ...look }));
-        mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
-    }
+    const { dazzle, tick } = buildShell(group, on, pictures);
+    counter(on, stick); stove(on, stick); const linen = table(group, on, stick); chairs(on, stick); fridge(on, stick); tileStove(on, stick); dresser(on, stick); clutter(on, pictures); const move = movingThings(group);
+    on.gloss = on.gloss.filter(o => !metals.has(o.color) || !on.metal.push(o)); // what is of nickel, brass or copper goes with the metal
+    const smooth = { flatShading: false, metalness: 0 }, both = { side: THREE.DoubleSide }, add = (geo, material, shadow = true) => { const mesh = new THREE.Mesh(slim(groundShade(geo, 60, 0.72)), material); mesh.castShadow = shadow; mesh.receiveShadow = true; group.add(mesh); return mesh; };
+    add(bake(on.white), shiny(kitMaterial({ ...smooth, roughness: 0.5 }), 0.2));
+    add(bakeGrain(on.wood, 130), shiny(kitMaterial({ ...smooth, map: woodGrain(), roughness: 0.55 }), 0.2));
+    add(bake(on.gloss), shiny(kitMaterial({ ...smooth, roughness: 0.16, ...both }), 0.32));
+    add(bake(on.metal), shiny(kitMaterial({ ...smooth, roughness: 0.2, metalness: quality().detail ? 1 : 0.3, ...both }), 1.25));
+    add(bakeGrain(on.fabric, 24), new THREE.MeshLambertMaterial({ map: weave(), vertexColors: true, ...both }));
+    add(bakeGrain(on.check, 170), linen);
+    add(bake(on.matt), new THREE.MeshLambertMaterial({ vertexColors: true, ...both }));
+    add(bake(on.glass), shiny(kitMaterial({ ...smooth, roughness: 0.06, transparent: true, opacity: 0.32, depthWrite: false, ...both }), 1.2), false).renderOrder = 1;
+    const light = new THREE.MeshBasicMaterial({ vertexColors: true }); group.add(new THREE.Mesh(bake(on.lamps), light), pictures.mesh(), contactShadows(arena.solids));
+    stir = (t, clear) => { tick(t, clear); move(t); }; stir(0, 0);
+    capture(group, KITCHEN.sky, [...dazzle, light]);
     return { group, blades: null };
 };

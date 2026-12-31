@@ -110,12 +110,12 @@ async function weapons() {
         while (T.run.task < ${stage}) T.skip();
         const g = (${unit})(T, airUnits), V = THREE.Vector3, links = []; let i = 0;
         g.parent.traverse(o => { if (o.isInstancedMesh && o.count === 26 && o.userData.noHit) links.push(o); });
-        const link = links[0]?.instanceMatrix.array.slice(0, 16);
+        const before = links.map(l => l.instanceMatrix.array.slice(0, 16)); // (the sandbox's sunflowers are 26 of a thing too, and stand still)
         for (; i < 400 && !enemyBullets.length; i++) { plane.position.set(${off}).add(g.position); state.speed = 0.02; state.planeHP = 100; simulate(1); }
         const b = enemyBullets.find(q => q.position.distanceTo(g.position) < 260), arms = g.children[0].children[1];
         g.updateWorldMatrix(true, true);
         const at = arms && arms.getWorldPosition(new V()), way = arms && new V(0, 0, 1).transformDirection(arms.matrixWorld);
-        return { frames: i, seen: b?.children.filter(c => c.visible).length, toys: Object.keys(b?.userData.toys ?? {}), off: at && way.angleTo(plane.position.clone().sub(at)), ran: !!link && link.some((v, k) => Math.abs(v - links[0].instanceMatrix.array[k]) > 0.01) };
+        return { frames: i, seen: b?.children.filter(c => c.visible).length, toys: Object.keys(b?.userData.toys ?? {}), off: at && way.angleTo(plane.position.clone().sub(at)), ran: before.some((was, n) => was.some((v, k) => Math.abs(v - links[n].instanceMatrix.array[k]) > 0.01)) };
     }`);
     const open1 = async place => { const page = await open(`toybox=${place}&seed=5&autostart&invulnerable`); await page.evaluate(() => { window.__hold = true; }); return page; };
     const boss = 'T => T.boss().unit.group', room = await open1('room');
@@ -273,7 +273,7 @@ const phone = { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile:
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 400)));
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(','); // --only=menu,room   just these parts
 // the machines without guns are driven by their own suites (tests/toybox-<place>-browser.mjs): the pilots here cannot
-const MACHINES = ['wheat', 'railway', 'snow', 'fossil', 'camp', 'scrap', 'yard', 'birthday', 'blocks', 'pastry', 'pond', 'clinic', 'billiards', 'snooker', 'hockey'];
+const MACHINES = ['wheat', 'roztocze', 'railway', 'snow', 'fossil', 'camp', 'scrap', 'yard', 'birthday', 'blocks', 'pastry', 'pond', 'clinic', 'billiards', 'snooker', 'hockey'];
 const parts = { menu, crashes, switches, weapons, hose: gardenHose, ...Object.fromEntries(PLACES.filter(({ id }) => !MACHINES.includes(id)).map(({ id }) => [id, () => mission(id)])) };
 // four pages at a time: with every place opened at once each of them took longer than Playwright waits
 const queue = Object.entries(parts).filter(([name]) => !only || only.includes(name));

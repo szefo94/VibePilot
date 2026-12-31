@@ -2,6 +2,89 @@
 
 ## [Unreleased]
 
+### Toybox: Grandpa's workshop has new looks
+- **The room is redone:** painted brick with the plaster fallen off in places, beams and planks under the roof, a garage door with panes, a window with an orchard behind it and the evening sun coming through. Tools hang on the board, and the bench has drawers, a lamp, a radio and jars of screws.
+- **The table is a small country:** sleepers and gravel under the rails, a station, houses, a road, a pond with a boat, cows, a field with sheaves, trees and grass.
+- **The Driller has teeth, vents and a number plate;** the śrubodrons, the train, the signals, the crane and the fuses are drawn finer. All of them are hit exactly as before.
+- **Things move:** the clock tells the real time, a cat sleeps in the tyres, the stove burns, dust floats in the sunbeam. The lamp, the radio and the village light up once the switch is thrown.
+- **Nothing to fly round has changed:** the solids, tasks, boss and times are the same.
+- **Lighter pictures on lower graphics:** about 17 MB on high, 10 on medium and 5 on low, instead of 13 on all three.
+- **Code:** `src/toybox/rooms/workshopShell.js`, `workshopTable.js`, `workshopThings.js`, `workshopPaint.js`; the furniture stays in `workshopLook.js`. `capture()` in `bathroomShine.js` can now be told where to stand.
+
+### Toybox: the tree house has new looks
+- **Every piece is drawn anew:** boards the children found, some still painted, with the evening shining between them; an oak with ridged bark, moss and a heart cut into it; a chest, a telescope, a patchwork quilt with a bear, a birthday cake, comics, drawings and the rules of the club on the walls.
+- **Windows and hatch are real holes:** hills, a village with its church and the garden far below shift as you fly. Each shutter that opens lets its own light in; through the west one the sun falls in shafts with dust in them.
+- **The Magpie** has real feathers, a dotted headscarf, an ear-ring and a chain of what she stole; the ants wear bottle caps, the paper planes are lined paper. All of them are hit exactly as before.
+- **Things move:** oak leaves sway, an owl in the trunk looks after you and draws back when you come close, the lantern swings, a ladybird walks along the rail.
+- **Nothing to fly round has changed:** the solids, tasks, boss and times are the same. What is new is not solid, and lies flat, hangs on a wall or on something that was solid already.
+- **Textures follow the graphics level:** about 28 MB on high, 16 on medium (as before) and 9 on low.
+- **Code:** `src/toybox/rooms/treehouseLook.js`, `treehouseClutter.js`, `treehouseThings.js`, `treehousePaint.js`; `grainKit.js` gives baked parts a wood grain or a weave.
+
+### Kitchen: a new look
+- **The room is redone:** hand-made tiles that each have their own shade, a painted border and bouquets on the limewash, patterned floor tiles, a boarded ceiling with hewn beams, a real opening in the wall with an orchard behind it, a lace curtain that stirs and a sunbeam that shows once the steam is gone.
+- **Things reflect the room:** the copper hood, the pots, the taps, the milk churn and the bosses' steel. The picture is taken once, when the room is built; on Low graphics there is none.
+- **New things to look at:** plates with stamped patterns, a stove of green tiles with a fire in it, a cat asleep beside it, a cuckoo clock, preserves, herbs, things pinned to the fridge. Pierogi have a crimped edge and a proper face. Nothing solid was added or moved, the window still opens only at its latch, and the mission plays as before.
+- **Code:** `src/toybox/rooms/kitchenShell.js`, `kitchenThings.js`, `kitchenPaint.js`, `kitchenShine.js`, `grainKit.js`; the furniture stays in `kitchenLook.js`.
+
+### Toybox: the stormy attic has new looks
+- **Every piece is drawn anew:** hewn rafters, old boards with damp and soot on them, a brick chimney, a trunk with stickers, a wardrobe, a gramophone with a flower horn, a dappled rocking horse, a clock with Roman numerals, a carpet. Under the eaves stand crates, rolled carpets, a radio, a sledge and paint; pictures, a poster and jars hang on the gables.
+- **Count Brolly is a count:** a monocle, a bow tie, a waistcoat and brocade wings with a gold hem. The moths have eyes on their wings. All of them are hit exactly as before.
+- **Things move:** the clock tells the real time, the record turns once there is power, the roof leaks into a pail, a mouse runs along the wall and a spider hangs on its thread.
+- **Nothing to fly round has changed:** the solids, tasks, boss and times are the same. What is new is not solid, and lies flat, hangs on a wall or stands under the eaves.
+- **Light on phones:** the pictures take less memory than before on the medium and low graphics levels (15 and 10 MB instead of 21), as their size now follows the level. Only brass, paint and china glint.
+- **Code:** `src/toybox/rooms/atticLook.js`, `atticClutter.js`, `atticThings.js`, `atticPaint.js`; `grainKit.js` gives baked parts a wood grain or a weave.
+
+
+### Toybox: the gamer's bedroom has new looks
+- **The room is drawn anew:** panelled walls and wallpaper with signs from old games, a deep window on a town at night whose near houses pass the far ones as you fly by, a wall of walnut slats behind the desk, a door with a hooded jumper on it, an arcade carpet, framed posters, a pin board and a shelf of games with their titles on the spines. The amplifier, guitar, skateboard, speakers, bin, toy car and football are modelled instead of being plain boxes.
+- **Things move:** the game on the monitor plays by itself, colours run through the strips and the six-sided panels of light, the PC's fans turn, a neon sign flickers, two model jets turn on their threads and an airliner crosses the sky.
+- **Nothing to fly round has changed:** the solids, tasks, bosses and times are the same. What is new is not solid, and lies flat, hangs on a wall or keeps to a corner under the ceiling; nothing lies in the robot vacuum's way.
+- **Lighter on phones:** the painted textures are made smaller on medium and low graphics (13.5 MB there instead of 20 MB; 25 MB on high).
+- **Code:** `src/toybox/rooms/gamer.js`, `gamerLook.js`, `gamerThings.js`, `gamerPaint.js`; the furniture is still shared with `src/world/bedroom/furniture.js`.
+
+### Bathroom: a new look
+- **The room is redone:** hand-made tiles that each have their own shade, a painted frieze of fish and boats, seaweed wallpaper, patterned floor tiles, a real window with a garden behind it, curtains that stir and dust in the sunbeam.
+- **Things reflect the room:** the mirror shows it, and so do the bath water, the chrome, the brass and the enamel. The picture is taken once, when the room is built; on Low graphics there is none.
+- **New things to look at:** labels on the bottles, prints, a clock, a dressing gown on the door, a crest on the tub, a fuller fern, a towel on the floor. Nothing solid was added or moved, and the mission plays as before.
+- **Light for a phone:** the pictures are small and repeat, so the room needs about as much graphics memory as the old one did.
+- **Code:** `src/toybox/rooms/bathroomShell.js`, `bathroomPaint.js`, `bathroomShine.js`; the furniture stays in `bathroomLook.js`.
+
+
+### Toybox: the attic bedroom has new looks
+- **Every piece is drawn anew:** a pine bunk with bedding and a patchwork blanket, a desk with drawers and homework, books and toys on the shelf, painted letter blocks, a printed shoe box, a tin drum, and Teddy Oatmeal as the story knows him, nightcap, tie and torch included. The walls have panelling, a door, pictures, a blackboard and a window with fields and an apple branch behind it.
+- **Things move:** a wooden train goes round the rug, paper planes turn over the bunk, a cuckoo clock tells the real time, curtains sway, clouds pass and dust drifts through the evening sun.
+- **Nothing to fly round has changed:** the solids, tasks, bosses and times are the same. What is new is not solid, and lies flat, hangs on a wall or stands at the back of a shelf.
+- **Code:** `src/toybox/rooms/room.js`, `roomLook.js`, `roomThings.js`, `roomPaint.js`; `grainKit.js` gives baked parts a wood grain or a weave and can be used by other places.
+
+### Toybox: the village playground looks new
+- **Only the looks of `?toybox=playground` changed.** Solids, moving pieces, stages, toys and scoring are the ones it had.
+- **Equipment with small parts:** a steel slide with worn paint, swings on chains, a merry-go-round with carved horses, mirrors and lamps, painted tyres with tread, a climbing frame with clamps and a forgotten cardigan, a bench with a jam jar, a book and a satchel.
+- **Ground and surroundings:** lawn, sand, bark and trodden earth in one mesh, standing grass and flowers, leafy trees, detailed cottages and church, a fence with an open gate, a hopscotch, a small sandpit, fields up to the horizon.
+- **What moves:** wind in grass and leaves, falling leaves, washing, swallows, sparrows that fly off when the plane comes near, the cat's tail, the seesaw, chimney smoke.
+- **Cost:** about 355,000 triangles and 83 draw calls instead of 82,000 and 33 at the merry-go-round on high. Phones get fewer leaves and less grass.
+- **Code:** `src/toybox/rooms/playground.js` with `playgroundKit.js`, `playgroundYard.js` and `playgroundLife.js`; the old drawing is gone from `src/toybox/scenery.js`.
+
+### The farm sandbox looks like a sandbox
+- **New looks for `?toybox=sandbox`, the same game:** the solids, stages and numbers are untouched. A castle out of bucket moulds with brick walls and scallops over the gates, planks with grain and nails, sand with ruts, rake marks, footprints and finger drawings, heaps that run out into the sand, and new models of the bucket, spade, watering can, drain pipe and biscuit tins.
+- **Grandpa's yard:** a barn, two cottages, apple trees and a hedge, bales, a tricycle, a deck chair, wellingtons, a wheelbarrow, daisies and tall grass.
+- **What moves:** grass, leaves, sunflowers, the washing and the paper flags in the wind, two pinwheels, butterflies, sparrows, and a stork that claps. All of it stands still with reduced motion.
+- **Code:** `src/toybox/rooms/sandboxLook.js` and `sandboxKit.js` (sand, brick, timber and leaf surfaces, a wind shader); the old look left `src/toybox/scenery.js`. About twice the triangles of before; the sun's shadow, the surface relief and the rounder trees follow Settings → Graphics.
+
+### Pressed billiards and snooker: a mole in the pockets
+- **Szufla the mole** (`src/toybox/rooms/cueMole.js`) lives under both tables. Whatever goes down a pocket he shoots out again, **into the trough of the player who potted it**: red rags for Tryk, blue ones for Kostek.
+- **A ball that comes back into the game** (a colour in snooker, the white, the 8 on the break) he throws straight onto its place on the table. The next turn waits until it lies there.
+- The flat boxes are now mangers with hay, one on each side, and the view over the table shows both.
+- In billiards a ball lies with whoever potted it, also when it belongs to the other one's group.
+
+### Toybox: Harvest in Roztocze — a day's work without a boss
+- **A new place (`?toybox=roztocze`), 44 in all:** wheat over two hills of Roztocze, three kurgans nobody drives over, a field road, a wooden church, stone crosses from Brusno, a gorge in the loess. The first place on real slopes: machines lean with the ground, go slower uphill, and the slower the fuller the tank.
+- **Three stages, each on what the last one has left:** mow and empty the tank into a horse-drawn wagon that comes when you honk; press the straw, which lies exactly where the combine has driven, into small square or big round bales; load them with a fork on the tractor or with the **Cyclops**, a new machine with a long arm and a grab (`src/player/vehicles/cyclops.js`), and change over between the two as you like.
+- **No boss and no way to lose** (`calm` in `src/toybox/catalog.js`). A storm comes up while you work; with the last bale come the harvest wreath, the rain, and small blue lights on the kurgans. In the story it is a side chapter after the field at noon.
+- **Fixed: the combine's unloading pipe swung inwards**, over its own cab. It now swings out to the right, and the grain falls from its end, in Grandpa's field and the field at noon too.
+- **Kasztan, the horse before the wagon** (`src/toybox/rooms/kasztan.js`): one skin over 26 bones, a pale mane and tail, feathered hooves and full harness. He walks, trots and steps round in a turn, and a hoof on the ground stays where it is. Standing, he rests a leg, chases flies, looks at whoever is near and grazes; called, he neighs. The wagon now starts and stops gently.
+- **For other places:** `rig.ground`, `rig.fit` and `rig.spout()` in `src/player/vehicles/farm.js` (slopes, another tool behind the tractor, the end of the pipe), `setMood()` in `src/audio/director.js`, `rainFalls()` in `src/audio/ambience.js`.
+- **Tests:** `npm run test:toybox-roztocze`; `node tests/roztocze.mjs` runs in `npm run test:sim` too.
+
 ### Birthday table: the co-pilot no longer waits for ever at the gate
 - If some men were lying down when the squad was sent to the bolt, too few pulled and the co-pilot waited for the rest. It now calls them back and sends all of them.
 

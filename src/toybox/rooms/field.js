@@ -58,7 +58,7 @@ function harvest(stage, { run }) {
             else if ((shut -= dt) <= 0 && wheat.grid.open(wheat.grid.at(rig.spot(HEADER.at, _w).x, _w.z))) { shut = 90; _playEmptyClip(); }
             rig.load = 0.18 * tank / TANK;
             if (rig.tool && tank > 0 && by() && Math.abs(rig.t.v) < 0.9) {
-                const k = Math.min(tank, POUR * dt); tank -= k; field.wagon += k / need; const a = rig.spot(-4, _w).setY(F + 58), b = _v.set(WAGON.x, F + 48, WAGON.z);
+                const k = Math.min(tank, POUR * dt); tank -= k; field.wagon += k / need; const a = rig.spout(_w), b = _v.set(WAGON.x, F + 48, WAGON.z);
                 for (let i = 0; i < 3; i++) { const q = Math.random(); emit(SPARK, a.x + (b.x - a.x) * q, a.y + 26 * Math.sin(q * Math.PI) + (b.y - a.y) * q, a.z + (b.z - a.z) * q, { vx: rnd(-6, 6), vy: 6, vz: rnd(-6, 6), g: 60, life: 0.4, s0: 3, color: GRAIN }); }
                 if ((pours -= dt) <= 0) { pours = 9; _playFarm('pour'); } if (tank <= 0) { _playCollectGreen(); told = true; if (!enough()) banner('Empty again', 'Drive back into the wheat and mow on.'); }
             }
