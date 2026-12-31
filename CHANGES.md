@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: the village playground looks new
+- **Only the looks of `?toybox=playground` changed.** Solids, moving pieces, stages, toys and scoring are the ones it had.
+- **Equipment with small parts:** a steel slide with worn paint, swings on chains, a merry-go-round with carved horses, mirrors and lamps, painted tyres with tread, a climbing frame with clamps and a forgotten cardigan, a bench with a jam jar, a book and a satchel.
+- **Ground and surroundings:** lawn, sand, bark and trodden earth in one mesh, standing grass and flowers, leafy trees, detailed cottages and church, a fence with an open gate, a hopscotch, a small sandpit, fields up to the horizon.
+- **What moves:** wind in grass and leaves, falling leaves, washing, swallows, sparrows that fly off when the plane comes near, the cat's tail, the seesaw, chimney smoke.
+- **Cost:** about 355,000 triangles and 83 draw calls instead of 82,000 and 33 at the merry-go-round on high. Phones get fewer leaves and less grass.
+- **Code:** `src/toybox/rooms/playground.js` with `playgroundKit.js`, `playgroundYard.js` and `playgroundLife.js`; the old drawing is gone from `src/toybox/scenery.js`.
+
 ### Toybox: Pressed billiards and Pressed snooker — two games against a bot
 - **Two new places (`?toybox=billiards`, `?toybox=snooker`), 42 in all:** eight-ball in a farmyard and a frame of snooker with six reds on a meadow by lantern light. The balls are pressed cubes of dyed straw, and the tank is the cue. No boss and no shooting: the first Toybox places that are a game **against** somebody.
 - **Kostek**, a tank of pressed straw, plays by the same rules and with the same balls. He thinks a shot through on the real table and then misses a little, less with every level; the level follows your stars.

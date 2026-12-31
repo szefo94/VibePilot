@@ -134,7 +134,7 @@ const sandbox = {
 
 // --- The village playground --------------------------------------------------------------------------------------------
 const STEEL = 0x8fa0ad;
-/** The chute as steps for the collision engine, which has no sloping box; scenery.js draws the slope they follow. */
+/** The chute as steps for the collision engine, which has no sloping box; rooms/playgroundKit.js draws the slope they follow. */
 const SLIDE = { x: -430, z0: 90, z1: -190, y0: 196, y1: 14, w: 80 };
 const chute = Array.from({ length: 10 }, (_, i) => { const t = (i + 0.5) / 10; return box(`slide.step.${i}`, SLIDE.x, SLIDE.y0 + (SLIDE.y1 - SLIDE.y0) * t - 10, SLIDE.z0 + (SLIDE.z1 - SLIDE.z0) * t, SLIDE.w, 20, 28, RED, { hidden: true }); });
 /** Three tyres standing upright in a row, their holes along the row: balls round each ring. */

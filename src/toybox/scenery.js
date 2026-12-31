@@ -1,16 +1,16 @@
 /**
  * What a Toybox place looks like: the solids of its map (places.js) in their colours, and around them everything that is
- * only looked at — walls and a window, farm fields, village houses.
+ * only looked at — walls and a window, farm fields. (The village playground's looks are in rooms/playground.js.)
  *
  *   buildPlace(id, map)      → (arena) => { group, blades }: the `build` of world/bedroom/index.js enterRoom
- *   placeMovers(map, t)      stand the moving pieces (swings, riders) where they are `t` seconds into the mission
+ *   placeMovers(map, t)      stand the moving pieces (the playground's swings and riders) where they are `t` seconds into the mission
  *   moverHit(map, t, p, r)   is a sphere of radius r at p touching one of them?
  *
  * All solids and still scenery bake into one mesh with vertex colours (core/meshkit.js), darker towards the floor; soft
  * shadow patches under everything that stands on it make up for the sun's shadows where Settings → Graphics has them off.
  * Nothing three.js is built when this module loads.
  */
-import { bake, kitMaterial, part, profile } from '../core/meshkit.js';
+import { bake, kitMaterial, profile } from '../core/meshkit.js';
 import { groundLevel } from '../config.js';
 import { drawCan } from '../world/bedroom/furniture.js';
 import { buildBedroom } from '../world/bedroom/look.js';
@@ -86,7 +86,7 @@ function bedroom(group, still) {
     still.push(put(block(90, 1.5, 64), 0xffffff, 170, 219, 540, { ry: 0.2 }), put(cyl(3, 3, 60, 6), 0xf0b92e, 230, 222, 530, { rx: Math.PI / 2, ry: 0.6, order: 'YXZ' }));
     still.push(put(cyl(53, 53, 10, 32), 0xf1ead9, -200, 71, 560), put(new THREE.TorusGeometry(53, 2.4, 8, 32), 0xf0b92e, -200, 75, 560, { rx: Math.PI / 2 }), put(cyl(54, 54, 8, 32), 0xf0b92e, -200, 8, 560)); // the drum's skin, over the top of the solid one and not level with it, and its hoops
 }
-// --- Out of doors: what both yards share ---
+// --- Out of doors: the sandbox ---
 function grassTexture(rnd, tone, repeat) {
     return canvasTexture(512, 512, (ctx, w, h) => {
         ctx.fillStyle = `hsl(${tone}, 34%, 54%)`; ctx.fillRect(0, 0, w, h);
@@ -184,53 +184,7 @@ function pipeParts(x, z, d) {
     return out;
 }
 
-function playground(group, still, map) {
-    const rnd = stream(37);
-    group.add(sheet(7000, 7000, surface(grassTexture(rnd, 82, [22, 22]), 1), 0, -1, 0));
-    // Bark and sand under the equipment, worn paths between
-    const yard = canvasTexture(1024, 1024, (ctx, w, h) => {
-        ctx.translate(w / 2, h / 2); ctx.scale(w / 1700, h / 1700);
-        const patch = (x, z, rx, rz, color) => { for (let i = 0; i < 5; i++) { ctx.globalAlpha = 0.35; ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, z, rx - i * 9, rz - i * 9, 0, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; };
-        ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(206,186,146,0.6)';
-        for (const lw of [80, 56]) { ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(0, -850); ctx.quadraticCurveTo(40, -300, -40, 0); ctx.quadraticCurveTo(-60, 200, -40, 330); ctx.moveTo(-40, 0); ctx.quadraticCurveTo(200, 60, 410, 250); ctx.moveTo(-40, 0); ctx.quadraticCurveTo(-250, 40, -430, 0); ctx.moveTo(0, -250); ctx.lineTo(330, -300); ctx.stroke(); }
-        patch(-430, 20, 130, 270, '#e4d2a8'); patch(410, 270, 250, 170, '#e4d2a8'); patch(330, -300, 210, 210, '#e4d2a8'); patch(-40, 330, 190, 190, '#cfa884'); patch(0, -430, 220, 110, '#cfa884');
-        for (let i = 0; i < 2600; i++) { const x = rnd(-700, 700), z = rnd(-650, 600); ctx.fillStyle = i % 2 ? 'rgba(80,60,30,0.18)' : 'rgba(255,240,200,0.18)'; ctx.fillRect(x, z, 5, 5); }
-    });
-    const yardMat = surface(yard, 1); yardMat.transparent = true; yardMat.polygonOffset = true; yardMat.polygonOffsetFactor = -1; yardMat.polygonOffsetUnits = -1;
-    group.add(sheet(1700, 1700, yardMat, 0, 0, 0, { ry: Math.PI }).rotateZ(Math.PI)); // (turned so that the painting's z is the world's)
-    // The slide's chute over its stepped solids, side rails, ladder, roof gable
-    const { x, z0, z1, y0, y1, w } = map.slide, len = Math.hypot(z1 - z0, y1 - y0), tilt = Math.atan2(y0 - y1, z0 - z1), my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
-    still.push(put(block(w, 8, len + 16), 0xe2473d, x, my + 4, mz, { rx: -tilt }));
-    for (const s of [-1, 1]) still.push(put(block(8, 26, len + 16), 0xf0b92e, x + s * (w / 2), my + 14, mz, { rx: -tilt }), put(block(7, 230, 7), 0x3b78c9, x + s * 26, 104, 232, { rx: -0.22 }));
-    for (let i = 0; i < 7; i++) still.push(put(block(52, 6, 8), 0xf0b92e, x, 24 + i * 27, 251 - i * 6));
-    still.push(put(profile([[-78, 0], [78, 0], [0, 62]], 150), 0xd8413a, x, 336, 155), put(ball(12), 0xf0b92e, x, 402, 155));
-    for (const s of [-1, 1]) still.push(put(block(6, 60, 110), 0x4ea45a, x + s * 48, 240, 155));
-    // Merry-go-round roof in red and white, tyres, monkey-bar joints
-    for (let i = 0; i < 12; i++) still.push(put(new THREE.ConeGeometry(164, 46, 1, 1, false, i / 12 * TAU, TAU / 12), i % 2 ? 0xf6efdf : 0xe2473d, 330, 226, -300));
-    still.push(put(cyl(162, 162, 12, 24), 0xf0b92e, 330, 203, -300), put(ball(13), 0xf0b92e, 330, 256, -300), put(cyl(152, 152, 4, 24), 0xe2473d, 330, 21, -300));
-    for (const [tx, tz] of map.tyres.at) still.push(put(new THREE.TorusGeometry(map.tyres.r, map.tyres.thick, 10, 26), 0x33363b, tx, 62, tz, { ry: map.tyres.heading }), put(new THREE.TorusGeometry(map.tyres.r + 9, map.tyres.thick - 5, 6, 26), 0x4a4e55, tx, 62, tz, { ry: map.tyres.heading }));
-    for (const px of [-150, -40, 70]) for (const pz of [220, 330, 440]) still.push(put(ball(12, 8), 0xf0b92e, px, 262, pz));
-    for (const s of [-1, 1]) still.push(put(cyl(4, 4, 26, 6), 0x8fa0ad, -560 + Math.sin(0.5) * s * 0 + Math.cos(0.5) * s * 104, 58, -430 - Math.sin(0.5) * s * 104));
-    // The village: church, cottages, lime trees, a fence, flowers in the grass
-    house(still, -1300, 1900, 4.6, 2.6, 0xf3ead4, 0xa94a38); house(still, 300, 2300, 5, 3.1, 0xe6c98f, 0x7a4a34); house(still, 1800, 1500, 4.6, 3.9, 0xbfd3dc, 0xa94a38); house(still, -2200, 200, 4.6, 1.5, 0xf7f2e4, 0x5b4a42); house(still, 2200, -900, 4.4, -1.4, 0xf3ead4, 0xa94a38);
-    still.push(put(block(300, 900, 300), 0xf7f0de, -500, 450, 2500), put(new THREE.ConeGeometry(240, 560, 4), 0x5d7f74, -500, 1180, 2500, { ry: Math.PI / 4 }), put(block(560, 460, 420), 0xf7f0de, -160, 230, 2500), put(profile([[-230, 0], [230, 0], [0, 260]], 580), 0xa94a38, -130, 455, 2500, { ry: Math.PI / 2 }), put(block(14, 130, 14), 0xd9b858, -500, 1520, 2500), put(block(70, 14, 14), 0xd9b858, -500, 1540, 2500), put(cyl(60, 60, 8, 20), 0xffffff, -500, 720, 2346, { rx: Math.PI / 2 }));
-    for (let i = 0; i < 20; i++) { const a = i / 20 * TAU, r = i % 2 ? rnd(1250, 1500) : rnd(2400, 3000); tree(still, rnd, Math.cos(a) * r, Math.sin(a) * r, i % 2 ? rnd(2, 2.6) : rnd(3.4, 4.6), i % 3 ? 0x6f9a3e : 0xc2913a); }
-    pickets(still, -1080, 980, 1080, 980, 0x9b6b40, 54); pickets(still, -1080, -980, -160, -980, 0x9b6b40, 54); pickets(still, 160, -980, 1080, -980, 0x9b6b40, 54); pickets(still, -1080, -980, -1080, 980, 0x9b6b40, 54); pickets(still, 1080, -980, 1080, 980, 0x9b6b40, 54);
-    for (let i = 0; i < 120; i++) { const fx = rnd(-900, 900), fz = rnd(-850, 850); if (Math.hypot(fx + 430, fz) < 260 || Math.hypot(fx - 410, fz - 270) < 270 || Math.hypot(fx - 330, fz + 300) < 230 || Math.hypot(fx + 40, fz - 330) < 210) continue; still.push(put(cyl(1.2, 1.2, 18, 4), 0x5c8a3a, fx, 9, fz), put(ball(5, 6), [0xffffff, 0xf5c02f, 0xe05a4a][i % 3], fx, 19, fz, { sy: 0.5 })); }
-}
-
 // --- Moving pieces ---
-function moverParts(m) {
-    if (m.kind === 'swing') return [part(block(56, 8, 26), 0xd8413a, { y: -m.length }), ...[-24, 24].map(x => part(cyl(1.8, 1.8, m.length, 5), 0xb9c2c9, { x, y: -m.length / 2 }))];
-    const out = [];
-    for (let i = 0; i < m.n; i++) { // a horse on its pole
-        const a = i / m.n * TAU, x = Math.sin(a) * m.r, z = Math.cos(a) * m.r, c = [0xf6efdf, 0xc98f5a, 0x8fa0ad, 0xe8c37a][i % 4], ry = a + Math.PI / 2;
-        const at = (geo, color, dx, y, dz, t) => out.push(part(geo, color, { x: x + dx * Math.cos(ry) + dz * Math.sin(ry), y, z: z - dx * Math.sin(ry) + dz * Math.cos(ry), ry, order: 'YXZ', ...t }));
-        at(cyl(2.5, 2.5, 180, 6), 0xf0b92e, 0, 110, 0); at(ball(15, 10), c, 0, m.y, 0, { sz: 1.7 }); at(block(9, 28, 12), c, 0, m.y + 20, 22, { rx: 0.5 }); at(block(9, 11, 22), c, 0, m.y + 33, 33); at(block(18, 5, 18), 0xd8413a, 0, m.y + 14, 0);
-        for (const [lx, lz] of [[-7, 15], [7, 15], [-7, -15], [7, -15]]) at(block(5, 28, 5), c, lx, m.y - 22, lz, { rx: lz > 0 ? -0.5 : 0.5 });
-    }
-    return out;
-}
 const swingAt = (m, t) => m.swing * Math.sin(t / m.period * TAU + m.phase);
 const roundAt = (m, t) => t / m.period * TAU + (m.turned ?? 0); // `turned`: what the wasp queen's fight has spun it by
 export function placeMovers(map, t) {
@@ -279,7 +233,7 @@ function gamerRoom(arena, map) {
     return { group, blades };
 }
 
-const BUILD = { room: bedroom, sandbox: sandpit, playground };
+const BUILD = { room: bedroom, sandbox: sandpit };
 export const buildPlace = (id, map) => (id === 'gamer' ? arena => gamerRoom(arena, map) : arena => {
     const group = new THREE.Group(), still = arena.solids.filter(s => !s.hidden).map(solidPart);
     group.name = `toybox:${id}`;
@@ -287,10 +241,5 @@ export const buildPlace = (id, map) => (id === 'gamer' ? arena => gamerRoom(aren
     const mesh = new THREE.Mesh(groundShade(bake(still)), kitMaterial({ roughness: 0.72, metalness: 0 }));
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh, contactShadows(arena.solids));
-    for (const m of map.movers ?? []) {
-        m.mesh = new THREE.Mesh(bake(moverParts(m)), kitMaterial({ roughness: 0.6, metalness: 0 }));
-        m.mesh.position.set(m.x, F + (m.kind === 'swing' ? m.top : 0), m.z); m.mesh.castShadow = true;
-        group.add(m.mesh);
-    }
     return { group, blades: null };
 });
