@@ -11,6 +11,7 @@ import { cameraBoom } from '../sim/planeContact.js';
 import { aiming, cameraUp } from './arcade.js';
 import { arcade, mounted } from './flightMode.js';
 import { mountCamera } from './mount.js';
+import { tow } from './tow.js';
 import { sight, vehicle } from './vehicle.js';
 import { applyShake } from '../effects/shake.js';
 
@@ -21,6 +22,8 @@ const _goOrbitDist = 35;
 // Chase offset behind and above the plane per Settings → Camera distance (settings.cameraView); "normal" is the
 // offset the game has always had
 const CHASE = Object.freeze({ close: Object.freeze([0, 6, -16]), normal: Object.freeze([0, 8, -22]), far: Object.freeze([0, 11, -30]) });
+
+const TOWING = 1.45; // times that far off while something hangs behind the plane (tow.js): it is in the picture, and not in front of the lens
 
 // Speed you can feel: the field of view widens with airspeed (dives included) — less with reduced motion
 const BASE_FOV = 75;
@@ -86,7 +89,8 @@ export function updateCamera(dt) {
         return;
     }
     const chase = CHASE[settings.cameraView] ?? CHASE.normal, beast = mounted(); // read every frame: a change glides in through the lerp below
-    _camOffset.set(chase[0], chase[1], chase[2]).applyQuaternion(plane.quaternion);
+    const back = tow.load ? TOWING : 1;
+    _camOffset.set(chase[0], chase[1] * back, chase[2] * back).applyQuaternion(plane.quaternion);
     const camTarget = _sv1.copy(plane.position).add(_camOffset);
     if (beast) mountCamera(chase, camTarget, _beastLook, reducedMotion());
     // The boom shortens the point the camera glides to, so it comes in and goes back out through the lerp, steadily (drawn

@@ -4,6 +4,7 @@ Forty short missions in places from childhood, seen from a toy's height. A place
 
 - [Stars and time](#stars-and-time)
 - [Every flight is a little different](#every-flight-is-a-little-different)
+- [Carrying things by plane](#carrying-things-by-plane)
 - [The places](#the-places)
 - [Every place, stage by stage](#every-place-stage-by-stage)
 - [The story: The Broken Lullaby](#the-story-the-broken-lullaby)
@@ -36,6 +37,10 @@ After each flight a place draws its next mission: some places add an extra task,
 
 - `?draw=classic` flies the plain version, and `?draw=` with a list picks the parts by name;
 - with `?seed=` nothing is drawn.
+
+## Carrying things by plane
+
+Some tasks ask you to bring something: cartridges, fuses, gears, socks. Fly up to the thing and the plane lets down a hook on a string. Touch the thing with the hook or with the plane, and it hangs on the string and trails behind you, swinging out in the turns. Fly through the ring at the marked place to deliver it. A crash drops it, and it lies where you found it. While something hangs behind the plane, the camera stands a little farther back.
 
 ## The places
 
