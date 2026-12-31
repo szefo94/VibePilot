@@ -3,6 +3,7 @@
  * multiplayer branch) changes them with setRules() at import time, before the world is populated.
  */
 export const RULES = {
+    islands: true,      // the sea, the islets and all that is on them (world/populate.js) — false: nothing of them is built and no frame is drawn until the place stands (src/toybox)
     enemies: true,      // bases, fleets, squadrons (world/populate.js)
     roamingFighters: true, // the legacy fighters that wander the map and respawn at random places
     interceptors: true, // timed interceptor waves (main.js) and the I key

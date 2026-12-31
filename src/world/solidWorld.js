@@ -1,7 +1,7 @@
 /**
  * The solid-world seam: which authored room, if any, this page is flying in.
  *
- * A page has the seeded islands as its base world, always built at load. A solid room (the bedroom: src/sim/bedroom.js)
+ * A page has the seeded islands as its base world, built at load (a Toybox page has none: RULES.islands). A solid room (the bedroom: src/sim/bedroom.js)
  * is entered over them (src/world/bedroom/index.js enterRoom), and every consumer that asks "where is the ground, the
  * ceiling, the edge?" asks this module first:
  *

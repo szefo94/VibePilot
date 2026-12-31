@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Toybox: Harvest in Roztocze — a day's work without a boss
-- **A new place (`?toybox=roztocze`), 43 in all:** wheat over two hills of Roztocze, three kurgans nobody drives over, a field road, a wooden church, stone crosses from Brusno, a gorge in the loess. The first place on real slopes: machines lean with the ground, go slower uphill, and the slower the fuller the tank.
+- **A new place (`?toybox=roztocze`), 44 in all:** wheat over two hills of Roztocze, three kurgans nobody drives over, a field road, a wooden church, stone crosses from Brusno, a gorge in the loess. The first place on real slopes: machines lean with the ground, go slower uphill, and the slower the fuller the tank.
 - **Three stages, each on what the last one has left:** mow and empty the tank into a horse-drawn wagon that comes when you honk; press the straw, which lies exactly where the combine has driven, into small square or big round bales; load them with a fork on the tractor or with the **Cyclops**, a new machine with a long arm and a grab (`src/player/vehicles/cyclops.js`), and change over between the two as you like.
 - **No boss and no way to lose** (`calm` in `src/toybox/catalog.js`). A storm comes up while you work; with the last bale come the harvest wreath, the rain, and small blue lights on the kurgans. In the story it is a side chapter after the field at noon.
 - **Fixed: the combine's unloading pipe swung inwards**, over its own cab. It now swings out to the right, and the grain falls from its end, in Grandpa's field and the field at noon too.
@@ -14,8 +14,34 @@
 - **What has wheels turns as a real vehicle does:** `A` and `D` turn the wheels, up to 34° (roller 38°, plough 39°, combine 40°), and the circle follows from that angle and from how far apart the axles are (`wheeled()` in `src/player/vehicles/farmDrive.js`). Before, the circle was a number of its own, 26 to 40 units; now it is about 48 to 69 (see `GEAR` of each). The machine turns about the axle that is not steered, so the tail follows the nose and the combine, steered at the back, swings its tail out.
 - **The wheels you see go where the vehicle goes:** each one stands across the line to the middle of the circle, the inner ones more than the outer ones, and rolls as fast as its own way is long (`turnWheels()`). Both drums of the roller are steered, each in a yoke of its own that turns with it, and each rolls the dough the way it points.
 - **The co-pilot** tries a few manoeuvres in its head and backs up when a place cannot be reached in one go (`steerFor()`); its ways round the plough's snowmen, the cutters and the turnip are laid out for the wider circle.
-- **Balance for the wider circle:** the rats fall off the garbage truck in the gentler bends too; Salty, the snowmen and Mister Drift need a little less snow moved.
+- **Balance for the wider circle:** the rats fall off the garbage truck in the gentler bends too; Salty, the snowmen and Mister Drift need a little less snow moved; Zakwas grows and crawls back to the stove more slowly.
 - What runs on tracks (tank, excavator, wrecking crane) is unchanged.
+
+### Sandbox Storm: a lost well starts again beside the well
+- **The bug:** after "The well is lost!" the tank came back far down the road and had to drive to the well again. It now comes back beside the well; the same happens when the tank is destroyed during the defence.
+
+### Nitro for the plane
+- **Hold Left Shift** (B on a gamepad, LT in the Classic layout, **NITRO** on a phone) for a burst of speed on top of full throttle. It lasts 3 seconds and fills up again in 14. Burnt out, it lights again only after the key was let go and a quarter of it is back.
+- Every aircraft of the single-player game has it, in both flight models and with the co-pilot. Vehicles, the wyvern and the gryphon have none; online there is none either, because the server would refuse the speed.
+- The engine burns blue, sounds higher, and the view widens (not with reduced motion). A bar beside the weapons shows the store.
+- The key and the button can be changed in Settings → Controls. A pad whose buttons were set before gets nitro on a free one.
+- On a phone NAP moved one place outwards to make room (Arcade stick, Tilt and Pro wheels).
+- Rules: `src/sim/nitro.js`, `src/player/nitro.js`; tests: `tests/nitro.mjs`, `npm run test:arcade-flight`.
+
+### Pressed billiards and snooker: rams instead of tanks
+- **Why:** nothing showed what moves the balls, because the tank did not shoot. Now **Tryk**, the farm's ram, takes a run-up and butts the white with his horns. **Kostek** is a ram too, pressed out of straw.
+- **Strength is the length of the run-up**, up to about four times his own length. The bar still shows it. How he holds his head tells the spin: high for top, low for back.
+- He climbs on the cushion or on a ball where one is in the way, and dives at the white from there. The stilts are gone.
+- **Kostek's charge is seen from close by**; before, the camera stayed over the whole table.
+- A new vehicle with looks in the Garage (`src/player/vehicles/ram.js`, `ramModel.js`), hooves and a bleat. The tank is again as it was before the two games (`field.game` moved to the ram).
+
+### Toybox: Hovercraft hockey — two against two with bots
+- **A new place (`?toybox=hockey`), 43 in all:** a rink behind the school on a winter night, with floodlights and penguins in the stands. Two against two: Pufek, the orange hovercraft, and his partner Iskra, a yellow one, against Mrozek and Szron, two blue ones. All but Pufek are bots. First to 5 goals wins (3 in the "For kids" mode, `?goals=1` to `9`); `?side=1` plays one against one.
+- **The match:** the puck clings lightly to the bumper. `Space` shoots or passes it, or shoves a rival, `R` blows a gust out behind you, `Q` is turbo, and `E` turns the camera to the puck. The half circle before a goal pushes every hovercraft out, and a puck that is stuck drops in the middle again.
+- **Interceptions:** you and the rivals catch passes and shots, and take the puck off a rival's bumper by holding your own to it for about a quarter of a second. A hard bump or a shove shakes it loose too. Gusts and shoves leave your own partner alone.
+- **The bots** play by the same rules with the same six inputs as you. They pass, and one stands in the way of a pass. The rivals' level follows your stars and drops one step after you lose; Iskra is as good as they are, but at least "fair".
+- **Code:** the rules and the bot are plain numbers (`src/sim/hockey.js`, `hockeyBot.js`). A second player could take a bot's place later; that is not built yet. `rig.game` in `src/player/vehicles/hovercraft.js` lets a place turn the hovercraft into something else. Outside the story, without hardmode and without a boss.
+- **Tests:** `npm run test:toybox-hockey`; the rules run in `npm run test:sim` too.
 
 ### Toybox: Pressed billiards and Pressed snooker — two games against a bot
 - **Two new places (`?toybox=billiards`, `?toybox=snooker`), 42 in all:** eight-ball in a farmyard and a frame of snooker with six reds on a meadow by lantern light. The balls are pressed cubes of dyed straw, and the tank is the cue. No boss and no shooting: the first Toybox places that are a game **against** somebody.

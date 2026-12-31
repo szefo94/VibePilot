@@ -70,7 +70,7 @@ guard('garageList', () => { // every machine something is flown or driven in, an
     const rides = [...new Set(Object.values(BRIEFS).flatMap(b => b.rides))].sort(), ids = G.GARAGE.map(m => m.id).sort();
     const extras = G.GARAGE.every(m => m.extras.length === 3 && new Set(m.extras.map(e => e.id)).size === 3 && m.extras.every(e => e.at.length === 3 && e.s > 0));
     const colours = G.GARAGE.every(m => m.id === 'jet' || (m.body.length && m.trim.length));
-    check('garageList', ids.join() === [...new Set([...rides, 'jet'])].sort().join() && ids.length === 26 && extras && colours, { rides, ids });
+    check('garageList', ids.join() === [...new Set([...rides, 'jet'])].sort().join() && ids.length === 27 && extras && colours, { rides, ids });
 });
 guard('medalsCount', () => {
     const ids = K.MEDALS.map(m => m.id);
@@ -400,8 +400,8 @@ guard('controlsDefaults', () => {
         && def.touch.preset === null && C.PAD_FAMILIES.every(f => def.pad[f].layout === 'arcade')
         && C.TOUCH_PRESETS.join() === 'arcade,tilt,pro,hybrid' && C.TOUCH_PRESETS.every(p => same(def.touch.tune[p], C.DEFAULT_TOUCH_TUNE))
         && C.PAD_FAMILIES.every(f => same(def.pad[f], C.DEFAULT_PAD_TUNE))
-        && same(C.ACTIONS, [...C.HELD_ACTIONS, ...C.TAP_ACTIONS]) && new Set(C.ACTIONS).size === 25 && C.ACTIONS.every(a => same(def.keys[a], C.DEFAULT_BINDINGS[a]))
-        && allCodes.length === 25 && new Set(allCodes).size === 25 && allCodes.every(c => C.CODE_RE.test(c)) // one key each, no two actions share one
+        && same(C.ACTIONS, [...C.HELD_ACTIONS, ...C.TAP_ACTIONS]) && new Set(C.ACTIONS).size === 26 && C.ACTIONS.every(a => same(def.keys[a], C.DEFAULT_BINDINGS[a]))
+        && allCodes.length === 26 && new Set(allCodes).size === 26 && allCodes.every(c => C.CODE_RE.test(c)) // one key each, no two actions share one
         && def.keys.fire[0] === 'Space' && def.keys.throttleUp[0] === 'KeyW' && def.keys.pitchUp[0] === 'ArrowUp'
         && same(S.emptyRecord().controls, def) && same(S.sanitize({ v: 1 }).controls, def) && same(S.sanitize({ v: 1, controls: 'x' }).controls, def);
     check('controlsDefaults', ok, { preset: def.touch.preset, actions: C.ACTIONS.length });

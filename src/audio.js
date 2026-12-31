@@ -295,6 +295,19 @@ const CAMP = {
 };
 export function _playCamp(kind) { counted(`camp.${kind}`); play(t => CAMP[kind](t, fxRange(0.93, 1.07))); }
 
+/** Hockey on hovercraft (toybox/rooms/hockeyPlay.js); v: how hard, 0 … 1. What the ice, the blower and the horn sound like is POND. */
+const HOCKEY_SFX = {
+    shot(t, k) { sweep(t, 'triangle', 260 * k, 780 * k, 0.05, 0.2, 0.09); sweep(t, 'sine', 150 * k, 52, 0.12, 0.4, 0.18); return burst(t, 'bandpass', 2300 * k, 900, 1.6, 0.3, 0.07); },
+    miss: (t, k) => sweep(t, 'triangle', 240 * k, 520 * k, 0.07, 0.13, 0.12),
+    hit(t, k, v) { sweep(t, 'triangle', 860 * k, 420 * k, 0.03, 0.05 + 0.14 * v, 0.06); return burst(t, 'bandpass', 1800 * k, 900, 2, 0.05 + 0.18 * v, 0.05); },
+    board(t, k, v) { sweep(t, 'sine', 180 * k, 74, 0.09, 0.08 + 0.3 * v, 0.16); return burst(t, 'lowpass', 1300 * k, 320, 0.9, 0.06 + 0.24 * v, 0.1); },
+    post(t, k) { sweep(t, 'triangle', 1480 * k, 1460 * k, 0.05, 0.16, 0.5); return sweep(t, 'sine', 2210 * k, 2200 * k, 0.04, 0.07, 0.4); },
+    whistle(t) { let last; for (let i = 0; i < 9; i++) last = sweep(t + i * 0.045, 'square', i % 2 ? 2350 : 2080, i % 2 ? 2120 : 2330, 0.02, 0.035, 0.05); return last; },
+    cheer(t, k) { burst(t, 'bandpass', 900 * k, 1500 * k, 0.6, 0.16, 1.5); burst(t + 0.15, 'bandpass', 1700 * k, 1100, 0.9, 0.08, 1.3); let last; for (let i = 0; i < 7; i++) last = sweep(t + 0.05 + i * 0.13, 'triangle', (560 + (i * 173) % 300) * k, (820 + (i * 97) % 260) * k, 0.08, 0.05, 0.14); return last; },
+    tick: t => chime(t, inTune(76), 0.09, 0.16),
+};
+export function _playHockey(kind, v = 0.5) { counted(`hockey.${kind}`); play(t => HOCKEY_SFX[kind](t, fxRange(0.94, 1.06), v)); }
+
 /** Billiards and snooker with balls of pressed straw (toybox/rooms/cuePlay.js); v: how hard, 0 … 1. Straw does not click: it thumps, dry and short, and rustles. */
 const CUE_SFX = {
     hit(t, k, v) { burst(t, 'bandpass', 900 * k, 260, 0.9, 0.12 + 0.2 * v, 0.09); return sweep(t, 'triangle', (150 + 90 * v) * k, 58, 0.08, 0.16 + 0.2 * v, 0.17); },
@@ -306,6 +319,8 @@ const CUE_SFX = {
     no: t => run(t, [60, 57], 0.1, 0.12, 0.25),
     hop(t, k) { burst(t, 'bandpass', 400 * k, 1500, 1.2, 0.1, 0.16); return sweep(t, 'triangle', 170 * k, 470 * k, 0.16, 0.1, 0.2); },
     land(t, k) { burst(t, 'lowpass', 900 * k, 200, 0.6, 0.12, 0.1); return sweep(t, 'sine', 130 * k, 60, 0.06, 0.13, 0.12); },
+    hoof(t, k, v) { burst(t, 'bandpass', 620 * k, 240, 1.4, 0.03 + 0.09 * v, 0.05); return sweep(t, 'sine', 120 * k, 62, 0.04, 0.03 + 0.1 * v, 0.07); },
+    baa(t, k, v) { let last; for (let i = 0; i < 9; i++) last = sweep(t + i * 0.055, 'sawtooth', (i % 2 ? 268 : 312) * k, (i % 2 ? 290 : 284) * k * (1 - 0.012 * i), 0.05, (0.028 + 0.03 * v) * Math.min(1, (i + 1) / 2) * (1 - i / 12), 0.075); return last; }, // the ram, trembling as they do
 };
 export function _playCue(kind, v = 0.5) { counted(`cue.${kind}`); play(t => CUE_SFX[kind](t, fxRange(0.93, 1.07), v)); }
 
@@ -629,6 +644,17 @@ export function _playNapalmDrop() {
         g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.3); g.gain.exponentialRampToValueAtTime(0.001, t + 1.65);
         src.connect(lp); lp.connect(g); g.connect(master); src.start(t);
         return src;
+    });
+}
+
+/** The nitro: 'lit' with a thump and a rush of blue flame, 'out' with a cough. */
+export function playNitro(what) {
+    counted(`nitro.${what}`);
+    play(t => {
+        const k = fxRange(0.94, 1.06);
+        if (what === 'out') { burst(t, 'bandpass', 700 * k, 180, 1.2, 0.22, 0.14); return burst(t + 0.11, 'bandpass', 480 * k, 120, 1.2, 0.14, 0.16); }
+        sweep(t, 'sine', 130 * k, 42, 0.16, 0.34, 0.24); burst(t, 'bandpass', 500 * k, 2600 * k, 0.8, 0.26, 0.7);
+        return sweep(t, 'sawtooth', 180 * k, 640 * k, 0.5, 0.03, 0.6);
     });
 }
 

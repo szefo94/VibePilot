@@ -25,7 +25,7 @@ export const TOUCH_PRESETS = Object.freeze(['arcade', 'tilt', 'pro', 'hybrid']);
 export const PAD_FAMILIES = Object.freeze(['xbox', 'playstation', 'switch', 'steam', 'generic']);
 export const PAD_LAYOUTS = Object.freeze(['arcade', 'classic']);
 
-export const HELD_ACTIONS = Object.freeze(['pitchUp', 'pitchDown', 'rollLeft', 'rollRight', 'yawLeft', 'yawRight', 'throttleUp', 'throttleDown', 'fire']);
+export const HELD_ACTIONS = Object.freeze(['pitchUp', 'pitchDown', 'rollLeft', 'rollRight', 'yawLeft', 'yawRight', 'throttleUp', 'throttleDown', 'fire', 'nitro']);
 // camera and radar step the camera distance and the radar range (their settings and handlers arrive with the pad plan)
 export const TAP_ACTIONS = Object.freeze(['missile', 'bomb', 'flares', 'napalm', 'laser', 'dayNight', 'mute', 'aceSpawn', 'bossSummon', 'camera', 'radar', 'flightModel', 'copilot', 'keyList', 'feedback', 'fullHud']);
 export const ACTIONS = Object.freeze([...HELD_ACTIONS, ...TAP_ACTIONS]);
@@ -33,7 +33,7 @@ export const ACTIONS = Object.freeze([...HELD_ACTIONS, ...TAP_ACTIONS]);
 const list = (...items) => Object.freeze(items);
 export const DEFAULT_BINDINGS = Object.freeze({
     pitchUp: list('ArrowUp'), pitchDown: list('ArrowDown'), rollLeft: list('ArrowLeft'), rollRight: list('ArrowRight'),
-    yawLeft: list('KeyA'), yawRight: list('KeyD'), throttleUp: list('KeyW'), throttleDown: list('KeyS'), fire: list('Space'),
+    yawLeft: list('KeyA'), yawRight: list('KeyD'), throttleUp: list('KeyW'), throttleDown: list('KeyS'), fire: list('Space'), nitro: list('ShiftLeft'),
     missile: list('KeyR'), bomb: list('KeyE'), flares: list('KeyQ'), napalm: list('KeyX'), laser: list('KeyF'),
     dayNight: list('KeyT'), mute: list('KeyV'), aceSpawn: list('KeyH'), bossSummon: list('KeyK'),
     camera: list('KeyZ'), radar: list('KeyO'), flightModel: list('KeyY'), copilot: list('KeyG'), keyList: list('KeyL'), feedback: list('KeyU'), fullHud: list('Digit0'),
@@ -45,13 +45,14 @@ export const TOUCH_LIMITS = Object.freeze({ sensitivity: list(0.5, 2), deadzone:
 export const DEFAULT_PAD_TUNE = Object.freeze({ layout: 'arcade', swapSticks: false, invertPitch: false, invertYaw: false, sensitivity: 1, deadzone: 0.15, buttons: null });
 export const PAD_LIMITS = Object.freeze({ sensitivity: list(0.5, 2), deadzone: list(0.05, 0.35) });
 
-// The guns fire while their button is held, the rest once a press. No remark (it needs a keyboard), no steering (the sticks do that)
-export const PAD_ACTIONS = Object.freeze(['fire', ...TAP_ACTIONS.filter(action => action !== 'feedback')]);
+// The guns fire and the nitro burns while their button is held, the rest once a press. No remark (it needs a keyboard), no steering (the sticks do that)
+export const PAD_ACTIONS = Object.freeze(['fire', 'nitro', ...TAP_ACTIONS.filter(action => action !== 'feedback')]);
 // Standard mapping, without 9 (Start: pause, so that a menu is always in reach) and 16 (the system's own button)
 export const PAD_BINDABLE = list(0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15);
 
 export const CODE_RE = /^[A-Za-z0-9]{1,24}$/; // KeyW, ArrowUp, Space, Numpad8, ShiftLeft …
 export const MAX_CODES = 2; // … a key's or a pad's
+const NITRO_BUTTONS = list(1, 6, 10); // the right face button, as in Arcade; LT, as in Classic; the left stick's click
 const READ_CODES = 8; // entries read from a stored list, however long it is
 
 const NO_ENUMS = Object.freeze({});
@@ -91,10 +92,13 @@ function cleanCodes(v, def) {
 /** A pad's own buttons: every action with a list of bindable buttons (none = unbound); null stays null, the layout's own. */
 function cleanButtons(raw) {
     if (!isObj(raw)) return null;
-    return Object.fromEntries(PAD_ACTIONS.map(action => {
+    const out = Object.fromEntries(PAD_ACTIONS.map(action => {
         const v = own(raw, action), some = Array.isArray(v) ? v.slice(0, READ_CODES) : [];
         return [action, some.filter((b, i) => PAD_BINDABLE.includes(b) && some.indexOf(b) === i).slice(0, MAX_CODES)];
     }));
+    // Buttons that were chosen before there was nitro: it takes the first of its usual ones that is free
+    if (own(raw, 'nitro') === undefined) out.nitro = NITRO_BUTTONS.filter(b => !Object.values(out).flat().includes(b)).slice(0, 1);
+    return out;
 }
 
 const cleanPreset = v => (typeof v === 'string' && TOUCH_PRESETS.includes(v) ? v : null);

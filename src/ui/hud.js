@@ -1,13 +1,14 @@
 /** Per-frame HUD updates: stats, target distances, ammo bars, memory debug panel. */
 import { TARGET_FPS, bulletDamage, maxPitchRate, maxRollRate, maxSpeed, maxYawRate, minSpeed } from '../config.js';
 import { state } from '../state.js';
-import { bombBarEl, bombStatusEl, bulletDamageValueElement, enemyDistanceElement, flareBarEl, flareStatusEl, groundDistanceElement, gunBarEl, gunStatusEl, markerDistanceElement, missileBarEl, missileStatusEl, napalmBarEl, napalmStatusEl, posXElement, posYElement, posZElement, ratePitchNeg, ratePitchPos, ratePitchVal, rateRollNeg, rateRollPos, rateRollVal, rateYawNeg, rateYawPos, rateYawVal, rotBnkElement, rotHdgElement, rotPchElement, speedBarEl } from './dom.js';
+import { bombBarEl, bombStatusEl, bulletDamageValueElement, enemyDistanceElement, flareBarEl, flareStatusEl, groundDistanceElement, gunBarEl, gunStatusEl, markerDistanceElement, missileBarEl, missileStatusEl, napalmBarEl, napalmStatusEl, nitroBarEl, nitroStatusEl, posXElement, posYElement, posZElement, ratePitchNeg, ratePitchPos, ratePitchVal, rateRollNeg, rateRollPos, rateRollVal, rateYawNeg, rateYawPos, rateYawVal, rotBnkElement, rotHdgElement, rotPchElement, speedBarEl } from './dom.js';
 import { enemyArrow, groundTargetArrow, markerArrow, plane } from '../player/plane.js';
 import { _rotFwd } from '../player/wingTrails.js';
 import { enemies, groundUnits, markers } from '../entities/registry.js';
 import { groundUnitWorldPos } from '../combat/damage.js';
 import { craft, onCraft } from '../player/craft.js';
-import { onBoard } from '../player/vehicle.js';
+import { onBoard, vehicle } from '../player/vehicle.js';
+import { hasNitro, nitro } from '../player/nitro.js';
 import { tr } from '../core/i18n.js';
 
 // HUD nearest-enemy cache — recomputed every 6 frames (~10 fps at 60 fps) (§3.1)
@@ -69,7 +70,18 @@ onCraft(c => { for (const r of ROWS) { // … and so may a craft's (player/craft
     const name = (r.weapon === 'flare' && c.cry?.name) || c.names?.[r.weapon];
     if (name) { r.label.textContent = r.jet = tr(name); r.row.classList.add('own'); }
 } });
+const nitroRow = nitroBarEl.closest('.ammo-row');
+/** The nitro's store: amber while it fills after it was burnt out. With the weapons off the screen (ui/screenParts.js) it shows while it is not full. */
+function updateNitroHUD() {
+    nitroRow.hidden = !hasNitro() || !!vehicle();
+    if (nitroRow.hidden) return;
+    const color = nitro.out ? 'var(--hud-amber)' : '#4fc3ff';
+    nitroRow.classList.toggle('need', nitro.charge < 1);
+    nitroBarEl.style.width = `${nitro.charge * 100}%`; nitroBarEl.style.background = nitroStatusEl.style.color = color;
+    nitroStatusEl.textContent = `${Math.floor(nitro.charge * 100 + 1e-6)}%`;
+}
 function updateAmmoHUD() {
+    updateNitroHUD();
     // Gun: three-threshold colour
     const gunColor = state._emptyClipFlash > 0 ? 'var(--hud-red)' : state.gunAmmo < state.gunMaxAmmo * 0.25 ? 'var(--hud-red)' : state.gunAmmo < state.gunMaxAmmo * 0.5 ? 'var(--hud-amber)' : 'var(--hud-primary)';
     updateAmmoBar(gunBarEl, gunStatusEl, state.gunAmmo, state.gunMaxAmmo, state.gunReloadTimer, gunColor, state._emptyClipFlash > 0 ? 'var(--hud-red)' : 'var(--hud-primary)');

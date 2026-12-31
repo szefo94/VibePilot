@@ -217,12 +217,17 @@ async function switches() {
     const page = await open('toybox=gamer&seed=5&rest=3&autostart&invulnerable');
     await page.evaluate(() => { window.__hold = true; });
     const r = await debug(page, `async T => {
-        const [{ simulate }, { plane }, { state }, { trigger }, { _gameOverPos }] = await Promise.all(['game/simulation.js', 'player/plane.js', 'state.js', 'toybox/triggers.js', 'player/camera.js'].map(m => import('/src/' + m)));
+        const [{ simulate }, { plane }, { state }, { trigger }, { _gameOverPos }, { tow }] = await Promise.all(['game/simulation.js', 'player/plane.js', 'state.js', 'toybox/triggers.js', 'player/camera.js', 'player/tow.js'].map(m => import('/src/' + m)));
         const go = (at, n = 1) => { plane.position.copy(at); state.speed = 0.02; simulate(1); for (let i = 1; i < n; i++) simulate(1); }, V = THREE.Vector3, note = () => T.stage().note();
         const { items, to } = T.list[0], out = {};
+        const behind = () => tow.load && tow.load.position.clone().sub(plane.position).applyQuaternion(plane.quaternion.clone().invert());
+        go(new V(items[0][0], items[0][1] + 60, items[0][2] - 60), 30); out.hook = tow.load === null && tow.line();
         go(new V(...items[0]), 2); out.held = note();
+        const long = () => tow.load ? tow.load.position.distanceTo(plane.position) : 0; plane.position.set(0, 380, -200); plane.quaternion.identity(); let most = 0;
+        for (let i = 0; i < 160; i++) { state.speed = 0.6; simulate(1); if (i > 60) most = Math.max(most, long()); }
+        out.towed = { at: behind()?.toArray(), most };
         state._playerDown = true; T.run.down = 0.05; _gameOverPos.copy(plane.position); for (let i = 0; i < 6; i++) simulate(1); // a wreck loses it
-        out.lost = note();
+        out.lost = note(); out.off = tow.load === null;
         for (const at of items) { go(new V(...at), 2); go(new V(0, 380, 0)); go(new V(...to.at), 2); }
         const clocked = T.run.times[0];
         state.planeHP = 50; go(new V(0, 380, 0), 60); // the breather between two tasks
@@ -235,6 +240,7 @@ async function switches() {
         return out;
     }`);
     check('a cartridge is carried, lost in a crash, and three of them start the game', /^You are carrying/.test(r.held) && /^Fly to a/.test(r.lost) && r.next === 1, r);
+    check('it is caught with a hook and trails below and behind the plane on a short line, until the crash', r.hook && r.towed.at?.[1] < -5 && r.towed.at[2] < -5 && r.towed.most < 20 && r.off, { ...r.towed, hook: r.hook, off: r.off });
     check('between two tasks a breather: the next waits, the clock stands, nothing hurts', r.rest.task === 0 && r.rest.left > 0 && r.rest.counted === 0 && r.rest.safe, r.rest);
     check('a trigger: set off from outside, once for each arming', r.trigger.join() === '0,0,0,1,1,1,1,2', r.trigger);
     const stars = await debug(page, `T => {
@@ -267,7 +273,7 @@ const phone = { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile:
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 400)));
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(','); // --only=menu,room   just these parts
 // the machines without guns are driven by their own suites (tests/toybox-<place>-browser.mjs): the pilots here cannot
-const MACHINES = ['wheat', 'roztocze', 'railway', 'snow', 'fossil', 'camp', 'scrap', 'yard', 'birthday', 'blocks', 'pastry', 'pond', 'clinic', 'billiards', 'snooker'];
+const MACHINES = ['wheat', 'roztocze', 'railway', 'snow', 'fossil', 'camp', 'scrap', 'yard', 'birthday', 'blocks', 'pastry', 'pond', 'clinic', 'billiards', 'snooker', 'hockey'];
 const parts = { menu, crashes, switches, weapons, hose: gardenHose, ...Object.fromEntries(PLACES.filter(({ id }) => !MACHINES.includes(id)).map(({ id }) => [id, () => mission(id)])) };
 // four pages at a time: with every place opened at once each of them took longer than Playwright waits
 const queue = Object.entries(parts).filter(([name]) => !only || only.includes(name));

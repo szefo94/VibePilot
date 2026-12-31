@@ -5,7 +5,7 @@
  *
  *   hardMode()          is hardmode on? Not online, not for a child (game/kids.js), and not with the co-pilot, who does not dodge
  *   held()              'kids' | 'copilot': what keeps it off although it was chosen, or null
- *   canBeHard(id)       has this Toybox place a boss with a duel? The machine missions, the plush clinic and the games against Kostek have none: nobody shoots there
+ *   canBeHard(id)       has this Toybox place a boss with a duel? The machine missions, the plush clinic and the games against a bot have none: nobody shoots there
  *   flight              { hard }: how the Toybox place on this page was drawn and is flown; null before that (toybox/index.js)
  *
  * Part of the start menu: nothing here loads three.js.
@@ -13,7 +13,7 @@
 import { savedSetting, settings } from '../core/settings.js';
 import { ONLINE } from '../player/online.js';
 
-const MACHINES = Object.freeze(['pastry', 'field', 'wheat', 'roztocze', 'railway', 'snow', 'pond', 'camp', 'scrap', 'birthday', 'yard', 'blocks', 'fossil', 'clinic', 'billiards', 'snooker']);
+const MACHINES = Object.freeze(['pastry', 'field', 'wheat', 'roztocze', 'railway', 'snow', 'pond', 'camp', 'scrap', 'birthday', 'yard', 'blocks', 'fossil', 'clinic', 'billiards', 'snooker', 'hockey']);
 export const canBeHard = id => !MACHINES.includes(id);
 export const held = () => (settings.kids ? 'kids' : savedSetting('copilot') !== 'off' ? 'copilot' : null);
 export const hardMode = () => settings.bossMode === 'hard' && !ONLINE && !held();

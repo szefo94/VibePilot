@@ -76,6 +76,7 @@ const PLACES = {
     desert: { beds: ['wind'], mix: () => [0.075], now: [creak, moan] },
     billiards: { beds: ['wind', 'crickets'], mix: () => [0.018, 0.01], now: [birds] },
     snooker: { beds: ['crickets', 'wind'], mix: () => [0.03, 0.01], now: [creak] },
+    hockey: { beds: ['wind'], mix: () => [0.022], now: [creak] },
     barn: { beds: ['wind', 'crickets'], mix: () => [0.022, 0.012], now: [birds] },
     rug: { beds: ['room'], mix: () => [0.03], now: [clock, birds] },
     toyshop: { beds: ['room', 'wind'], mix: () => [0.028, 0.012], now: [clock, creak] },

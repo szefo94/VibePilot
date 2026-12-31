@@ -18,5 +18,6 @@ export const VEHICLES = {
     roller: () => import('./roller.js').then(m => ({ default: m.walekRoller })),
     wrecker: () => import('./wrecker.js').then(m => ({ default: m.burzymirCrane })),
     excavator: () => import('./excavator.js').then(m => ({ default: m.helaExcavator })),
+    ram: () => import('./ram.js'),
     train: () => import('./train.js').then(m => ({ default: m.train })),
 };

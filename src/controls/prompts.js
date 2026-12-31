@@ -175,11 +175,12 @@ function vehicleRows(ctx) {
 function keyHint(ctx) {
     if (ctx.vehicle) return [...vehicleRows(ctx).map(([k, text]) => `${k}  ${tr(text)}`), tr`Esc pause · ${keyNames(ctx)('keyList')} all keys`];
     const key = keyNames(ctx), pair = (a, b) => `${key(a)}/${key(b)}`;
+    const push = ctx.online === true ? '' : tr` · ${key('nitro')} nitro`;
     const own = ctx.names, call = (action, name) => `${key(action)} ${tr(name).toLowerCase()}`;
     const lines = [
         ctx.mount === true ? tr`${pair('pitchUp', 'pitchDown')} climb, dive · ${pair('rollLeft', 'rollRight')} tight turn` : tr`${pair('pitchUp', 'pitchDown')} pitch · ${pair('rollLeft', 'rollRight')} roll`,
-        ctx.mount === true ? tr`${pair('yawLeft', 'yawRight')} turn · ${key('throttleUp')} beat hard · ${key('throttleDown')} hover` : ctx.arcade === true ? tr`${pair('yawLeft', 'yawRight')} yaw · ${key('throttleUp')} boost · ${key('throttleDown')} brake`
-            : tr`${pair('yawLeft', 'yawRight')} yaw · ${pair('throttleUp', 'throttleDown')} throttle`,
+        ctx.mount === true ? tr`${pair('yawLeft', 'yawRight')} turn · ${key('throttleUp')} beat hard · ${key('throttleDown')} hover` : ctx.arcade === true ? tr`${pair('yawLeft', 'yawRight')} yaw · ${key('throttleUp')} boost · ${key('throttleDown')} brake` + push
+            : tr`${pair('yawLeft', 'yawRight')} yaw · ${pair('throttleUp', 'throttleDown')} throttle` + push,
         own ? [call('fire', own.gun ?? 'GUN'), call('missile', own.missile ?? 'MSL'), call('bomb', own.bomb ?? 'BOMB')].join(' · ') : tr`${key('fire')} guns · ${key('missile')} missiles · ${key('bomb')} bombs`,
         ctx.mount === true ? (ctx.cry ? `${key('flares')} ${tr(ctx.cry.short)}` : '') : ctx.toybox === true ? (ctx.cry ? `${key('flares')} ${tr(ctx.cry.short)} · ` : '') + tr`${key('laser')} laser` : tr`${key('flares')} flares · ${key('napalm')} napalm · ${key('laser')} laser`,
         ctx.online === true || ctx.mount === true ? tr`Esc pause · ${key('keyList')} all keys` : tr`Esc pause · ${key('keyList')} all keys · ${key('flightModel')} flight model`,
@@ -208,6 +209,7 @@ export function keyTable(ctx) {
         [pair('yawLeft', 'yawRight'), mount ? 'A flat turn' : 'Nose left / right'],
         [key('throttleUp'), mount ? 'Beat the wings hard' : arcade ? 'Boost while held' : 'Speed up'],
         [key('throttleDown'), mount ? 'Spread the wings: slow down, hover' : arcade ? 'Brake: tighter turns' : 'Slow down: tighter turns'],
+        !mount && !online && [key('nitro'), 'Nitro while held: refills slowly'],
         mouseSteering && [tr('Mouse'), mount ? 'Point where to fly and spit' : arcade ? 'Point where to fly' : 'Steer'],
         [tr`${key('fire')} / LMB`, does.gun ?? (names.gun ? word(names.gun) : 'Guns')],
         [tr`${key('missile')} / RMB`, does.missile ?? (names.missile ? word(names.missile) : 'Homing missile')],
@@ -296,6 +298,7 @@ function padHint(ctx) {
     const [first, second] = sticksSwapped({ swapSticks: ctx.swapSticks === true }, ctx.layout, ctx.deck) ? ['Right', 'Left'] : ['Left', 'Right'], classic = ctx.layout === 'classic';
     const { names: own = {}, mount, cry } = ctx, call = (buttons, name) => `${of(buttons)} ${tr(name).toLowerCase()}`;
     const power = side => (mount === true ? tr`${side} stick: turn · up: beat hard · down: hover` : ctx.arcade === true ? tr`${side} stick: yaw · up: boost · down: brake` : tr`${side} stick: yaw and throttle`);
+    const push = mount === true || ctx.online === true || !b.nitro?.length ? '' : tr` · ${of(b.nitro)} nitro`;
     // In the Toybox there are no flares and no napalm, and a craft calls its weapons by names of its own
     const arms = ctx.toybox !== true ? null : [
         [call(b.fire, own.gun ?? 'GUN'), call(b.missile, own.missile ?? 'MSL'), call(b.bomb, own.bomb ?? 'BOMB')].join(' · '),
@@ -304,7 +307,7 @@ function padHint(ctx) {
     const view = dpadTaken(b) ? tr`D-pad: as you set it · ${of(b.pause)} pause` : tr`D-pad: camera and radar · ${of(b.pause)} pause`;
     if (classic) {
         return [
-            power(first),
+            power(first) + push,
             tr`${second} stick: roll and pitch`,
             ...(arms ?? [tr`${of(b.fire)} guns · ${of(b.missile)} missiles · ${of(b.bomb)} bombs`, tr`${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.laser)} laser`]),
             view,
@@ -312,7 +315,7 @@ function padHint(ctx) {
     }
     return [
         tr`${first} stick: pitch and roll`,
-        power(second),
+        power(second) + push,
         ...(arms ?? [tr`${of(b.fire)} guns · ${of(b.missile)} missiles`, tr`${of(b.flares)} flares · ${of(b.bomb)} bombs · ${of(b.napalm)} napalm`]),
         view,
         'Old layout? Settings → Controls → Gamepad → Classic',

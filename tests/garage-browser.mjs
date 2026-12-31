@@ -30,7 +30,7 @@ async function menu() {
     const ride = await page.evaluate(() => document.querySelector('#start-menu').dataset.ride);
     await enter(page); await shows(page, ride);
     const picks = await page.evaluate(() => [...document.querySelectorAll('.garage-pick')].map(b => b.dataset.machine));
-    check('the garage opens at what the chosen mission is flown in, among 26 machines', ride !== 'jet' && picks.length === 26, { ride });
+    check('the garage opens at what the chosen mission is flown in, among 27 machines', ride !== 'jet' && picks.length === 27, { ride });
     const none = [];
     for (const id of picks) {
         await page.click(`.garage-pick[data-machine="${id}"]`); await shows(page, id).catch(() => none.push(id));
@@ -51,7 +51,7 @@ async function menu() {
     const open3 = await page.evaluate(() => Object.fromEntries(['crown', 'olive', 'mint'].map(id => [id, !document.querySelector(`.cos-item[data-id="${id}"]`)?.disabled])));
     await page.click('.cos-item[data-id="crown"]'); await page.click('.cos-item[data-id="olive"]'); await page.click('.garage-all'); await page.keyboard.press('Escape');
     const all = await page.evaluate(() => { const c = JSON.parse(localStorage.getItem('vibepilot_career')); return { stars: c.garage.stars, tank: c.garage.looks.tank, painted: Object.values(c.garage.looks).filter(l => l.paint === 'olive').length, jet: c.cosmetics.paint }; });
-    check('stars in the tank open its extras and, by their number, paints for everything', open3.crown && open3.olive && !open3.mint && all.stars === 6 && all.tank.extra === 'crown' && all.painted === 25 && all.jet === 'olive', { open3, all });
+    check('stars in the tank open its extras and, by their number, paints for everything', open3.crown && open3.olive && !open3.mint && all.stars === 6 && all.tank.extra === 'crown' && all.painted === 26 && all.jet === 'olive', { open3, all });
     check('the pages threw nothing', !page.errors.length, page.errors); await page.context().close();
 }
 async function dressing() {

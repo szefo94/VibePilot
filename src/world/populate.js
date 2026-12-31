@@ -69,6 +69,7 @@ function place(kind, count, spawn) {
 }
 
 export function createAllUnits() {
+    if (!RULES.islands) return; // a place of its own is put up on worldReady (src/toybox)
     createIslets(10);
     if (RULES.enemies) {
         if (RULES.roamingFighters) for (let i = 0; i < numEnemies; i++) spawnSingleEnemy();

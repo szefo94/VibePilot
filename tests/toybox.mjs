@@ -21,6 +21,7 @@ import { RAIL_MAP } from '../src/toybox/rooms/railwayMap.js';
 import { CAMP_MAP } from '../src/toybox/rooms/campMap.js';
 import { BILLIARDS_MAP } from '../src/toybox/rooms/billiardsMap.js';
 import { SNOOKER_MAP } from '../src/toybox/rooms/snookerMap.js';
+import { HOCKEY_MAP } from '../src/toybox/rooms/hockeyMap.js';
 import { CLINIC_MAP } from '../src/toybox/rooms/clinicMap.js';
 import { BIRTHDAY_MAP } from '../src/toybox/rooms/birthdayMap.js';
 import { SCRAP_MAP } from '../src/toybox/rooms/scrapMap.js';
@@ -51,7 +52,7 @@ import { capsOf, drawStages, everyStage } from '../src/toybox/draw.js';
 import { SIZES } from '../src/toybox/pools.js';
 import { MIN_HARD_THICKNESS, createSolids } from '../src/sim/solids.js';
 
-const MAPS = { ...FIRST, raid: RAID_MAP, field: FIELD_MAP, wheat: WHEAT_MAP, roztocze: ROZTOCZE_MAP, desert: desert.DESERT_MAP, railway: RAIL_MAP, snow: SNOW_MAP, pond: POND_MAP, fossil: FOSSIL_MAP, camp: CAMP_MAP, clinic: CLINIC_MAP, billiards: BILLIARDS_MAP, snooker: SNOOKER_MAP, scrap: SCRAP_MAP, yard: YARD_MAP, pastry: PASTRY_MAP, blocks: BLOCKS_MAP, birthday: BIRTHDAY_MAP, belfry: BELFRY, whitebell: WHITEBELL, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, toyshop: TOYSHOP, fair: FAIR, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP, aquarium: AQUARIUM, barn: BARN_MAP, stream: STREAM_MAP }; // rooms in files of their own: their map is data without three.js
+const MAPS = { ...FIRST, raid: RAID_MAP, field: FIELD_MAP, wheat: WHEAT_MAP, roztocze: ROZTOCZE_MAP, desert: desert.DESERT_MAP, railway: RAIL_MAP, snow: SNOW_MAP, pond: POND_MAP, fossil: FOSSIL_MAP, camp: CAMP_MAP, clinic: CLINIC_MAP, billiards: BILLIARDS_MAP, snooker: SNOOKER_MAP, hockey: HOCKEY_MAP, scrap: SCRAP_MAP, yard: YARD_MAP, pastry: PASTRY_MAP, blocks: BLOCKS_MAP, birthday: BIRTHDAY_MAP, belfry: BELFRY, whitebell: WHITEBELL, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, toyshop: TOYSHOP, fair: FAIR, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP, aquarium: AQUARIUM, barn: BARN_MAP, stream: STREAM_MAP }; // rooms in files of their own: their map is data without three.js
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 const at = p => p.slice(0, 3).map(Math.round).join(',');
@@ -100,7 +101,7 @@ for (const [id, map] of Object.entries(MAPS)) {
     // What is fetched, popped or switched on hangs where the plane can reach it
     const { boss = {} } = classic.at(-1), spots = all.flatMap(s => [...(s.kind === 'pop' ? s.at : []), ...(s.items ?? []), ...(s.to ? [s.to.at] : [])]).concat([boss.crank, boss.tap?.ring, boss.socket?.ring].filter(Boolean), (map.movers ?? []).map(m => m.ring).filter(Boolean));
     check(`${id}: everything to fetch, pop or switch on hangs free`, spots.every(p => free(p, 22)), spots.filter(p => !free(p, 22)).map(p => [at(p), S.hit(p[0], p[1], p[2], 22, 0)]));
-    check(`${id}: starts are in the open`, map.starts.every(p => free(map.vehicle === 'tank' ? [p[0], p[1] + 12, p[2]] : p, map.vehicle === 'tank' ? 18 : 25) && S.segment(p[0], p[1], p[2], p[0] + Math.sin(p[3]) * 130, p[1], p[2] + Math.cos(p[3]) * 130, 10, 0) === 0),
+    check(`${id}: starts are in the open`, map.starts.every(p => free(['tank', 'ram'].includes(map.vehicle) ? [p[0], p[1] + 12, p[2]] : p, ['tank', 'ram'].includes(map.vehicle) ? 18 : 25) && S.segment(p[0], p[1], p[2], p[0] + Math.sin(p[3]) * 130, p[1], p[2] + Math.cos(p[3]) * 130, 10, 0) === 0),
         map.starts.map(p => [at(p), S.segment(p[0], p[1], p[2], p[0] + Math.sin(p[3]) * 130, p[1], p[2] + Math.cos(p[3]) * 130, 10, 0)]));
     if (map.siege) { // the siege of the sandbox: room to build, room for the tank at every price tag, and no soldier through a wall
         const { pads, plate, lanes } = map.siege, F0 = arena.floor, on = (x, z, r) => S.hit(x, F0 + 30, z, r, 0) === 0, tags = pads.flatMap(({ x, z, turn }) => [-1, 0, 1].map(k => [x + Math.sin(turn + k * 1.15) * plate.out, z + Math.cos(turn + k * 1.15) * plate.out])), stops = [...pads.filter(p => !on(p.x, p.z, 19)), ...tags.filter(t => !on(t[0], t[1], 17))], blocked = [];

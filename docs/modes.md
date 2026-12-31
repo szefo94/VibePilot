@@ -6,7 +6,7 @@ Everything you can choose in the start menu. The game has two halves, **Islands*
 |---|---|---|---|
 | [Conquest](#conquest) | Islands | 1 | Destroy every enemy base on the map |
 | [Plot](#plot) | Islands | 1 | A story in ten chapters, with a giant boss at the end of each |
-| [Toybox place](#a-toybox-place) | Toybox | 1 | One of 43 missions of about five minutes, for up to three stars |
+| [Toybox place](#a-toybox-place) | Toybox | 1 | One of 44 missions of about five minutes, for up to three stars |
 | [Story](#story-the-broken-lullaby) | Toybox | 1 | One story through all the places, with hidden ways between them |
 | [Team deathmatch](#team-deathmatch) | Online | up to 10 | Red against Blue, first to 30 kills |
 | [Capture the flag](#capture-the-flag) | Online | up to 10 | Bring the enemy flag home three times |
@@ -55,12 +55,12 @@ In Settings this mode is called *Freaky mode*.
 
 A mission in a place from childhood, at the height of a toy: under a bunk bed, on a pastry board, in an aquarium.
 
-- **Goal:** two to four tasks in a row (the raid has nine), usually with a boss at the end. [Two places](toybox.md#pressed-billiards) are a game against a bot instead: billiards and snooker.
+- **Goal:** two to four tasks in a row (the raid has nine), usually with a boss at the end. [Three places](toybox.md#pressed-billiards) are a game against bots instead: billiards, snooker and [hovercraft hockey](toybox.md#hovercraft-hockey).
 - **Won:** one to three [stars](toybox.md#stars-and-time), for time, crashes and lost stages.
 - **You steer** whatever belongs there: a jet, a tank, a submarine, a train, a gryphon. **The keys change with it:** [Controls](controls.md).
 - **The next flight is a little different:** an extra task or another boss may be drawn.
 
-[All 43 places, stage by stage](toybox.md#the-places).
+[All 44 places, stage by stage](toybox.md#the-places).
 
 ### Story: The Broken Lullaby
 

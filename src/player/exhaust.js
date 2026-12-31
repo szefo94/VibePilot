@@ -11,6 +11,7 @@ import { bake, part } from '../core/meshkit.js';
 import { NOZZLES } from '../entities/fighterModel.js';
 import { plane } from './plane.js';
 import { mounted } from './flightMode.js';
+import { nitro } from './nitro.js';
 
 let tail = NOZZLES[0]; // a hurt engine smokes from here, in the plane's own frame
 const flameMaterial = color => new THREE.ShaderMaterial({
@@ -24,7 +25,7 @@ const cones = (nozzles, r) => bake(nozzles.map(([x, y]) => part(new THREE.ConeGe
 const [outer, inner] = offSeed(() => [[0.29, 0xff7a26], [0.19, 0x9fd4ff]].map(([r, color]) => {
     const m = new THREE.Mesh(cones(NOZZLES, r), flameMaterial(color));
     m.position.z = tail[2] + 0.04; m.renderOrder = 2; m.visible = false; m.name = 'exhaust';
-    plane.add(m);
+    plane.add(m); m.userData.color = m.material.uniforms.uColor.value.clone();
     return m;
 }));
 
@@ -34,22 +35,24 @@ export function setNozzles(nozzles) {
     if (!burning) return;
     const { at, cones: looks } = nozzles;
     tail = at[0];
-    [outer, inner].forEach((m, i) => { m.geometry.dispose(); m.geometry = offSeed(() => cones(at, looks[i][0])); m.position.z = tail[2] + 0.04; m.material.uniforms.uColor.value.set(looks[i][1]); });
+    [outer, inner].forEach((m, i) => { m.geometry.dispose(); m.geometry = offSeed(() => cones(at, looks[i][0])); m.position.z = tail[2] + 0.04; m.material.uniforms.uColor.value.set(looks[i][1]); m.userData.color.set(looks[i][1]); });
 }
 
-const _at = new THREE.Vector3();
+const _at = new THREE.Vector3(), HOT = [new THREE.Color(0x2f8cff), new THREE.Color(0xe6fbff)]; // on nitro the flames burn blue, and longer
 let power = 0, sooty = 0, burning = true;
-/** What the engine is doing, for its sound (audio/engine.js): `power` 0…1.25, `g` how hard the plane turns 0…1. */
-export const flightFeel = { power: 0, g: 0 };
+/** What the engine is doing, for its sound (audio/engine.js): `power` 0…1.25, `g` how hard the plane turns 0…1, `nitro` its push 0…1. */
+export const flightFeel = { power: 0, g: 0, nitro: 0 };
 /** Per simulated step (player/flight.js): `g` is how hard the plane is turning, 0…1. */
 export function updateExhaust(dt, g) {
-    const throttle = keys.throttleUp ? 1 : Math.max(0, _gpAxes.throttleUp), speed = state.speed / maxSpeed;
+    const throttle = keys.throttleUp || nitro.on ? 1 : Math.max(0, _gpAxes.throttleUp), speed = state.speed / maxSpeed;
     const want = Math.min(1.25, 0.25 + 0.45 * Math.min(1, speed) + 0.5 * throttle);
     power += (want - power) * (1 - Math.pow(0.9, dt));
     flightFeel.power = power; flightFeel.g = g;
+    const push = flightFeel.nitro = nitro.power, long = 1 + 0.9 * push;
+    [outer, inner].forEach((m, i) => m.material.uniforms.uColor.value.copy(m.userData.color).lerp(HOT[i], push));
     const flicker = 0.88 + 0.24 * fxRandom();
     outer.visible = inner.visible = burning;
-    outer.scale.set(1, 1, (1.2 + 3.4 * power * power) * flicker); inner.scale.set(1, 1, (0.8 + 2 * power * power) * flicker);
+    outer.scale.set(1, 1, (1.2 + 3.4 * power * power) * flicker * long); inner.scale.set(1, 1, (0.8 + 2 * power * power) * flicker * long);
     outer.material.uniforms.uPower.value = 0.35 + 0.8 * power; inner.material.uniforms.uPower.value = 0.4 + 0.9 * power;
     const hurt = 1 - state.planeHP / (0.35 * state.maxHP); // below 35 % HP the engine trails smoke, thicker the worse it gets
     if (hurt > 0 && (sooty -= dt) <= 0) { sooty = 4 - 2 * hurt; plane.localToWorld(_at.set(...tail)); smoulder(_at, hurt); }
