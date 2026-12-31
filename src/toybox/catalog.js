@@ -45,6 +45,8 @@ export const PLACES = Object.freeze([
     { id: 'blocks', icon: '🏗️', name: 'The block corner', hint: 'A wrecking ball, and houses that really fall down', steps: ['Knock down three houses', 'Make a bridge of two chimneys', 'Lay the Scraper down'] },
     { id: 'fossil', icon: '🦴', name: 'The dig behind the shed', hint: 'An excavator, and earth that stays where you tip it', steps: ['Lead water to the plaster', 'Fill the ant lions\' funnels', 'Dig out the Gypsosaur'] },
     { id: 'barn', icon: '🌾', name: 'Barn at harvest', hint: 'By tank: bales to roll, grain to guard', steps: ['Out of the straw maze', 'Bring the grain in', 'Stop the Bison'] },
+    { id: 'billiards', versus: true, icon: '🎱', name: 'Pressed billiards', hint: 'You against Kostek, with balls of pressed straw', steps: ['Win a game of eight-ball'] },
+    { id: 'snooker', versus: true, icon: '🔴', name: 'Pressed snooker', hint: 'You against Kostek, by lantern light', steps: ['Win a frame of snooker'] },
     { id: 'desert', icon: '🌪️', name: 'Sandbox Storm', hint: 'Four tanks, and nobody sees farther than a few lengths', steps: ['Follow the lamp posts', 'Hold the well', 'Raid the fuel dump', 'Silence the Fennec'] },
     { id: 'lake', icon: '⛵', name: 'The lake jetty', hint: 'Under the water, on it and over it', steps: ['Dive for the lost parts', 'Tow the seaplane out', 'Reel in the Wobbler'] },
     { id: 'deep', icon: '🐙', name: 'The deep', hint: 'It is only dark down there', steps: ['Bring the lost toys home', 'Wake the swan\'s searchlight', 'Outshine Madame Lantern'] },
@@ -59,6 +61,7 @@ export const PLACES = Object.freeze([
     { id: 'raid', skin: 'grove', icon: '🌳', name: 'The raid under the World Tree', hint: 'Nine phases, three camps, one light', steps: ['Hold the tin gate', 'Save the banner', 'Thaw Frostislav', 'Free the drummers', 'Bring down the giants', 'Throw the Rocking Khan', 'Put out the roots', 'Free the fireflies', 'Stop Archimoth'],
         bases: [{ id: 'tin', name: 'The tin soldiers\' camp', hint: 'The whole raid, from the first phase' }, { id: 'drums', name: 'The monkeys\' camp', hint: 'From the fourth phase on' }, { id: 'grove', name: 'The gnomes\' grove', hint: 'The last three phases, and Archimoth' }] },
 ]);
+// `versus`: a game against somebody, not a mission: one stage, no boss, no hardmode, and no chapter of the story
 export const placeOf = id => PLACES.find(p => p.id === id) ?? PLACES[0];
 /** Where in the place the flight begins: one of its `bases` (the page's `from`), as a number; 0, the first, is the whole mission. */
 export const baseOf = (place, id) => Math.max(0, (place.bases ?? []).findIndex(b => b.id === id));

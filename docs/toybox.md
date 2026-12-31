@@ -15,7 +15,7 @@ Forty short missions in places from childhood, seen from a toy's height. A place
 
 ## Stars and time
 
-Every mission is worth up to 100 points, and the points become stars: 3 × 40 = 120 in all.
+Every mission is worth up to 100 points, and the points become stars: 3 × 42 = 126 in all.
 
 | Stars | What it takes |
 |---|---|
@@ -71,6 +71,8 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | 🏗️ [The block corner](#the-block-corner) | Wrecking crane | Medium | 3 |
 | 🦴 [The dig behind the shed](#the-dig-behind-the-shed) | Excavator | Hard | 3 |
 | 🌾 [Barn at harvest](#barn-at-harvest) | Tank | Hard | 3 |
+| 🎱 [Pressed billiards](#pressed-billiards) | Tank, as a cue | Medium | 1 |
+| 🔴 [Pressed snooker](#pressed-snooker) | Tank, as a cue | Medium | 1 |
 | 🌪️ [Sandbox Storm](#sandbox-storm) | Tank | Hard | 4 |
 | ⛵ [The lake jetty](#the-lake-jetty) | Submarine, Motor boat, Jet | Medium | 3 |
 | 🐙 [The deep](#the-deep) | Submarine | Hard | 3 |
@@ -451,6 +453,29 @@ Roll bales through a straw maze, bring the grain in, and lure the combine out wi
 
 - *Extra task, drawn in some flights:* Hens to the coop · Bales into the rings
 
+### Pressed billiards
+
+Eight-ball in the farmyard against Kostek, a tank of pressed straw. The balls are pressed cubes, and your tank is the cue. Nobody shoots, and there is no boss.
+
+**You steer:** [Tank, as a cue](controls.md#tank) · **Level:** Medium · **Against:** Kostek, a bot · **Opens with** `?toybox=billiards`
+
+1. **Win a game of eight-ball**. Pot all the balls of your group, full (1 to 7) or half (9 to 15), and the black 8 after them.
+
+- *The rules* are on a card (`E`), which is open on the first visit. The line at the top says what you have to do now, and every foul is explained when it happens.
+- *Kostek learns:* he is weak while you have no star here, fair from the first and good at three, and one step weaker after you lose. `?bot=easy`, `fair` or `good` sets him.
+- *Good to know:* The clock counts only your own time at the table. A lost game costs 6 points and starts again. Pockets are not called, and the 8 on the break does not decide the game.
+
+### Pressed snooker
+
+A short frame against Kostek on a meadow, by the light of lanterns: six reds and the six colours.
+
+**You steer:** [Tank, as a cue](controls.md#tank) · **Level:** Medium · **Against:** Kostek, a bot · **Opens with** `?toybox=snooker`
+
+1. **Win a frame of snooker**. Pot a red, then a colour, then a red again, and the colours in order at the end. Whoever has more points wins.
+
+- *The rules*, Kostek and the clock are as in [Pressed billiards](#pressed-billiards). The panel shows what every ball is worth, and how much is left on the table.
+- *Simpler than the real game:* six reds instead of fifteen (`?reds=1` to `15` changes it), the colour you go for is not named, there is no free ball and no miss, and a frame that can no longer be won is over.
+
 ### Sandbox Storm
 
 Lead three friendly tanks through a sandstorm: hold a well, raid a fuel dump, and find out where the storm comes from.
@@ -768,7 +793,7 @@ A place is code, not a file of data: the models are built from Three.js shapes a
 
 1. **The room:** a module in `src/toybox/rooms/`, and its entry in `src/toybox/rooms.js`.
 2. **The menu:** an entry in `PLACES` (`src/toybox/catalog.js`), and in `BRIEFS` with its level (`src/toybox/briefs.js`).
-3. **The story:** a chapter in `src/toybox/story/route.js` and its script beside it.
+3. **The story:** a chapter in `src/toybox/story/route.js` and its script beside it. A game against a bot (`versus: true` in the catalogue) has none.
 4. **Music:** a song in `src/audio/`.
 5. **Polish texts** for every new line (`src/lang/`); the English text is the key.
 6. **Tests:** `npm run test:sim` checks the catalogue, the story and the translations. A new vehicle or rule also needs a browser suite of its own.
