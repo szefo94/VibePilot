@@ -19,7 +19,7 @@ import { gingerbread } from './christmasModels.js';
 import { BIG, CUT, WINDOW } from './pastryMap.js';
 
 const TAU = Math.PI * 2, MINT = 0x3f9a7a, DEEP = 0x2c7560, CREAM = 0xfff3e0, DARK = 0x2a2e35, STEEL = 0xc4ccd4, BRASS = 0xd9ae5a, RED = 0xd23a32, WOOD = 0xb98650, OAK = 0x8a5a34, DOUGH = 0xeedcb0, SHADE = 0xd3b983, GINGER = 0xb5702e, ICING = 0xfff8ec, COAL = 0x2a2420, WHITE = 0xfdfcf6, GLASS = 0xbfe0ea;
-export const DRUMS = Object.freeze({ at: 33, half: 44, r: 19 });
+export const DRUMS = Object.freeze({ at: 40, half: 44, r: 17 });
 const smooth = (key, build, { emissive = 0, ...look } = {}) => { const m = model(`pastry.${key}`, build); Object.assign(m.material, { flatShading: false, roughness: 0.6, metalness: 0.03, side: THREE.DoubleSide, ...look }); m.material.emissive.setHex(emissive); m.userData.noHit = true; return m; };
 const group = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent?.add(g); return g; };
 const hung = (parent, mesh, x = 0, y = 0, z = 0) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
@@ -30,10 +30,12 @@ export function roller() {
     const root = new THREE.Group(), body = group(root), { at, half, r } = DRUMS;
     const drum = z => { const g = group(root, 0, r, z); g.add(smooth('drum', () => [p(cyl(r, r, half * 2 - 4, 44), STEEL, 0, 0, 0, LIE), ...[-1, 1].flatMap(s => [p(new THREE.TorusGeometry(r - 1.4, 1.5, 8, 40), 0x9aa4ae, s * (half - 2), 0, 0, { ry: Math.PI / 2 }), p(cyl(r * 0.72, r * 0.72, 1.4, 30), RED, s * (half - 1), 0, 0, LIE), p(cyl(5, 5, 4, 18), BRASS, s * half, 0, 0, LIE), ...[0, 1, 2, 3, 4].map(k => p(ball(1.5, 8), CREAM, s * (half + 0.2), Math.cos(k * 1.257) * 9.6, Math.sin(k * 1.257) * 9.6))])], { metalness: 0.28, roughness: 0.32 })); // (its seam shows that it turns)
         g.add(smooth('drum.seam', () => [0, 1].map(k => p(cushion(half * 2 - 6, 0.8, 1.6, 0.3), 0x8f99a4, 0, (k ? -1 : 1) * (r + 0.05), 0)))); const dough = smooth('drum.dough', () => Array.from({ length: 13 }, (_, k) => p(ball(6 + k % 3 * 1.5, 10), k % 2 ? DOUGH : SHADE, (k - 6) * 6.2, Math.cos(k * 2.1) * (r - 1), Math.sin(k * 2.1) * (r - 1), { sx: 1.5, sy: 0.5, rx: -k * 2.1 }))); dough.visible = false; g.add(dough); g.userData.dough = dough; return g; };
-    const drums = [drum(at), drum(-at)];
+    const drums = [drum(at), drum(-at)].map(g => Object.assign(g, { r }));
+    // Each drum hangs in a yoke, which turns with it
+    const yokes = [at, -at].map(z => hung(body, smooth('yoke', () => [p(cushion(half * 2 + 14, 4, 9, 1.8), DEEP, 0, 0, 0), ...[-1, 1].flatMap(s => [p(cushion(5, 26, 9, 2), DEEP, s * (half + 5), -11, 0), p(cyl(4, 4, 8, 14), BRASS, s * (half + 5), r - 41, 0, LIE)])]), 0, 41, z));
     body.add(smooth('roller', () => [
-        // The frame and the yokes that hold the drums
-        p(cushion(30, 9, 92, 3), DARK, 0, 40, 0), ...[-1, 1].flatMap(s => [p(cushion(5, 9, 96, 2), DEEP, s * (half + 5), 24, 0), ...[-1, 1].map(q => p(cyl(4, 4, 8, 14), BRASS, s * (half + 5), r, q * at, LIE)), p(cushion(half + 4, 7, 9, 2), DEEP, s * half / 2, 40, 0), p(cushion(7, 22, 9, 2), DEEP, s * (half + 4), 32, 0)]),
+        // The frame, and the pins on which the yokes turn
+        p(cushion(30, 9, 92, 3), DARK, 0, 45, 0), ...[-1, 1].map(q => p(cyl(7, 7, 4, 20), BRASS, 0, 41, q * at)),
         // The bonnet in front, a smiling grille and two lamps
         p(cushion(40, 21, 36, 7, 1.2), MINT, 0, 54, 27), p(cushion(42, 4, 38, 1.8), CREAM, 0, 45.4, 27), p(cushion(26, 11, 3, 2.4), DARK, 0, 53, 45), ...[-9, -4.5, 0, 4.5, 9].map(x => p(cushion(1.5, 9, 2, 0.6), STEEL, x, 53, 46.2)), ...[-1, 1].flatMap(s => [p(cyl(4.6, 4.6, 4, 20), 0xfff6d2, s * 15, 62, 45, FRONT), p(new THREE.TorusGeometry(4.8, 1.1, 8, 20), BRASS, s * 15, 62, 46.8), p(cushion(10, 2.4, 4, 1), DEEP, s * 15, 67, 46, { rz: s * -0.2 })]),
         p(cyl(2.4, 2.4, 20, 12), STEEL, -13, 72, 24), p(cyl(3.2, 2.4, 4, 12), STEEL, -13, 83, 24), p(tube([[-7, 48, 47], [0, 45.6, 48], [7, 48, 47]], 1, 10, 6), RED),
@@ -44,8 +46,8 @@ export function roller() {
     // The ballast: two iron slabs that come down on the frame when he puts his weight on it
     const slabs = [-1, 1].map(s => hung(body, smooth('slab', () => [p(cushion(17, 11, 30, 2.6), 0x4a525c), p(cushion(13, 7, 31, 1.6), 0x5c6570), p(new THREE.TorusGeometry(4, 1.2, 8, 16), BRASS, 0, 7, 0)], { metalness: 0.25, roughness: 0.45 }), s * 32, 62, -4));
     // The shaker behind him: a sieve like the one for icing sugar
-    const shaker = group(body, 0, 40, -60); shaker.add(smooth('shaker', () => [p(cushion(66, 3, 5, 1.2), DEEP, 0, 8, 9), p(cushion(64, 5, 17, 2), STEEL, 0, -9, 0), ...Array.from({ length: 12 }, (_, k) => p(ball(1.2, 7), DARK, (k - 5.5) * 5, -11.6, (k % 2 ? 1 : -1) * 3)), ...[-1, 1].map(s => p(cushion(3, 20, 17, 1.2), STEEL, s * 31, 0, 0)), p(cushion(64, 20, 2, 0.8), STEEL, 0, 0, 7.6)], { metalness: 0.22, roughness: 0.35 })); shaker.add(smooth('shaker.glass', () => [p(cushion(62, 18, 1.4, 0.5), GLASS, 0, 0, -8)], { transparent: true, opacity: 0.35, depthWrite: false })); const flour = hung(shaker, smooth('shaker.flour', () => [p(cushion(59, 1, 13.4, 0.4), WHITE, 0, 0.5, 0)], { roughness: 1 }), 0, -7, 0);
-    return { root, body, drums, shaker, beacon, level(k) { flour.scale.y = Math.max(0.3, 15 * k); }, weight(k) { slabs.forEach(g => { g.position.y = 66 - 14 * k; }); }, sticks(k) { for (const d of drums) { d.userData.dough.visible = k > 0.05; d.userData.dough.scale.setScalar(Math.max(0.05, k)); } } };
+    const shaker = group(body, 0, 52, -60); shaker.add(smooth('shaker', () => [p(cushion(66, 3, 5, 1.2), DEEP, 0, 8, 9), p(cushion(64, 5, 17, 2), STEEL, 0, -9, 0), ...Array.from({ length: 12 }, (_, k) => p(ball(1.2, 7), DARK, (k - 5.5) * 5, -11.6, (k % 2 ? 1 : -1) * 3)), ...[-1, 1].map(s => p(cushion(3, 20, 17, 1.2), STEEL, s * 31, 0, 0)), p(cushion(64, 20, 2, 0.8), STEEL, 0, 0, 7.6)], { metalness: 0.22, roughness: 0.35 })); shaker.add(smooth('shaker.glass', () => [p(cushion(62, 18, 1.4, 0.5), GLASS, 0, 0, -8)], { transparent: true, opacity: 0.35, depthWrite: false })); const flour = hung(shaker, smooth('shaker.flour', () => [p(cushion(59, 1, 13.4, 0.4), WHITE, 0, 0.5, 0)], { roughness: 1 }), 0, -7, 0);
+    return { root, body, drums, yokes, shaker, beacon, level(k) { flour.scale.y = Math.max(0.3, 15 * k); }, weight(k) { slabs.forEach(g => { g.position.y = 66 - 14 * k; }); }, sticks(k) { for (const d of drums) { d.userData.dough.visible = k > 0.05; d.userData.dough.scale.setScalar(Math.max(0.05, k)); } } };
 }
 
 // --- Cutters, and what comes out of them -----------------------------------------------------------------------------------------------------------

@@ -31,7 +31,7 @@ import { state } from '../state.js';
 import { solidWorld } from '../world/solidWorld.js';
 import { spawnBoss } from './bosses.js';
 import { banner } from './hud.js';
-import { balloonModel, cartridgeModel, hoopModel, jamModel } from './models.js';
+import { CARTRIDGE_COLORS, balloonModel, cartridgeModel, hoopModel, jamModel } from './models.js';
 import { coin, makeUnit, spawnTargets } from './toys.js';
 import { cargo, trigger } from './triggers.js';
 
@@ -136,8 +136,9 @@ function pop({ at, need = at.length, reach = 32 }) {
 function deliver({ items, to, screen, what = 'cartridge', where = 'console', make = cartridgeModel }) {
     const things = vectors(items).map((v, i) => { const mesh = make(i); mesh.scale.setScalar(1.1); mesh.material.emissive.set(0x33333a); return cargo(mesh, v); });
     let n = 0, t = 0;
+    for (const lamp of to.lamps ?? []) lamp.material.emissive.set(0x000000);
     const held = () => things.find(c => c.held), slot = trigger({ at: new THREE.Vector3(...to.at), r: to.r ?? 42, label: where, onSet() {
-        const c = held(); c.place(_v.set(...to.slots[n]), to.ry ?? 0); n++; playRebirth(); heal(20);
+        const c = held(); c.place(_v.set(...to.slots[n]), to.ry ?? 0); to.lamps?.[n]?.material.emissive.set(CARTRIDGE_COLORS[things.indexOf(c) % 3]); n++; playRebirth(); heal(20);
         if (n === things.length && screen) {
             const glow = new THREE.Mesh(new THREE.PlaneGeometry(screen.w, screen.h), new THREE.MeshBasicMaterial({ color: 0x35f0a8, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
             glow.position.set(...screen.at); glow.rotation.y = Math.PI; scene.add(glow); sparkle(glow.position, [0.4, 1, 0.8], 40);
