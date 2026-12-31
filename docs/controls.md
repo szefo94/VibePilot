@@ -8,7 +8,7 @@
 | **Online:** team deathmatch, capture the flag, co-op, PvP, rotation, shared skies | The same jet, with a few keys fewer and a scoreboard | [Jet online](#jet-online) |
 | **Toybox**, by air: attic bedroom, playground, bathroom, church tower… | A jet, a shuttle, a rocket or a firefly | [Jet and other aircraft in the Toybox](#jet-and-other-aircraft-in-the-toybox) |
 | **Toybox**, high fantasy: Whitebell, the World Tree | A wyvern or a gryphon | [Wyvern and gryphon](#wyvern-and-gryphon) |
-| **Toybox**, by land and water | One of 17 vehicles, sometimes a new one in each stage | [Vehicles](#vehicles) |
+| **Toybox**, by land and water | One of 19 vehicles, sometimes a new one in each stage | [Vehicles](#vehicles) |
 
 Which place has which craft: [the list of places](toybox.md#the-places).
 
@@ -113,7 +113,7 @@ There are no flares, no napalm, no day and night, and no aces or bosses to call.
 
 `W` `A` `S` `D` usually drive, and the arrows or the mouse are the second hand: a turret, a boom, a bucket. Everything else is different in each:
 
-[Tank](#tank) · [Helicopter](#helicopter) · [Submarine](#submarine) · [Motor boat](#motor-boat) · [Train](#train) · [Tractor, combine and loader](#tractor-combine-and-loader) · [Snow plough](#snow-plough) · [Hovercraft](#hovercraft) · [Fire engine](#fire-engine) · [Ambulance](#ambulance) · [Magnet crane](#magnet-crane) · [Wrecking crane](#wrecking-crane) · [Excavator](#excavator) · [Road roller](#road-roller) · [Garbage truck](#garbage-truck) · [Squad with a catapult](#squad-with-a-catapult)
+[Tank](#tank) · [Ram](#ram) · [Helicopter](#helicopter) · [Submarine](#submarine) · [Motor boat](#motor-boat) · [Train](#train) · [Tractor, combine and loader](#tractor-combine-and-loader) · [Snow plough](#snow-plough) · [Hovercraft](#hovercraft) · [Fire engine](#fire-engine) · [Ambulance](#ambulance) · [Magnet crane](#magnet-crane) · [Wrecking crane](#wrecking-crane) · [Excavator](#excavator) · [Road roller](#road-roller) · [Garbage truck](#garbage-truck) · [Squad with a catapult](#squad-with-a-catapult)
 
 ### Tank
 
@@ -130,19 +130,23 @@ There are no flares, no napalm, no day and night, and no aces or bosses to call.
 
 Left alone, the turret follows the nearest target. Near something only the mortar can reach, such as a hatch in a roof, the camera rises and the ring catches on it and turns green. On a phone the turret and the mortar snap to the target; **◎** at the top right changes to a second stick.
 
-**As a cue** in [Pressed billiards](toybox.md#pressed-billiards) and [Pressed snooker](toybox.md#pressed-snooker) the tank has no weapons, and it steps up behind the white ball by itself:
+### Ram
+
+**Where:** [Pressed billiards](toybox.md#pressed-billiards) · [Pressed snooker](toybox.md#pressed-snooker)
+
+Tryk the ram is the cue. When it is your turn he leaps behind the white ball by himself:
 
 | Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
 |---|---|---|---|
 | `A` `D` | Left stick, left and right | Left stick, left and right | Go round the white ball |
 | `←` `→` or mouse | Right stick | Drag on the right | Aim finely |
 | `W` `S` | Left stick, up and down | Left stick, up and down | Look from lower or higher |
-| `Space` or left click | RT | **SHOT** | Hold it: the strength swings. Let go: the shot. Another action key takes it back |
-| `R` or right click | LT | **SPIN** | None, top or back |
+| `Space` or left click | RT | **CHARGE** | Hold it: he takes a run-up, a longer one for a harder shot. Let go: he charges. Another action key takes it back |
+| `R` or right click | LT | **SPIN** | None, top (he holds his head high) or back (he holds it low) |
 | `Q` | LB | **ADVICE** | A good shot for this moment, three in a game |
 | `E` | RB | **RULES** | The card with the rules |
 
-When the white is in your hand, the driving keys move it and `Space` puts it down. While Kostek plays you may drive about, or hold `Space` to hurry him.
+When the white is in your hand, the keys you walk with move it and `Space` puts it down. While Kostek plays you may walk about, or hold `Space` to hurry him.
 
 ### Helicopter
 

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Pressed billiards and snooker: rams instead of tanks
+- **Why:** nothing showed what moves the balls, because the tank did not shoot. Now **Tryk**, the farm's ram, takes a run-up and butts the white with his horns. **Kostek** is a ram too, pressed out of straw.
+- **Strength is the length of the run-up**, up to about four times his own length. The bar still shows it. How he holds his head tells the spin: high for top, low for back.
+- He climbs on the cushion or on a ball where one is in the way, and dives at the white from there. The stilts are gone.
+- **Kostek's charge is seen from close by**; before, the camera stayed over the whole table.
+- A new vehicle with looks in the Garage (`src/player/vehicles/ram.js`, `ramModel.js`), hooves and a bleat. The tank is again as it was before the two games (`field.game` moved to the ram).
+
 ### Toybox: Pressed billiards and Pressed snooker — two games against a bot
 - **Two new places (`?toybox=billiards`, `?toybox=snooker`), 42 in all:** eight-ball in a farmyard and a frame of snooker with six reds on a meadow by lantern light. The balls are pressed cubes of dyed straw, and the tank is the cue. No boss and no shooting: the first Toybox places that are a game **against** somebody.
 - **Kostek**, a tank of pressed straw, plays by the same rules and with the same balls. He thinks a shot through on the real table and then misses a little, less with every level; the level follows your stars.
