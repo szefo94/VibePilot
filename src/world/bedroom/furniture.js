@@ -2,7 +2,8 @@
  * The Bedroom's desk, chair, bed and ceiling fan (./look.js draws the rest).
  *
  *   drawDesk, drawChair, drawBed, drawLamp(arena, out)   push what the pieces are made of: out.parts (lit), out.cloth (fabric),
- *                                                   out.lights (shining), out.glow (their light: roomKit.js glows)
+ *                                                   out.lights (shining), out.glow (their light: roomKit.js glows); with
+ *                                                   out.fans the PC's fans are left without blades and their middles listed there
  *   bladesMesh(fan)      the fan's blades about its centre, the first along +z
  *   screenOf(arena)      the monitor's picture: { x, y, z, w, h }, y from the floor
  *   FURNITURE            the ids of the solids drawn here, for look.js to leave alone
@@ -138,7 +139,7 @@ function drawMouse(m, { parts, lights }) {
     parts.push(put(ball(1, 22), WHITE, x, y + h * 0.18, z + d * 0.02, { sx: w / 2, sy: h * 0.8, sz: d / 2 }), put(cushion(w * 0.96, 3, d * 0.9, 1.4), PLASTIC, x, y + 1.5, z), put(box(0.8, h * 0.4, d * 0.4), PLASTIC, x, y + h * 0.77, z - d * 0.24, { rx: -0.42 }));
     lights.push(put(cyl(2.6, 2.6, 2.4, 12), PINK, x, y + h * 0.78, z - d * 0.2, { rz: Math.PI / 2 }));
 }
-function drawPc(p, { parts, lights, glow }) {
+function drawPc(p, { parts, lights, glow, fans }) {
     const x0 = p.min[0], x1 = p.max[0], z0 = p.min[2], z1 = p.max[2], H = size(p, 1), cx = mid(p, 0), cz = mid(p, 2), D = z1 - z0;
     for (const x of [x0 + 14, x1 - 14]) for (const z of [z0 + 18, z1 - 18]) parts.push(put(cyl(8, 9, 5, 12), METAL, x, 2.5, z));
     // Front: a mesh with three lit fans behind it; on top a vent, the button and the sockets
@@ -146,7 +147,8 @@ function drawPc(p, { parts, lights, glow }) {
         const y = 38 + i * 60;
         lights.push(put(new THREE.TorusGeometry(25, 2.4, 5, 26), [PINK, VIOLET, CYAN][i], cx, y, z0 - 1));
         parts.push(put(cyl(7, 7, 2, 14), 0x4b4d5a, cx, y, z0 - 1, { rx: Math.PI / 2 }));
-        for (let b = 0; b < 7; b++) { const a = b * TAU / 7; parts.push(put(box(7, 17, 1), 0x565a6c, cx + Math.sin(a) * 14.5, y + Math.cos(a) * 14.5, z0 - 1, { rz: -a - 0.35, ry: 0.4 })); }
+        if (fans) fans.push([cx, y, z0 - 1]); // their blades are the caller's, to be turned
+        else for (let b = 0; b < 7; b++) { const a = b * TAU / 7; parts.push(put(box(7, 17, 1), 0x565a6c, cx + Math.sin(a) * 14.5, y + Math.cos(a) * 14.5, z0 - 1, { rz: -a - 0.35, ry: 0.4 })); }
     }
     for (let i = 0; i < 9; i++) parts.push(put(box(1.2, H - 14, 1.2), 0x3a3b47, x0 + 10 + i * 10, H / 2, z0 - 3));
     for (let i = 0; i < 8; i++) parts.push(put(box(70, 1.4, 3), 0x101117, cx, H + 0.4, z0 + 62 + i * 13));

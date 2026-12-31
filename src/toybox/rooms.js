@@ -15,6 +15,7 @@
  */
 export const ROOMS = {
     sandbox: () => import('./rooms/sandbox.js'), // (only its stages: the map and the looks are with the first four)
+    gamer: () => import('./rooms/gamer.js'), // (only its looks: the map is with the first four)
     bathroom: () => import('./rooms/bathroom.js'),
     attic: () => import('./rooms/attic.js'),
     workshop: () => import('./rooms/workshop.js'),

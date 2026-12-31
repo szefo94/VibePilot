@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Toybox: the gamer's bedroom has new looks
+- **The room is drawn anew:** panelled walls and wallpaper with signs from old games, a deep window on a town at night whose near houses pass the far ones as you fly by, a wall of walnut slats behind the desk, a door with a hooded jumper on it, an arcade carpet, framed posters, a pin board and a shelf of games with their titles on the spines. The amplifier, guitar, skateboard, speakers, bin, toy car and football are modelled instead of being plain boxes.
+- **Things move:** the game on the monitor plays by itself, colours run through the strips and the six-sided panels of light, the PC's fans turn, a neon sign flickers, two model jets turn on their threads and an airliner crosses the sky.
+- **Nothing to fly round has changed:** the solids, tasks, bosses and times are the same. What is new is not solid, and lies flat, hangs on a wall or keeps to a corner under the ceiling; nothing lies in the robot vacuum's way.
+- **Lighter on phones:** the painted textures are made smaller on medium and low graphics (13.5 MB there instead of 20 MB; 25 MB on high).
+- **Code:** `src/toybox/rooms/gamer.js`, `gamerLook.js`, `gamerThings.js`, `gamerPaint.js`; the furniture is still shared with `src/world/bedroom/furniture.js`.
+
 ### Birthday table: the co-pilot no longer waits for ever at the gate
 - If some men were lying down when the squad was sent to the bolt, too few pulled and the co-pilot waited for the rest. It now calls them back and sends all of them.
 
