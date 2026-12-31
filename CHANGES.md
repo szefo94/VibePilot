@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Sandbox Storm: a lost well starts again beside the well
+- **The bug:** after "The well is lost!" the tank came back far down the road and had to drive to the well again. It now comes back beside the well; the same happens when the tank is destroyed during the defence.
+
 ### Toybox: Pressed billiards and Pressed snooker — two games against a bot
 - **Two new places (`?toybox=billiards`, `?toybox=snooker`), 42 in all:** eight-ball in a farmyard and a frame of snooker with six reds on a meadow by lantern light. The balls are pressed cubes of dyed straw, and the tank is the cue. No boss and no shooting: the first Toybox places that are a game **against** somebody.
 - **Kostek**, a tank of pressed straw, plays by the same rules and with the same balls. He thinks a shot through on the real table and then misses a little, less with every level; the level follows your stars.
