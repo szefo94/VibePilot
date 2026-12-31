@@ -201,6 +201,7 @@ function gamerRoom(arena, map) {
     drawCan(still, -300, 0, 560, 0x9dff5a, { ry: 2.6 }); drawCan(still, -262, 0, 548, 0xff3d9a, { ry: 3.6 });
     for (const [x, z, r] of [[-310, 455, 9], [-322, 508, 8], [-290, 482, 7]]) still.push(put(new THREE.IcosahedronGeometry(r, 0), WHITE, x, r - 1, z));
     still.push(put(cyl(40, 40, 5, 22), 0x7a80a0, -355, 74, 470), put(cyl(34, 34, 2, 22), BLACK, -355, 76, 470), put(new THREE.IcosahedronGeometry(12, 0), WHITE, -350, 78, 462));
+    gameConsole(group, still, map.console);
     stand(group, dockModel(), map.dock.at, map.dock.ry);
     map.dock.lamp = new THREE.Mesh(new THREE.BoxGeometry(50, 4, 2), new THREE.MeshStandardMaterial({ color: 0x18201c, emissive: 0x0f5a2a })); // green while it has power
     group.add(map.dock.lamp); map.dock.lamp.position.set(map.dock.at[0] - 2, F + 66, map.dock.at[2]); map.dock.lamp.rotation.y = map.dock.ry;
@@ -210,6 +211,26 @@ function gamerRoom(arena, map) {
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
     return { group, blades };
+}
+
+/** The games console on the shelf, its front to the room (+x): a slot for each cartridge, and a lamp before it that the delivery lights. */
+function gameConsole(group, still, desk) {
+    const X = -380, Z = desk.z, DARK = 0x2a2c38, PALE = 0xc9cbd6, BLACK = 0x0d0e12, RED = 0xd8413a;
+    const at = (geo, color, dx, y, dz, t) => still.push(put(geo, color, X + dx, y, Z + dz, t));
+    for (const dx of [-24, 24]) for (const dz of [-44, 44]) at(cyl(4, 4, 3, 10), BLACK, dx, 343.5, dz); // feet
+    at(block(60, 9, 106), DARK, 0, 349, 0); // the body, a step in, and the pale deck on it
+    at(block(57, 2, 103), BLACK, 0, 353.5, 0); at(block(60, 6, 106), PALE, 0, 357, 0);
+    at(new THREE.BoxGeometry(1, 1.6, 98), 0x2fe0ff, 29.8, 353.8, 0); // a stripe across the front
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) at(new THREE.BoxGeometry(5, 6, 1), BLACK, -18 + i * 9, 349, s * 53); // vents
+    // The front: power and reset, two controller ports
+    at(cyl(3.6, 3.6, 3, 14), RED, 30.5, 349, -38, { rz: Math.PI / 2 }); at(new THREE.BoxGeometry(2, 3, 9), PALE, 30.2, 349, -26);
+    for (const dz of [14, 34]) { at(block(3, 6, 13), BLACK, 29.6, 349, dz); for (let i = -1; i <= 1; i++) at(new THREE.BoxGeometry(1, 1.4, 1.4), 0x8a8f9c, 31.2, 349, dz + i * 3.4); }
+    for (const z of desk.slots) { // the slots' collars, open in the middle
+        at(block(17, 3, 32), DARK, 0, 360.5, z - Z); at(new THREE.BoxGeometry(9, 0.8, 27), BLACK, 0, 362, z - Z);
+    }
+    const lamp = (color, emissive, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(4, 1.6, 12), new THREE.MeshStandardMaterial({ color, emissive })); m.position.set(X + 19, F + 360.8, z); group.add(m); return m; };
+    desk.lamps.splice(0, Infinity, ...desk.slots.map(z => lamp(0x4a4e5e, 0x000000, z)));
+    const power = lamp(0x18301f, 0x18d860, Z - 50); power.scale.set(1, 1, 0.35); power.position.x = X + 24;
 }
 
 const BUILD = { sandbox: sandpit, playground };

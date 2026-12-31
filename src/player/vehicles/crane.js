@@ -32,10 +32,10 @@ import { state } from '../../state.js';
 import { TIP, crane as craneModel } from '../../toybox/rooms/scrapModels.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { plane } from '../plane.js';
-import { keepOut, newRide, roll } from './farmDrive.js';
+import { keepOut, newRide, roll, turnWheels, wheeled } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, HONK = 40, TURBO_FOR = 2.5 * TARGET_FPS, SEAT = { close: 0.84, normal: 1, far: 1.26 }, POINTS = [[0, 19, 20], [0, -19, 20]], EYE = { back: 200, up: 186, ahead: 96, side: 74 };
-export const GEAR = Object.freeze({ speed: 2.2, back: 1.7, ease: 0.07, brake: 0.13, round: 38 });
+export const GEAR = wheeled({ speed: 2.2, back: 1.7, ease: 0.07, brake: 0.13, steers: 23, fixed: -23 });
 /** The boom: how fast it turns at most and how softly it starts; the rope: shortest, longest, how fast it is wound. */
 export const BOOM = Object.freeze({ out: TIP.out, up: TIP.up, turn: 0.044, soft: 0.16 }), ROPE = Object.freeze({ min: 46, max: 147, wind: 80, most: 2.1, start: 84 });
 /** What the swing loses in a frame: by itself, by every cube on his back, by the co-pilot, and for every radian beyond 0.55. What a load costs in speed, for every kilo. */
@@ -88,7 +88,7 @@ function crane() {
             roll(t, GEAR, input, dt, { load: Math.min(0.3, HEAVY * (rig.load?.kg ?? 0)), turbo: turbo > 0 }); boom(dt, input);
             turned += wrap(rig.cab - turned); m.house.rotation.y = turned; draw(dt);
             const v = Math.abs(t.v) / GEAR.speed; me.rev = near(me.rev, Math.min(1, Math.max(v, Math.abs(rate) / BOOM.turn * 0.6) + (turbo > 0 ? 0.25 : 0)), 0.08, dt); shake += (0.5 + v) * dt; m.house.position.y = Math.sin(shake * 1.7) * 0.3;
-            m.wheels.forEach((w, i) => { w.rotation.order = 'YXZ'; w.rotation.x += t.v / w.r * dt; if (i < 2) w.rotation.y = near(w.rotation.y, -input.turn * 0.42, 0.2, dt); }); m.beacon.material.emissiveIntensity = Math.sin(performance.now() / 130) > 0.2 ? 1.1 : 0.1;
+            turnWheels(m.wheels, t, GEAR, dt); m.beacon.material.emissiveIntensity = Math.sin(performance.now() / 130) > 0.2 ? 1.1 : 0.1;
             const s = Math.sin(t.heading), c = Math.cos(t.heading); if (v > 0.35 && Math.random() < 0.3 * dt) emit(PUFF, t.x - s * 30 + (Math.random() - 0.5) * 40, F + 3, t.z - c * 30 + (Math.random() - 0.5) * 40, { vy: 8, life: 0.8, s0: 2, s1: 10, color: [0.66, 0.54, 0.4], a: 0.32 });
             if (Math.random() < (turbo > 0 ? 0.8 : 0.05 + 0.1 * me.rev) * dt) emit(PUFF, t.x - s * 20, F + 60, t.z - c * 20, { vx: (Math.random() - 0.5) * 6, vy: 20, vz: (Math.random() - 0.5) * 6, life: 1, s0: 2, s1: turbo > 0 ? 12 : 7, color: EXHAUST, a: turbo > 0 ? 0.5 : 0.22 });
         },

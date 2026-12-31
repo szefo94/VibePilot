@@ -1,6 +1,6 @@
 // How the farm machines drive (src/player/vehicles/farmDrive.js) and what a ploughed or mown plot knows of itself
 // (src/toybox/rooms/fieldGrid.js), with the measures of the place: no browser.
-import { GEAR, TURBO, keepOut, newRide, roll, steerFor } from '../src/player/vehicles/farmDrive.js';
+import { GEAR, TURBO, keepOut, newRide, roll, steerFor, turnWheels } from '../src/player/vehicles/farmDrive.js';
 import { createSolids } from '../src/sim/solids.js';
 import { createGrid } from '../src/toybox/rooms/fieldGrid.js';
 import { FIELD_MAP, PARKED, ROOTS, SHED, STRIP, STUCK, TURNIP, WAGON, WHEAT, CELL } from '../src/toybox/rooms/fieldMap.js';
@@ -17,6 +17,10 @@ for (const id of Object.keys(GEAR)) {
     const c = run(newRide(), id, { forward: 1, turn: 1 }, 200), h = run({ ...c }, id, { forward: 0, turn: 1 }, 120); run(h, id, { forward: 0, turn: 1 }, 1); const was = h.heading; run(h, id, { forward: 0, turn: 1 }, 120); check(`${id}: once it has stopped it turns no more`, Math.abs(h.heading - was) < 1e-3, h.heading - was);
     let far = 0; for (let q = 0; q < 12; q++) for (const at of [14, 30, 60, 150]) for (const rear of [false, true]) { const t = newRide(), x = Math.sin(q * 0.5236) * at, z = Math.cos(q * 0.5236) * at; let n = 0, d; while ((d = Math.hypot(x - t.x, z - t.z)) > 8 && n++ < 900) roll(t, GEAR[id], steerFor(t, GEAR[id], Math.atan2(Math.sin(Math.atan2(x - t.x, z - t.z) - t.heading), Math.cos(Math.atan2(x - t.x, z - t.z) - t.heading)), d, { rear }), 1); far = Math.max(far, n); }
     check(`${id}: the co-pilot gets to any place round it, within its circle too`, far < 420, far);
+    // The way of the wheels is the way of the machine: on full lock its fixed axle runs on the circle that the wheels are set to, and no wheel slips sideways
+    { const G = GEAR[id], t = run(newRide(), id, { forward: 1, turn: 1 }, 200), axle = z => [t.x + Math.sin(t.heading) * z, t.z + Math.cos(t.heading) * z], w = [G.steers, G.fixed].flatMap(z => [-14, 14].map(x => ({ position: { x, z }, rotation: {}, r: 9 }))); turnWheels(w, t, G, 1); const at = ({ position: q }) => [t.x + Math.cos(t.heading) * q.x + Math.sin(t.heading) * q.z, t.z - Math.sin(t.heading) * q.x + Math.cos(t.heading) * q.z];
+      const was = w.map(at), yaw = w.map(q => t.heading + q.rotation.y), a = axle(G.fixed), h = t.heading; roll(t, G, { forward: 1, turn: 1 }, 0.01); const slips = w.map(at).map(([x, z], i) => Math.abs((x - was[i][0]) * Math.cos(yaw[i]) - (z - was[i][1]) * Math.sin(yaw[i])) / 0.01), b = axle(G.fixed), round = Math.hypot(b[0] - a[0], b[1] - a[1]) / Math.abs(t.heading - h);
+      check(`${id}: its circle follows from its wheels, none of which slips sideways`, Math.abs(round - Math.abs(G.steers - G.fixed) / Math.tan(G.lock)) < 0.3 && Math.max(...slips) < 0.02, [round, slips]); }
     const slow = run(newRide(), id, { forward: 1, turn: 0 }, 180, { load: 0.5 }).v, fast = run(newRide(), id, { forward: 1, turn: 0 }, 180, { turbo: true }).v; check(`${id}: a load slows it, the turbo speeds it up`, Math.abs(slow / a.v - 0.5) < 0.03 && Math.abs(fast / a.v - TURBO) < 0.05, [slow, fast]);
 }
 { const gear = { ...GEAR.loader, pivot: 0.03 }, way = f => { const t = newRide(); for (let i = 0; i < 60; i++) roll(t, gear, { forward: f, turn: 1 }, 1); return t.heading; }; check('on tracks: right is right, forwards, backwards and standing', way(1) < -0.4 && way(-1) < -0.4 && way(0) < -0.4, [way(1), way(-1), way(0)]); }

@@ -31,7 +31,7 @@ const F = groundLevel, GOLD = [1, 0.85, 0.4], FROSTY = [0.8, 0.92, 1], TAU = Mat
 /** Under the roller: how fast he gets flat (slow, under full weight) and round again; how far a push slides him to the side. */
 export const ROLLED = Object.freeze({ slow: 0.009, heavy: 0.016, back: 0.0045, slides: 0.16 });
 /** By the stove: where he sits, how fast he grows there and up to what, what rolling takes off, how fast he crawls back; how long the window stays open, how long the frost needs. */
-export const WARMED = Object.freeze({ x: 320, z: 50, r: 200, grows: 0.0009, most: 1.6, takes: 0.0026, least: 0.9, crawls: 0.36, open: 960, chills: 110 });
+export const WARMED = Object.freeze({ x: 320, z: 50, r: 200, grows: 0.00055, most: 1.6, takes: 0.0026, least: 0.9, crawls: 0.25, open: 960, chills: 110 });
 /** In two: how flat he has to be to part, how far they are thrown, how fast they creep, how much flour holds them up and how fast they eat it; how long apart is enough, how much of it is left when they meet; a man's blow and how long he is dizzy after it. */
 export const PARTED = Object.freeze({ at: 0.72, thrown: 15, creeps: 0.6, flour: 0.1, eats: 0.003, apart: 900, keeps: 0.6, meets: 64, blow: 4.6, dizzy: 400 });
 /** Under the cutter: how near its middle, how flat; how fast one gets round again inside and outside. */
