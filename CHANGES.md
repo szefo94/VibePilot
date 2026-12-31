@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### What has wheels turns only while it rolls
+- **The bug:** with A or D held and no gas, the fire engine, garbage truck, snow plough, tractor, combine, loader, crane, roller and catapult turned on the spot, some of them by 90° a second. Now they stand still, and driving they turn on the same circle as before.
+- **Backwards the nose goes the other way**, as in a car. The tank, the excavator and the wrecking crane run on tracks: they still turn on the spot, and backwards their nose goes the way the key says.
+- The steered wheels of the plough, the tractor, the combine (at the back), the loader and the catapult turn with the key.
+- **The co-pilot** backs up and turns when a place lies inside the vehicle's tightest circle (`steerFor()` in `src/player/vehicles/farmDrive.js`), and backs out from Mister Drift for the next push.
+- **Mister Drift**, phase 2: he shakes off half as much snow each time, because the plough needs longer for a new run-up (`HAIL.digs`).
+- The fire engine's ladder folds for the gas only, not for A or D alone.
+
 ### A gamepad's buttons can be changed
 - **Settings → Controls → Gamepad buttons:** any button can have any action, two for each, with the controller alone: choose a field, press the button. Before, only the keyboard's keys could be changed. Also new on a pad: co-pilot, flight model, mute, all panels, the key list, an ace and a boss.
 - **Nothing is lost by accident:** if the button already did something, that action gets the button the field had before. Menu (Start) is always pause.

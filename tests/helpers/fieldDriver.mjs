@@ -7,12 +7,13 @@
  */
 export async function workField({ limit = 600, only = 99, until = 99, debug = false } = {}) {
     const [{ _toyboxDebug: T }, { simulate }, { keys }, { rig }, W, map] = await Promise.all(['toybox/index.js', 'game/simulation.js', 'input.js', 'player/vehicles/farm.js', 'combat/weapons.js', 'toybox/rooms/fieldMap.js'].map(m => import(`/src/${m}`)));
+    const { wheelKeys } = await import('/tests/helpers/wheels.js'), { vehicle } = await import('/src/player/vehicle.js');
     const log = [], wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), far = (x, z) => Math.hypot(x - rig.t.x, z - rig.t.z); let now = 0, back = 0, stuck = 0, wasX = 0, wasZ = 0, side = 1;
     const off = () => { keys.throttleUp = keys.throttleDown = keys.yawLeft = keys.yawRight = false; };
     function go(x, z, near = 14) {
         const d = far(x, z), t = rig.t; off(); if (now % 30 === 0) { stuck = Math.hypot(t.x - wasX, t.z - wasZ) < 6 && d > near ? stuck + 1 : 0; wasX = t.x; wasZ = t.z; if (stuck > 2) { back = 50; stuck = 0; side = -side; } }
-        if (back > 0) { back--; keys.throttleDown = true; keys[side > 0 ? 'yawLeft' : 'yawRight'] = true; return d; } if (d < near) return d;
-        const a = wrap(Math.atan2(x - t.x, z - t.z) - t.heading); keys.yawLeft = a > 0.05; keys.yawRight = a < -0.05; keys.throttleUp = Math.abs(a) < 1.9 || d > 110; return d;
+        if (back > 0) { back--; wheelKeys(keys, t, vehicle().gear, { back: 1, turn: side }); return d; } if (d < near) return d;
+        const a = wrap(Math.atan2(x - t.x, z - t.z) - t.heading); wheelKeys(keys, t, vehicle().gear, { on: true, off: a, d, near: Math.min(near, 12) }); return d;
     }
     /** Up and down a plot, one tool's width apart. */
     const lanes = (o, wide, from) => { const x0 = o.x0, x1 = o.x0 + o.nx * map.CELL, z0 = o.z0 + 10, z1 = o.z0 + o.nz * map.CELL - 10, n = Math.ceil((x1 - x0) / wide), out = []; for (let k = 0; k < n; k++) { const q = (k + 0.5) / n, x = from > 0 ? x0 + (x1 - x0) * q : x1 - (x1 - x0) * q; out.push(...(k % 2 ? [[x, z1], [x, z0]] : [[x, z0], [x, z1]])); } return out; };

@@ -33,7 +33,7 @@ import { plane } from '../plane.js';
 import { keepOut, newRide, roll } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, HONK = 40, TURBO_FOR = 2.5 * TARGET_FPS, SEAT = { close: 0.82, normal: 1, far: 1.28 }, POINTS = [[0, 15, 19], [0, -15, 19]], EYE = { back: 172, up: 176, ahead: 66 };
-export const GEAR = Object.freeze({ speed: 2.15, back: 1.8, ease: 0.09, brake: 0.16, round: 32, creep: 0.034 });
+export const GEAR = Object.freeze({ speed: 2.15, back: 1.8, ease: 0.09, brake: 0.16, round: 32, pivot: 0.034 });
 /** Her bucket: half as wide and half as long as its cut, how deep one goes, and what it holds. How fast cab and arm follow the co-pilot. */
 export const BUCKET = Object.freeze({ half: 22, long: 27, deep: 18, full: 36000, least: 2600 }), HAND = Object.freeze({ turn: 0.075, out: 2.6 });
 const LASTS = { dig: 34, tip: 24, scrape: 30, grab: 24, fit: 26 }, HITS = { dig: 15, tip: 9, scrape: 14, grab: 12, fit: 13 }, QUEUE = 14; // frames; HITS: when it happens; QUEUE: so long before its end a press is kept

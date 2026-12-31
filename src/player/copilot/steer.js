@@ -15,13 +15,15 @@ import { state } from '../../state.js';
 import { touchDrive } from '../../ui/touch.js';
 import { plane } from '../plane.js';
 import { sight, vehicle } from '../vehicle.js';
+import { steerFor } from '../vehicles/farmDrive.js';
 import { helps, pace } from './mode.js';
 import { hand, hurry, plan, think, touched, trigger } from './plan.js';
 import { way } from './route.js';
 
 const BACK = 55, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const _eye = new THREE.Vector3(), _nose = new THREE.Vector3(), _from = new THREE.Vector3(), _to = new THREE.Vector3(), _next = new THREE.Vector3(), _d = new THREE.Vector3(), mark = new THREE.Vector3(), prefer = new THREE.Vector3(), goal = new THREE.Vector3(Infinity, 0, 0), wish = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-let kindNow = null, stuck = 0, back = 0, side = 1, waited = 0, leaving = 0, round = 0, stale = 0, health = 0, nudge = 0;
+const _ride = { v: 0, leaves: 0 }; // how it rolls, for steerFor()
+let kindNow = null, stuck = 0, back = 0, out = -1, side = 1, waited = 0, leaving = 0, round = 0, stale = 0, health = 0, nudge = 0;
 
 /** What sort of thing it is, by how its keys work. `lob`: it has a mortar; `eye`: how high its gun sits. */
 const KIND = {
@@ -107,8 +109,9 @@ function drive(dt, v, input, kind, k, flat, heading) {
     }
     if (plan.brief.special?.straight) _next.copy(_to); else way(_from, _to, _next, { flat, hazards: plan.brief.hazards }); _d.subVectors(_next, _from);
     const off = wrap(Math.atan2(_d.x, _d.z) - heading), leg = _d.length(); if (leg < 0.5) return; // (the way is still being looked for)
-    if ((stuck += dt) > 70) { if (mark.distanceTo(p) < 7) { back = 45; side = -side; } mark.copy(p); stuck = 0; }
-    if (back > 0) { back -= dt; input.forward = -1; input.turn = side; return; }
+    _ride.v = v.velocity.x * Math.sin(heading) + v.velocity.z * Math.cos(heading);
+    if ((stuck += dt) > 70) { if (mark.distanceTo(p) < 7) { back = 45; side = -side; out = v.gear && _ride.v < -0.05 ? 1 : -1; _ride.leaves = 0; } mark.copy(p); stuck = 0; }
+    if (back > 0) { back -= dt; input.forward = out; input.turn = side; return; }
     if (v.sticks === 'dive') {
         input.turn = clamp(-off * 2.2, -1, 1); _nose.set(0, 0, 1).applyQuaternion(plane.quaternion);
         input.lift = clamp((Math.atan2(_d.y, Math.hypot(_d.x, _d.z)) - Math.asin(clamp(_nose.y, -1, 1))) * 3, -1, 1);
@@ -116,6 +119,10 @@ function drive(dt, v, input, kind, k, flat, heading) {
         input.forward = Math.max(0, Math.cos(off)) ** 2 * quick * clamp(0.25 + leg / 60, 0.3, 1); return;
     }
     if (plan.brief.special?.rear && leg < 90 && Math.abs(off) > 1.9) { input.turn = clamp(-wrap(off + Math.PI) * 2.4, -1, 1); input.forward = -clamp(0.35 + leg / 70, 0.4, 1); return; } // a short way back, for whoever has a boom of one length
+    if (v.gear && !v.gear.pivot) { // on wheels: it turns only while it rolls
+        const s = steerFor(_ride, v.gear, off, leg, { near: Math.max(4, _next.distanceTo(_to) < 1 ? close : 4), rear: plan.brief.special?.rear });
+        input.turn = s.turn; input.forward = s.forward * quick * clamp(0.35 + leg / 70, 0.4, 1) * (s.forward > 0 ? clamp(Math.cos(off), 0.7, 1) : 1); return;
+    }
     // Backwards when that is shorter, forwards else; on the spot round a corner
     input.turn = clamp(-off * 2.4, -1, 1);
     const straight = v.id === 'tank' ? clamp((Math.cos(off) - 0.5) * 2, 0, 1) : clamp(Math.cos(off), 0.3, 1);

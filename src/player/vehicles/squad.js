@@ -35,10 +35,10 @@ import { BOWL, THROW, catapult, corporal, flag, lump, trooper } from '../../toyb
 import { lob } from '../../toybox/rooms/lobs.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { plane } from '../plane.js';
-import { keepOut, newRide, roll } from './farmDrive.js';
+import { keepOut, newRide, roll, steerWheels } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, SEAT = { close: 0.8, normal: 1, far: 1.3 }, POINTS = [[0, 14, 22], [0, -14, 22]], EYE = { back: 182, up: 170, ahead: 96 };
-export const GEAR = Object.freeze({ speed: 2.15, back: 1.6, ease: 0.09, brake: 0.18, round: 26, creep: 0.034 });
+export const GEAR = Object.freeze({ speed: 2.15, back: 1.6, ease: 0.09, brake: 0.18, round: 26 });
 /** The aim: how near and far, how fast it turns by the co-pilot's hand. A man: how fast he marches, runs, how long he lies, how near the corporal wakes him. */
 export const HAND = Object.freeze({ near: 74, far: 330, turn: 0.075, out: 4.6, r: 30 }), MAN = Object.freeze({ march: 3.3, runs: 2.7, lies: 700, wakes: 120, r: 15 }), SHIELD = Object.freeze({ holds: 2.6 * TARGET_FPS, back: 6 * TARGET_FPS });
 const AIM = 0xffe08a, WINDING = 0xb0a8a0, DUST = [0.95, 0.9, 0.84], STARS = [1, 0.86, 0.35];
@@ -117,7 +117,7 @@ function squad() {
         banner.visible = rig.sent; if (rig.sent) { banner.position.set(rig.post.x, F, rig.post.z); banner.rotation.y = 0.3 * Math.sin(performance.now() / 400); }
     }
     const me = {
-        id: 'squad', name: 'Corporal Button\'s squad', sticks: 'drive', points: POINTS.map(([x, z, r]) => [x, r - RIDE + 4, z, r]).concat([[0, 26, 0, 18]]), velocity: null, rev: 0, materials: [], sightAt: 0,
+        id: 'squad', name: 'Corporal Button\'s squad', sticks: 'drive', gear: GEAR, points: POINTS.map(([x, z, r]) => [x, r - RIDE + 4, z, r]).concat([[0, 26, 0, 18]]), velocity: null, rev: 0, materials: [], sightAt: 0,
         mesh() {
             m = catapult(); m.root.position.y = -RIDE; dolls = rig.men.map((_, i) => trooper(i)); chief = { x: 0, z: 0, yaw: 0, step: 0, m: corporal() }; banner = flag(); banner.visible = false;
             const mat = o => new THREE.MeshBasicMaterial({ color: AIM, transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide }), make = (a, b, o) => { const g = new THREE.Mesh(new THREE.RingGeometry(a, b, 44).rotateX(-Math.PI / 2), mat(o)); g.renderOrder = 6; g.userData.noHit = true; return g; };
@@ -136,7 +136,7 @@ function squad() {
             dry -= dt; if (pressed) { if (rig.wound >= 1 && swing <= 0) throws(); else if (dry <= 0) dry = 30; } pressed = false; rig.shield = Math.max(0, rig.shield - dt);
             plane.position.set(t.x, F + RIDE, t.z); men(dt); rig.men.forEach((o, i) => drawMan(o, dolls[i], dt)); drawChief(dt); marks(dt);
             turned += wrap(rig.cab - turned) * (1 - Math.pow(0.6, dt)); m.frame.rotation.y = turned; const thrown = swing > 0 ? Math.min(1, (1 - swing) * 5) : 1 - rig.wound; m.arm.rotation.x = -THROW * thrown + 0.12; m.sugar.visible = !rig.cargo && swing <= 0 && rig.wound > 0.5; if (rig.cargo) { m.arm.localToWorld(_v.set(...BOWL)); rig.cargo.mesh.position.set(_v.x, _v.y + (rig.cargo.sits ?? 0), _v.z); rig.cargo.mesh.rotation.y = t.heading + turned; }
-            const v = Math.abs(t.v) / GEAR.speed; me.rev = near(me.rev, v, 0.08, dt); lift += v * dt; sway = near(sway, clamp(-t.rate * t.v, -0.08, 0.08), 0.12, dt); m.root.rotation.z = sway; m.root.position.y = -RIDE + Math.sin(lift * 0.7) * 0.5; m.wheels.forEach(w => { w.rotation.x += t.v / w.r * dt; }); if (v > 0.4 && Math.random() < 0.12 * dt) emit(PUFF, t.x + (Math.random() - 0.5) * 34, F + 3, t.z, { vy: 7, life: 0.7, s0: 2, s1: 7, color: DUST, a: 0.3 });
+            const v = Math.abs(t.v) / GEAR.speed; me.rev = near(me.rev, v, 0.08, dt); lift += v * dt; sway = near(sway, clamp(-t.rate * t.v, -0.08, 0.08), 0.12, dt); m.root.rotation.z = sway; m.root.position.y = -RIDE + Math.sin(lift * 0.7) * 0.5; m.wheels.forEach(w => { w.rotation.x += t.v / w.r * dt; }); steerWheels(m.wheels, input.turn, dt); if (v > 0.4 && Math.random() < 0.12 * dt) emit(PUFF, t.x + (Math.random() - 0.5) * 34, F + 3, t.z, { vy: 7, life: 0.7, s0: 2, s1: 7, color: DUST, a: 0.3 });
         },
         contact(solids) {
             const t = rig.t, hard = keepOut(t, POINTS, solids, rig.blocks, F); if (hard > 1.1) addShake(0.08); if (rig.hold?.(t, 24)) t.v *= 0.6;
