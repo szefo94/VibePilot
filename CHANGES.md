@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Toybox: the garden under the stars has new looks
+- **The garden is drawn anew:** a mown lawn with daisies and clumps of grass that sway, beds of flowers along a picket fence, an apple tree, shrubs, a rose arch and a brick house with somebody behind its lit windows. Over it hang the Milky Way, a moon with seas and now and then a falling star. The picnic, the barn, the tent, the telescope, the pool and the club's fire are modelled piece by piece.
+- **It is lit like a night:** lanterns, the fire, the tent and the windows throw warm light on whatever stands near them. A bottle that rings, or a beam, lights the cows and the grass in its own colour.
+- **The visitors are proper china:** teacups and a teapot with a painted pattern and gilt rims, and Mother Saucer with a plate's pattern above and the mark of the works below. The aliens have faces and hands, the jam jar has a label, the cows three coats, and the gnomes chipped paint. All of them are hit exactly as before.
+- **Things move:** fireflies, moths round the lanterns, a cat on the fence, a hedgehog, chimney smoke, a duck and a boat in the pool.
+- **Nothing to fly round has changed:** the solids, tasks, boss and times are the same. What is new is not solid, and lies low, stands outside the fence or on something that was solid already.
+- **Textures follow the graphics level:** about 38 MB on high, 20 on medium and 11 on low, instead of 8 on all three.
+- **Code:** `src/toybox/rooms/gardenYard.js`, `gardenLight.js`, `gardenLife.js`, `gardenPaint.js`, `gardenChina.js`, `gardenVisitors.js`; the furniture stays in `gardenLook.js`, the hulls in `gardenModels.js`.
+
 ### Toybox: Grandpa's workshop has new looks
 - **The room is redone:** painted brick with the plaster fallen off in places, beams and planks under the roof, a garage door with panes, a window with an orchard behind it and the evening sun coming through. Tools hang on the board, and the bench has drawers, a lamp, a radio and jars of screws.
 - **The table is a small country:** sleepers and gravel under the rails, a station, houses, a road, a pond with a boat, cows, a field with sheaves, trees and grass.
