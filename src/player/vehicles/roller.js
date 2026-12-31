@@ -25,11 +25,12 @@ import { state } from '../../state.js';
 import { DRUMS, roller as model } from '../../toybox/rooms/pastryModels.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { plane } from '../plane.js';
-import { keepOut, newRide, roll } from './farmDrive.js';
+import { keepOut, newRide, roll, turnWheels, wheeled } from './farmDrive.js';
 
-const F = groundLevel, RIDE = 12, TURBO_FOR = 2.5 * TARGET_FPS, REACH = { close: 0.8, normal: 1, far: 1.3 }, POINTS = [[-24, 32, 19], [24, 32, 19], [-24, -32, 19], [24, -32, 19]], EYE = { back: 158, up: 150, ahead: 74 };
+const F = groundLevel, RIDE = 12, TURBO_FOR = 2.5 * TARGET_FPS, REACH = { close: 0.8, normal: 1, far: 1.3 }, POINTS = [[-24, 37, 18], [24, 37, 18], [-24, -37, 18], [24, -37, 18]], EYE = { back: 158, up: 150, ahead: 74 };
 /** What he can do, and what takes off his speed: thick dough, dough on his drums. Under full weight he goes `heavy` times as fast. Slower than `rolls` he rolls, faster he pushes. */
-export const GEAR = Object.freeze({ speed: 2.3, back: 1.7, ease: 0.07, brake: 0.14, round: 33 }), DRAG = Object.freeze({ thick: 0.28, from: 8, full: 26, sticky: 0.4, heavy: 0.55, rolls: 1.4 });
+/** Both drums are steered, the one behind the other way, so he turns about his middle. */
+export const GEAR = wheeled({ speed: 2.3, back: 1.7, ease: 0.07, brake: 0.14, steers: DRUMS.at, fixed: 0, lock: 0.66 }), DRAG = Object.freeze({ thick: 0.28, from: 8, full: 26, sticky: 0.4, heavy: 0.55, rolls: 1.4 });
 /** Flour: how long a full shaker lasts, how long it takes to fill at the heap and by itself; how wide it falls. */
 export const SHAKER = Object.freeze({ lasts: 8 * TARGET_FPS, fills: 1.6 * TARGET_FPS, seeps: 45 * TARGET_FPS, r: 27, behind: 62 });
 const WHITE = [1, 0.99, 0.95];
@@ -51,7 +52,7 @@ function roller() {
         rig.over = 0; const t = rig.t, press = pressOf(t.v, rig.heavy) * dt; let moved = 0;
         [DRUMS.at, -DRUMS.at].forEach((ahead, k) => {
             const b = rig.spot(ahead, _v); let y = rig.under?.(b.x, b.z) ?? 0;
-            if (rig.dough) { const r = press > 0 ? rig.dough.roll({ x: b.x, z: b.z, heading: t.heading, half: DRUMS.half, press }) : null; if (r) { rig.over += r.over; moved += r.moved; } y = Math.max(y, rig.dough.mean(b.x, b.z, 22) * 0.75); }
+            if (rig.dough) { const r = press > 0 ? rig.dough.roll({ x: b.x, z: b.z, heading: t.heading + m.drums[k].rotation.y, half: DRUMS.half, press }) : null; if (r) { rig.over += r.over; moved += r.moved; } y = Math.max(y, rig.dough.mean(b.x, b.z, 22) * 0.75); }
             lift[k] = near(lift[k], y, 0.16, dt);
         });
         if (moved > 9 && (squelch -= dt) <= 0) { squelch = 17; _playPastry(rig.heavy ? 'knead' : 'squish'); }
@@ -75,7 +76,7 @@ function roller() {
             const load = Math.min(0.72, DRAG.thick * clamp((high - DRAG.from) / (DRAG.full - DRAG.from), 0, 1) + (rig.sticky > 0 ? DRAG.sticky : 0) + rig.load); rig.load = 0;
             roll(t, GEAR, { forward: input.forward * (rig.heavy ? DRAG.heavy : 1), turn: input.turn }, dt, { load, turbo: turbo > 0 }); work(dt); dust(dt);
             const v = Math.abs(t.v) / GEAR.speed; me.rev = near(me.rev, Math.min(1, Math.max(v, Math.abs(input.forward) * (rig.heavy ? 0.85 : 0.6)) + (turbo > 0 ? 0.25 : 0)), 0.08, dt); weight = near(weight, rig.heavy ? 1 : 0, 0.14, dt);
-            for (const d of m.drums) d.rotation.x += t.v / DRUMS.r * dt; m.weight(weight); shake += (0.4 + v) * dt; tremble = rig.heavy ? Math.sin(performance.now() / 16) * 0.5 : 0; m.body.position.y = Math.sin(shake * 1.4) * 0.35 + tremble - 1.6 * weight; m.body.rotation.z = near(m.body.rotation.z, t.rate * 1.2 * v, 0.1, dt);
+            turnWheels(m.drums, t, GEAR, dt); m.yokes.forEach((y, k) => { y.rotation.y = m.drums[k].rotation.y; }); m.weight(weight); shake += (0.4 + v) * dt; tremble = rig.heavy ? Math.sin(performance.now() / 16) * 0.5 : 0; m.body.position.y = Math.sin(shake * 1.4) * 0.35 + tremble - 1.6 * weight; m.body.rotation.z = near(m.body.rotation.z, t.rate * 1.2 * v, 0.1, dt);
             m.beacon.material.emissiveIntensity = Math.sin(performance.now() / (rig.heavy ? 70 : 150)) > 0.1 ? 1.4 : 0.1; m.sticks(Math.min(1, rig.sticky / 40));
             if (Math.random() < (turbo > 0 ? 0.8 : 0.05 + 0.1 * me.rev) * dt) { _v.set(-13, 66 - RIDE, 14).applyQuaternion(plane.quaternion).add(plane.position); emit(PUFF, _v.x, _v.y, _v.z, { vx: (Math.random() - 0.5) * 6, vy: 22, vz: (Math.random() - 0.5) * 6, life: 1.1, s0: 2, s1: turbo > 0 ? 13 : 8, color: [0.93, 0.93, 0.95], a: turbo > 0 ? 0.6 : 0.35 }); }
         },

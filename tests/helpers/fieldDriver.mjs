@@ -10,10 +10,10 @@ export async function workField({ limit = 600, only = 99, until = 99, debug = fa
     const { wheelKeys } = await import('/tests/helpers/wheels.js'), { vehicle } = await import('/src/player/vehicle.js');
     const log = [], wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), far = (x, z) => Math.hypot(x - rig.t.x, z - rig.t.z); let now = 0, back = 0, stuck = 0, wasX = 0, wasZ = 0, side = 1;
     const off = () => { keys.throttleUp = keys.throttleDown = keys.yawLeft = keys.yawRight = false; };
-    function go(x, z, near = 14) {
+    function go(x, z, near = 14, heads = false) {
         const d = far(x, z), t = rig.t; off(); if (now % 30 === 0) { stuck = Math.hypot(t.x - wasX, t.z - wasZ) < 6 && d > near ? stuck + 1 : 0; wasX = t.x; wasZ = t.z; if (stuck > 2) { back = 50; stuck = 0; side = -side; } }
         if (back > 0) { back--; wheelKeys(keys, t, vehicle().gear, { back: 1, turn: side }); return d; } if (d < near) return d;
-        const a = wrap(Math.atan2(x - t.x, z - t.z) - t.heading); wheelKeys(keys, t, vehicle().gear, { on: true, off: a, d, near: Math.min(near, 12) }); return d;
+        const a = wrap(Math.atan2(x - t.x, z - t.z) - t.heading); wheelKeys(keys, t, vehicle().gear, { on: true, off: a, d, near: Math.min(near, 12), heads }); return d;
     }
     /** Up and down a plot, one tool's width apart. */
     const lanes = (o, wide, from) => { const x0 = o.x0, x1 = o.x0 + o.nx * map.CELL, z0 = o.z0 + 10, z1 = o.z0 + o.nz * map.CELL - 10, n = Math.ceil((x1 - x0) / wide), out = []; for (let k = 0; k < n; k++) { const q = (k + 0.5) / n, x = from > 0 ? x0 + (x1 - x0) * q : x1 - (x1 - x0) * q; out.push(...(k % 2 ? [[x, z1], [x, z0]] : [[x, z0], [x, z1]])); } return out; };
@@ -30,7 +30,7 @@ export async function workField({ limit = 600, only = 99, until = 99, debug = fa
             const a = Math.atan2(rig.t.x - on.x, rig.t.z - on.z); go(on.x + Math.sin(a) * 400, on.z + Math.cos(a) * 400); if (s.tow.holds && s.tow.strain > 0.2) off();
         },
         boss() {
-            const b = T.boss(); if (!b) return; const n = b.now, [X, Z] = map.TURNIP, a = Math.atan2(rig.t.x - X, rig.t.z - Z), round = r => go(X + Math.sin(a + 0.55) * r, Z + Math.cos(a + 0.55) * r, 1); if (b.fight.index !== phase) { phase = b.fight.index; log.push(`${(now / 60).toFixed(0)}s phase ${phase}`); }
+            const b = T.boss(); if (!b) return; const n = b.now, [X, Z] = map.TURNIP, a = Math.atan2(rig.t.x - X, rig.t.z - Z), round = r => go(X + Math.sin(a + 0.55) * r, Z + Math.cos(a + 0.55) * r, 1, true); if (b.fight.index !== phase) { phase = b.fight.index; log.push(`${(now / 60).toFixed(0)}s phase ${phase}`); }
             if (phase === 0) { // round her twice, then whatever is left standing
                 const g = T.run.room.field.weeds.grid; if (g.share < 0.62) round(g.share < 0.42 ? 192 : 122); else { const i = g.nearest(rig.t.x, rig.t.z, 90), q = Math.atan2(g.x(i) - X, g.z(i) - Z); if (Math.abs(wrap(q - a)) < 0.8) go(g.x(i), g.z(i), 1); else round(160); } return;
             }

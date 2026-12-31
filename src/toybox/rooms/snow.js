@@ -21,7 +21,7 @@ import { bossStage } from './spaceKit.js';
 
 const F = groundLevel, _v = new THREE.Vector3(), pct = k => Math.round(k * 100);
 /** So much of what buries her may be left when she breaks free. */
-export const FREE = 0.2;
+export const FREE = 0.25;
 let current = null;
 const estateOf = run => (run.room.estate ??= current = createEstate()), shares = k => Math.min(100, pct((1 - k) / (1 - FREE)));
 const horn = estate => { rig.onHorn = t => { if (!estate.horn(t)) _playEmptyClip(); }; };
