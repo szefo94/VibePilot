@@ -1,5 +1,5 @@
 // Billiards and snooker with balls of pressed straw (src/toybox/rooms/cuePlay.js) in a browser: whole games with the keys a player has, a lost
-// one, the card of rules, the advice, the co-pilot. Run with `npm run test:toybox-cue`; --only=billiards|snooker|lost|help; BROWSER_PATH as for the others.
+// one, the card of rules, the advice, the co-pilot. Run with `npm run test:toybox-cue`; --only=billiards|snooker|mole|lost|help; BROWSER_PATH as for the others.
 /* global B: writable -- the page's own helpers */
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
@@ -36,12 +36,21 @@ const whole = async place => {
             if (!shots) { const w = s.game.balls[0], was = { x: w.x, z: w.z }, angle = s.angle; w.x = r - s.game.table.a; w.z = 0; s.angle = Math.PI / 2; B.run(40); high = s.me.y; Object.assign(w, was); s.angle = angle; B.run(40); } // the white at the cushion: he has to climb up
             const a = B.best(s.game), w = s.game.balls[0]; B.run(3); const d = Math.hypot(s.me.x - w.x, s.me.z - w.z); if (d > 80) fits.push(d); high = Math.max(high, s.me.y); B.shoot(a.angle, a.speed); shots++; if (s.verdict.foul) fouls.push(s.verdict.foul);
         }
-        B.run(300); return { pile, stood, flat, close, shots, high, fits, fouls, done: T.run.done, over: s.game.over, losses: T.run.losses, stars: T.result().stars, aimed: T.run.times[0], all: T.run.t, crates: s.crates, up: s.game.balls.filter(o => !o.down).length, hidden: s.game.balls.filter(o => o.down && !s.balls.get(o.id).mesh.visible).length };
+        B.run(300); return { pile, stood, flat, close, shots, high, fits, fouls, done: T.run.done, over: s.game.over, losses: T.run.losses, stars: T.result().stars, aimed: T.run.times[0], all: T.run.t, potted: s.potted, lie: s.game.balls.filter(o => o.down).map(o => [o.trough, Math.sign(s.balls.get(o.id).mesh.position.z)]), thrown: s.mole.thrown, up: s.game.balls.filter(o => !o.down).length, hidden: s.game.balls.filter(o => o.down && !s.balls.get(o.id).mesh.visible).length };
     });
     check(`${place}: the balls are piled up in three storeys, the break brings them all down, and the camera is there`, r.pile > 4.1 && r.stood && r.flat === 0 && r.close < 480, r);
     check(`${place}: a player who follows the advice wins the game with stars`, r.done && r.over === 0 && r.stars >= 1 && r.shots > 3, r); check(`${place}: the ram stands at the white on every turn, up on what is in the way`, !r.fits.length && r.high > 20, r);
-    check(`${place}: the clock runs only while the player is at the table`, r.aimed > 1 && r.aimed < r.all * 0.6, r); check(`${place}: what has been potted lies in the boxes`, r.crates[0] + r.crates[1] > 5 && r.hidden === 0, r); await page.context().close();
+    check(`${place}: the clock runs only while the player is at the table`, r.aimed > 1 && r.aimed < r.all * 0.6, r); check(`${place}: the mole has shot what was potted into the troughs`, r.potted[0] + r.potted[1] > 5 && r.hidden === 0 && r.thrown >= r.lie.length && r.lie.every(([who, side]) => side === (who ? 1 : -1)), r); await page.context().close();
 };
+async function mole() {
+    const page = await open('toybox=snooker&bot=easy'), r = await page.evaluate(() => {
+        const { s } = B; B.turn(); const { balls, table } = s.game, o = balls.find(q => q.id === 7), w = balls[0], p = table.pockets.find(q => q.x > 0 && q.z > 0), spot = { x: o.x, z: o.z }, a = Math.atan2(p.x - p.mouth[0] + 90, p.z - p.mouth[1] + 90);
+        o.x = p.mouth[0] - 90; o.z = p.mouth[1] - 90; w.x = o.x - Math.sin(a) * 160; w.z = o.z - Math.cos(a) * 160; B.run(40); B.keys.fire = false; s.angle = a; s.advice = null; B.hold('fire', 26); B.until(() => s.mode === 'said', 3000);
+        const b = s.balls.get(7), away = b.held, foul = s.verdict.foul; let high = 0, out = 0, early = false, n = 0; while (b.held && n++ < 400) { B.run(); high = Math.max(high, b.mesh.position.y + 50); out = Math.max(out, s.mole.up); if (s.mode !== 'said') early = true; }
+        return { away, foul, high, out, early, n, off: Math.hypot(b.mesh.position.x - spot.x, b.mesh.position.z - spot.z), low: b.mesh.position.y + 50, thrown: s.mole.thrown, shown: b.mesh.visible };
+    });
+    check('mole: a colour that comes back is thrown from the pocket onto its spot, and the next turn waits for it', r.away && r.high > 120 && r.out === 1 && !r.early && r.n < 200 && r.off < 1 && r.low < 25 && r.shown && r.thrown >= 1, r); await page.context().close();
+}
 async function lost() {
     const page = await open('toybox=snooker&bot=good'), r = await page.evaluate(() => {
         const { s, T } = B; let n = 0; while (n++ < 140 && B.turn()) { const o = s.game.balls.find(q => q.id === 7 && !q.down) ?? s.game.balls.find(q => q.id && !q.down), w = s.game.balls[0]; B.shoot(Math.atan2(o.x - w.x, o.z - w.z), 9); }
@@ -66,7 +75,7 @@ async function help() {
     });
     check('with the co-pilot one key is enough for a whole game', !c.off && (c.done || c.lost) && c.fouls <= c.shots / 3, c); await page.context().close();
 }
-const parts = { billiards: () => whole('billiards'), snooker: () => whole('snooker'), lost, help };
+const parts = { billiards: () => whole('billiards'), snooker: () => whole('snooker'), mole, lost, help };
 for (const [name, part] of Object.entries(parts)) if (!only || only.includes(name)) await part().catch(e => check(name, false, e.message.slice(0, 400)));
 check('no page errors', !errors.length, errors.slice(0, 5));
 await browser.close(); console.log(failures ? `\n${failures} failed` : '\nall passed'); process.exit(failures ? 1 : 0);

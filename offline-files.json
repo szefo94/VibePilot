@@ -473,6 +473,7 @@
   "src/toybox/rooms/clinicRoom.js",
   "src/toybox/rooms/cueLook.js",
   "src/toybox/rooms/cueModels.js",
+  "src/toybox/rooms/cueMole.js",
   "src/toybox/rooms/cuePanel.js",
   "src/toybox/rooms/cuePlace.js",
   "src/toybox/rooms/cuePlay.js",

@@ -470,6 +470,7 @@ Eight-ball in the farmyard against Kostek, a ram of pressed straw. The balls are
 - *The rules* are on a card (`E`), which is open on the first visit. The line at the top says what you have to do now, and every foul is explained when it happens.
 - *Kostek learns:* he is weak while you have no star here, fair from the first and good at three, and one step weaker after you lose. `?bot=easy`, `fair` or `good` sets him.
 - *The break* brings the whole pile down, however softly it is touched. Whoever misses it leaves it standing for the other.
+- *Szufla the mole* lives in the pockets. He shoots every potted ball into the trough of whoever potted it, and throws a ball that comes back into the game onto its place.
 - *Good to know:* The clock counts only your own time at the table. A lost game costs 6 points and starts again. Pockets are not called, and the 8 on the break does not decide the game.
 
 ### Pressed snooker

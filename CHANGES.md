@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Pressed billiards and snooker: a mole in the pockets
+- **Szufla the mole** (`src/toybox/rooms/cueMole.js`) lives under both tables. Whatever goes down a pocket he shoots out again, **into the trough of the player who potted it**: red rags for Tryk, blue ones for Kostek.
+- **A ball that comes back into the game** (a colour in snooker, the white, the 8 on the break) he throws straight onto its place on the table. The next turn waits until it lies there.
+- The flat boxes are now mangers with hay, one on each side, and the view over the table shows both.
+- In billiards a ball lies with whoever potted it, also when it belongs to the other one's group.
+
 ### Pressed billiards and snooker: a pile to break
 - **The balls are piled up at the start**, as cubes can be: nine, five and one, with the black 8 on top in billiards. The first touch brings the whole pile down; the cubes tumble, push each other aside and end on the grass. The camera is close by when it happens.
 - **Whoever misses the pile** leaves it standing, and the break is still to come.

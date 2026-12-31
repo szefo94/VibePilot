@@ -8,12 +8,13 @@
 import { groundLevel } from '../../config.js';
 import { bake, kitMaterial } from '../../core/meshkit.js';
 import { createTable } from '../../sim/billiards.js';
+import { KOSTEK, TRYK } from '../../player/vehicles/ramModel.js';
 import { baulk } from '../../sim/cueRules.js';
 import { ball, canvasTexture, cushion, cyl, glows, groundShade, inside, noise, put, speckle, stream, surface, tube } from '../../world/roomKit.js';
 import { poplar, redBarn, tree } from './barnLook.js';
 import { rollBale, squareBales, strawMap } from './barnModels.js';
-import { crate } from './cueModels.js';
-import { RAIL, crateAt, tableOf, yardOf } from './cuePlace.js';
+import { trough } from './cueModels.js';
+import { RAIL, troughAt, tableOf, yardOf } from './cuePlace.js';
 
 const F = groundLevel, TAU = Math.PI * 2, OAK = 0x8a6440, WHITE = 0xf6f0e0, GREEN = 0x5c8a3c;
 const V2 = (x, z) => new THREE.Vector2(x, -z); // a shape lies in x and y and is turned down onto the ground
@@ -86,7 +87,7 @@ function finish(group, parts) { for (const [list, look] of parts) if (list.lengt
 function base(kind, look) {
     const group = new THREE.Group(), { x: X, z: Z } = yardOf(kind), table = createTable(tableOf(kind)), A = table.a + RAIL.w, B = table.b + RAIL.w;
     land(group, X, Z, A, B, look); cloth(group, kind, table, look); rails(group, table, look);
-    for (const who of [0, 1]) { const [x, z, w] = crateAt(kind, who), m = crate(w); m.position.set(x, F, z); group.add(m); }
+    for (const who of [0, 1]) { const [x, z, w] = troughAt(kind, who), m = trough(w, (who ? KOSTEK : TRYK).scarf); m.position.set(x, F, z); group.add(m); }
     return { group, X, Z, A, B, table, wood: [], matt: [], shiny: [], r: stream(23) };
 }
 
