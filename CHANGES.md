@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Pressed billiards and snooker: a pile to break
+- **The balls are piled up at the start**, as cubes can be: nine, five and one, with the black 8 on top in billiards. The first touch brings the whole pile down; the cubes tumble, push each other aside and end on the grass. The camera is close by when it happens.
+- **Whoever misses the pile** leaves it standing, and the break is still to come.
+- **Snooker has fifteen reds** instead of six, 147 points in all. The times for the stars are longer to match (650 s of your own time instead of 420). `?reds=6` brings the short frame back.
+- **Code:** storeys and falling are in `src/sim/billiards.js` (`pile`, `fall`), as plain numbers like the rest, so Kostek thinks his break through with them.
+
 ### Sandbox Storm: a lost well starts again beside the well
 - **The bug:** after "The well is lost!" the tank came back far down the road and had to drive to the well again. It now comes back beside the well; the same happens when the tank is destroyed during the defence.
 
