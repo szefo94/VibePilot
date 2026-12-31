@@ -47,6 +47,7 @@ export const PLACES = Object.freeze([
     { id: 'barn', icon: '🌾', name: 'Barn at harvest', hint: 'By tank: bales to roll, grain to guard', steps: ['Out of the straw maze', 'Bring the grain in', 'Stop the Bison'] },
     { id: 'billiards', versus: true, icon: '🎱', name: 'Pressed billiards', hint: 'You against Kostek, with balls of pressed straw', steps: ['Win a game of eight-ball'] },
     { id: 'snooker', versus: true, icon: '🔴', name: 'Pressed snooker', hint: 'You against Kostek, by lantern light', steps: ['Win a frame of snooker'] },
+    { id: 'hockey', versus: true, icon: '🏒', name: 'Hovercraft hockey', hint: 'Two against two, one puck and two goals', steps: ['Win the hockey match'] },
     { id: 'desert', icon: '🌪️', name: 'Sandbox Storm', hint: 'Four tanks, and nobody sees farther than a few lengths', steps: ['Follow the lamp posts', 'Hold the well', 'Raid the fuel dump', 'Silence the Fennec'] },
     { id: 'lake', icon: '⛵', name: 'The lake jetty', hint: 'Under the water, on it and over it', steps: ['Dive for the lost parts', 'Tow the seaplane out', 'Reel in the Wobbler'] },
     { id: 'deep', icon: '🐙', name: 'The deep', hint: 'It is only dark down there', steps: ['Bring the lost toys home', 'Wake the swan\'s searchlight', 'Outshine Madame Lantern'] },

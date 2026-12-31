@@ -42,6 +42,10 @@ const fly = page => page.evaluate(async () => {
     start(); n = 0; turned = 0; keys.rollRight = true; while (turned < 2 * Math.PI && n < 900) { step(1); turned += Math.abs(state.rollRate); n++; } out.fullRoll = n / 60;
     start(0.3); n = 0; keys.throttleUp = true; while (state.speed < 0.75 && n < 900) { step(1); n++; } out.toFullSpeed = n / 60;
     step(200); out.top = Math.round(state.speed * 60); keys.throttleUp = false; step(300); out.handsOff = Math.round(state.speed * 60);
+    // Nitro on top of all that, for as long as it lasts, and a dive with it; what a shot from it does
+    start(); step(300); const { nitro } = await import('/src/player/nitro.js'), { muzzleSpeed } = await import('/src/player/flightMode.js');
+    keys.nitro = true; let most = 0, slowest = Infinity; step(170, () => { most = Math.max(most, state.speed); slowest = Math.min(slowest, muzzleSpeed() - state.speed); }); out.nitro = { top: Math.round(most * 60), left: nitro.charge, shots: slowest };
+    step(400); out.nitro.after = Math.round(state.speed * 60); out.nitro.held = nitro.charge; keys.nitro = false; step(1); keys.nitro = true; step(60); out.nitro.again = nitro.on; keys.nitro = false;
     // The mouse: one push to the right, then it lies still for three seconds
     start(); const from = nose(); for (let i = 0; i < 10; i++) { mouse(classicStep(i), 0); step(1); } const early = deg(from.angleTo(nose())); step(180); const at = deg(from.angleTo(nose())); step(120); out.mouse = { early, after3s: at, after5s: deg(from.angleTo(nose())), bank: bank() };
     function classicStep(i) { return window.__arcade ? 25 : (i + 1) * 20; } // (a movement, or a place on the screen)
@@ -61,6 +65,10 @@ check('classic: taps are taken back by the levelling (what the proposal is about
 check('arcade: taps add up and stay', Math.abs(now.pitchTaps[0]) > 20 && Math.abs(now.pitchTaps[1] - now.pitchTaps[0]) < 3 && Math.abs(now.rollTaps[0]) > 40 && Math.abs(now.rollTaps[1] - now.rollTaps[0]) < 5, [now.pitchTaps, now.rollTaps]);
 check('arcade: half a loop, a roll and full speed all take less time', now.halfLoop < old.halfLoop && now.fullRoll < old.fullRoll && now.toFullSpeed < old.toFullSpeed);
 check('arcade: it cruises by itself, faster than the classic top speed', now.handsOff === 60 && now.top === 90 && now.handsOff > old.top - 1);
+for (const [name, o] of [['classic', old], ['arcade', now]]) {
+    check(`${name}: nitro is a good deal faster than full throttle, and it runs out`, o.nitro.top > o.top * 1.35 && o.nitro.left < 0.1 && o.nitro.after <= o.top + 1, [o.top, o.nitro]);
+    check(`${name}: no shot is overtaken on nitro; let go and pressed again it burns again`, o.nitro.shots > 0.4 && o.nitro.again, o.nitro);
+}
 check('arcade: the plane goes where the mouse pointed and stays, wings level', Math.abs(now.mouse.after3s - 40) < 3 && Math.abs(now.mouse.after5s - now.mouse.after3s) < 1 && Math.abs(now.mouse.bank) < 2, now.mouse);
 check('arcade: a long swipe keeps it turning', now.swipe > 150, now.swipe);
 check('arcade: a knock of the mouse does not level the wings', Math.abs(now.knock[1] - now.knock[0]) < 3, now.knock);
@@ -75,15 +83,19 @@ const set = () => real.evaluate(async () => ({ ...(({ flightToybox, flightIsland
 const panel = () => real.evaluate(() => { const e = document.getElementById('first-flight-hint'), r = e.getBoundingClientRect(), m = document.getElementById('minimap')?.getBoundingClientRect(); return { on: e.offsetParent !== null || getComputedStyle(e).display !== 'none', pinned: e.classList.contains('pinned'), rows: e.querySelectorAll('li').length, text: e.innerText, bottom: Math.round(r.bottom), mapTop: m ? Math.round(m.top) : null }; });
 check('a new player flies arcade in the Toybox and classic on the islands', (s => s.flightToybox === 'arcade' && s.flightIslands === 'classic')(await set()), await set());
 check('the first-flight hint speaks of boost and brake', /W boost/.test((await panel()).text));
+const store = () => real.evaluate(async () => { const { nitro } = await import('/src/player/nitro.js'), row = document.getElementById('nitro-bar').closest('.ammo-row'); return { on: nitro.on, charge: nitro.charge, seen: row.offsetParent !== null, key: row.querySelector('kbd').textContent, says: row.innerText.replace(/\s+/g, ' ') }; });
+const rested = await store(); await real.keyboard.down('Shift'); await wait(900); const lit = await store(); if (process.argv[2]) await real.screenshot({ path: `${process.argv[2]}/nitro.png` }); await real.keyboard.up('Shift'); await wait(300); const unlit = await store();
+check('Shift burns the nitro, and the panel shows it', !rested.on && lit.on && lit.charge < rested.charge && lit.seen && lit.key === 'L Shift' && !unlit.on, [rested, lit, unlit]);
 await real.keyboard.press('KeyL'); await wait(700); const list = await panel();
 if (process.argv[2]) await real.screenshot({ path: `${process.argv[2]}/keys.png` });
-check('L opens the full list, in arcade words, clear of the minimap', list.on && list.pinned && list.rows === 19 && /Boost while held/.test(list.text) && !/Napalm/.test(list.text) && (list.mapTop === null || list.bottom <= list.mapTop), list);
+check('L opens the full list, in arcade words, clear of the minimap', list.on && list.pinned && list.rows === 20 && /Boost while held/.test(list.text) && !/Napalm/.test(list.text) && (list.mapTop === null || list.bottom <= list.mapTop), list);
 await real.keyboard.press('KeyY'); await wait(700); const s2 = await set(), l2 = await panel();
 check('Y switches the Toybox only, keeps the choice, and the list follows', s2.flightToybox === 'classic' && s2.stored === 'classic' && s2.flightIslands === 'classic' && /Speed up/.test(l2.text), s2);
 await real.keyboard.press('KeyL'); await wait(500); check('L closes it again', !(await panel()).on && !(await set()).showKeys);
 const paced = await real.evaluate(async () => { const { _toyboxDebug: T } = await import('/src/toybox/index.js'); return [T.run.times[0], T.run.quick[0], T.run.quickRate]; });
 check('arcade seconds counted for more, and stopped doing so in classic flight', paced[1] > 0 && paced[1] < paced[0] * 0.7 && paced[2] === 0, paced);
 const mp = await open('mp', 'arcade'); check('multiplayer never flies arcade', !await mode(mp));
+check('… and has no nitro', await mp.evaluate(async () => !(await import('/src/player/nitro.js')).hasNitro()));
 
 await browser.close(); server.kill();
 console.log(failures ? `${failures} failed` : 'all passed');

@@ -11,4 +11,5 @@ export const gunBarEl = document.getElementById('gun-bar'), gunStatusEl = docume
 export const bombBarEl = document.getElementById('bomb-bar'), bombStatusEl = document.getElementById('bomb-status');
 export const missileBarEl = document.getElementById('missile-bar'), missileStatusEl = document.getElementById('missile-status');
 export const flareBarEl = document.getElementById('flare-bar'), flareStatusEl = document.getElementById('flare-status');
+export const nitroBarEl = document.getElementById('nitro-bar'), nitroStatusEl = document.getElementById('nitro-status');
 export const napalmBarEl = document.getElementById('napalm-bar'), napalmStatusEl = document.getElementById('napalm-status');

@@ -19,6 +19,7 @@ export const FLIGHT = {
     'Hide': 'Ukryj', '{0} / LMB': '{0} / LPM', '{0} / RMB': '{0} / PPM',
     'Nose up / down': 'Nos w górę / w dół', 'Lean and turn': 'Przechył i skręt', 'Roll left / right': 'Przechył w lewo / w prawo', 'Nose left / right': 'Nos w lewo / w prawo',
     'Boost while held': 'Dopalacz, póki trzymasz', 'Speed up': 'Przyspiesz', 'Brake: tighter turns': 'Hamulec: ciaśniejsze skręty', 'Slow down: tighter turns': 'Zwolnij: ciaśniejsze skręty',
+    'Nitro': 'Nitro', 'NITRO': 'NITRO', 'Nitro while held: refills slowly': 'Nitro, póki trzymasz: odnawia się powoli', '{0} nitro': '{0} nitro', ' · {0} nitro': ' · {0} nitro', ' · {0}: Nitro': ' · {0}: Nitro',
     'Point where to fly': 'Wskaż, dokąd lecieć', 'Steer': 'Steruj', 'Guns': 'Działko', 'Homing missile': 'Rakieta naprowadzana', 'Flares: shake off missiles': 'Flary: zmylą rakiety',
     'Sound on / off': 'Dźwięk wł. / wył.', 'Call an ace (Shift: hunt)': 'Wezwij asa (Shift: polowanie)', 'Switch to classic flight': 'Przełącz na klasyczne', 'Switch to arcade flight': 'Przełącz na arcade',
     'Show / hide this list': 'Pokaż / ukryj tę listę', 'Pause, settings, own keys': 'Pauza i ustawienia',

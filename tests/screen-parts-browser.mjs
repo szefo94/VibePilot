@@ -72,12 +72,12 @@ async function open(query, context = { viewport: { width: 1000, height: 640 } },
     const { page } = await open('?autostart&seed=5');
     const deck = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.ammo-row')].filter(r => r.getClientRects().length).map(r => [r.querySelector('.ammo-label').textContent, r.querySelector('kbd').textContent])));
     const keys = await deck();
-    check('each weapon has its key', same(keys, { GUN: 'Space', BOMB: 'E', MISSILE: 'R', FLARES: 'Q', NAPALM: 'X' }), keys);
+    check('each weapon has its key', same(keys, { GUN: 'Space', BOMB: 'E', MISSILE: 'R', FLARES: 'Q', NAPALM: 'X', NITRO: 'L Shift' }), keys);
     await page.evaluate(async () => (await import('/src/controls/controls.js')).setControls({ keys: { missile: ['Digit7'] } }));
     check('another key bound shows at once', (await deck()).MISSILE === '7', await deck());
     await page.evaluate(async () => (await import('/src/controls/inputMode.js')).notePadInput('steam', true, false));
     const pad = await deck();
-    check('a gamepad shows its buttons', same(pad, { GUN: 'R2', BOMB: 'R1', MISSILE: 'L2', FLARES: 'L1', NAPALM: 'A' }), pad);
+    check('a gamepad shows its buttons', same(pad, { GUN: 'R2', BOMB: 'R1', MISSILE: 'L2', FLARES: 'L1', NAPALM: 'A', NITRO: 'B' }), pad);
     check('no controls hint by itself', await page.evaluate(() => document.getElementById('first-flight-hint').hidden));
     const jet = await page.evaluate(async () => { (await import('/src/core/settings.js')).setSetting('hudRadar', true); const w = () => document.getElementById('minimap-container').offsetWidth, plane = w(); document.body.classList.add('own-vehicle'); const vehicle = w(); document.body.classList.remove('own-vehicle'); return { plane, vehicle }; });
     check('the radar is smaller in the plane', jet.plane > 0 && jet.plane < jet.vehicle * 0.85, jet);

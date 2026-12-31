@@ -73,14 +73,14 @@ export function renderControlsLists() {
     const ace = firstKey('aceSpawn'), aceHunt = ace === UNBOUND ? UNBOUND : tr`Shift+${ace}`; // Shift with the ace key
     const sentence = [
         tr`${pair('pitchUp', 'pitchDown')} pitch`, tr`${pair('rollLeft', 'rollRight')} roll`, tr`${pair('yawLeft', 'yawRight')} yaw`,
-        tr`${pair('throttleUp', 'throttleDown')} throttle`, tr`${firstKey('fire')} gun`, tr`${firstKey('bomb')} bomb`, tr`${firstKey('missile')} missiles`,
+        tr`${pair('throttleUp', 'throttleDown')} throttle`, tr`${firstKey('nitro')} nitro`, tr`${firstKey('fire')} gun`, tr`${firstKey('bomb')} bomb`, tr`${firstKey('missile')} missiles`,
         tr`${firstKey('flares')} flares`, tr`${firstKey('napalm')} napalm`, tr`${firstKey('laser')} laser`, tr`${firstKey('dayNight')} day/night`,
         tr`${firstKey('camera')} camera distance`, tr`${firstKey('radar')} radar range`, tr('Esc pause'),
         tr`${firstKey('mute')} mute`, tr`${aceHunt} Ace Hunt`, tr`${firstKey('bossSummon')} summon a boss`, tr`${firstKey('flightModel')} arcade / classic flight`, tr`${firstKey('copilot')} co-pilot`, tr`${firstKey('keyList')} show the keys`, tr`${firstKey('feedback')} give feedback`, tr`${firstKey('fullHud')} all panels / clean screen`,
     ].join(' · ');
     const lines = [
         tr`${pair('pitchUp', 'pitchDown')}: Pitch`, tr`${pair('rollLeft', 'rollRight')}: Roll`, tr`${pair('yawLeft', 'yawRight')}: Yaw`,
-        tr`${pair('throttleUp', 'throttleDown')}: Increase/Decrease Speed`, tr`${firstKey('fire')}: Shoot`,
+        tr`${pair('throttleUp', 'throttleDown')}: Increase/Decrease Speed` + tr` · ${firstKey('nitro')}: Nitro`, tr`${firstKey('fire')}: Shoot`,
         tr`${firstKey('bomb')}: Bomb · ${firstKey('napalm')}: Napalm`, tr`${firstKey('missile')}: Fire Missile (homing)`, tr`${firstKey('flares')}: Deploy Flares · ${firstKey('laser')}: Toggle Aiming Laser`,
         tr`${firstKey('flightModel')}: Arcade/Classic Flight · ${firstKey('keyList')}: Keys · ${firstKey('copilot')}: Co-pilot`,
         tr`${firstKey('mute')}: Mute · ${firstKey('dayNight')}: Day/Night`,
