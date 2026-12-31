@@ -23,7 +23,7 @@
  * before the world is populated, so the islands are never built, and on worldReady the place is put up. Time is
  * counted in simulation steps (the 'step' hook), so a pause or a slow frame costs nothing.
  *
- *   places.js  the maps, rooms.js  maps in a file of their own · scenery.js  how they look · stages.js  what there is to do
+ *   places.js  the maps, rooms.js  maps in a file of their own · scenery.js  what moves in them · stages.js  what there is to do
  *   toys.js, bosses.js, phases.js  who fights · waiting.js  the boss before his stage · triggers.js  what is switched on or carried · models.js  their meshes
  *   skins/  another look for the menus and the display, for a place with `skin` (catalog.js) · score.js  the stars · hud.js · catalog.js  the menu's side and the saved results
  */
@@ -67,7 +67,7 @@ import { banner, bannerAway, clock, hideHud, pointAt, showBest, showResults, upd
 import { MAPS } from './places.js';
 import { ROOMS } from './rooms.js';
 import { CRASH, LOSS, TOY, score, starLostIn } from './score.js';
-import { buildPlace, moverHit, placeMovers } from './scenery.js';
+import { moverHit, placeMovers } from './scenery.js';
 import { STAGES, heal } from './stages.js';
 import { lostToy } from './models.js';
 import { TASKS } from './tasks.js';
@@ -126,7 +126,7 @@ function place(from = null) {
 
 onHook('worldReady', () => {
     snapshotWorld();
-    enterRoom(MAP.arena, { now: Date.now, build: ROOM.build ? arena => ROOM.build(arena, MAP) : buildPlace(PLACE.id, MAP), sky: MAP.sky, shadows: true });
+    enterRoom(MAP.arena, { now: Date.now, build: arena => ROOM.build(arena, MAP), sky: MAP.sky, shadows: true });
     STORY?.furnish();
     toys = MAP.toys.map((at, i) => { const mesh = lostToy(i); mesh.position.set(...at); scene.add(mesh); return { at: mesh.position.clone(), mesh, taken: false }; });
     if (ROOM.craft) { const own = ROOM.craft(); flyCraft(own); if (own.cry) state.flareMaxAmmo = state.flareAmmo = own.cry.max; } // not the jet, but something that belongs here

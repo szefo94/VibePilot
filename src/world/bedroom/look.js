@@ -1,7 +1,7 @@
 /**
  * What the Bedroom looks like: a gamer's room late in the evening — the PC still on, LED strips along the ceiling and the
- * desk, posters, an arcade carpet. It is the multiplayer capture-the-flag room (src/sim/bedroom.js through ARENAS.bedroom)
- * and, with a few more things standing in it, a Toybox place (toybox/places.js gamer). The desk, the chair, the bed and the fan are in ./furniture.js.
+ * desk, posters, an arcade carpet. It is the multiplayer capture-the-flag room (src/sim/bedroom.js through ARENAS.bedroom).
+ * The desk, the chair, the bed and the fan are in ./furniture.js, which the Toybox's gamer's bedroom shares (toybox/rooms/gamerLook.js).
  *
  *   buildBedroom(arena)   → { group, blades }: the `build` of ./index.js enterRoom
  *                             solids    every solid of the arena, by id, in its own shape and colours, never sticking out of
@@ -52,7 +52,8 @@ function rubik(out, x, y, z, s, ry, rnd) {
     }
 }
 
-function belongings(arena, parts, lights, glow, rnd) {
+/** Toys, the plush, the curtain and every solid without a drawing of its own; also drawn by the Toybox's room (toybox/rooms/gamerLook.js). */
+export function belongings(arena, parts, lights, glow, rnd) {
     const has = id => arena.solids.some(s => s.id === id), byId = id => arena.solids.find(s => s.id === id);
     for (const s of arena.solids) if (!s.hidden && !DRAWN.test(s.id) && !FURNITURE.test(s.id)) parts.push(solidPart(s.color === undefined ? { ...s, color: colorOf(s.id) } : s));
 
@@ -94,9 +95,9 @@ const SPRITES = {
     screen: [0, 0, 512, 306], city: [512, 0, 512, 448], ace: [0, 490, 250, 350], sun: [256, 490, 250, 350], invader: [512, 490, 250, 350], pilot: [768, 490, 250, 350],
 };
 const PIXELS = ['..#.....#..', '...#...#...', '..#######..', '.##.###.##.', '###########', '#.#######.#', '#.#.....#.#', '...##.##...'];
-function pixels(ctx, x, y, s, color) { ctx.fillStyle = color; PIXELS.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') ctx.fillRect(x + i * s, y + j * s, s, s); })); }
+export function pixels(ctx, x, y, s, color) { ctx.fillStyle = color; PIXELS.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') ctx.fillRect(x + i * s, y + j * s, s, s); })); }
 /** A plane from above, nose up, in one colour. */
-function jet(ctx, x, y, s, color) {
+export function jet(ctx, x, y, s, color) {
     ctx.fillStyle = color; ctx.beginPath();
     [[0, -50], [7, -20], [10, -6], [48, 20], [48, 28], [10, 20], [7, 36], [20, 46], [20, 51], [0, 47]].forEach(([a, b]) => ctx.lineTo(x + a * s, y + b * s));
     [[-20, 51], [-20, 46], [-7, 36], [-10, 20], [-48, 28], [-48, 20], [-10, -6], [-7, -20]].forEach(([a, b]) => ctx.lineTo(x + a * s, y + b * s));
