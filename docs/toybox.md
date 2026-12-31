@@ -76,8 +76,8 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | 🏗️ [The block corner](#the-block-corner) | Wrecking crane | Medium | 3 |
 | 🦴 [The dig behind the shed](#the-dig-behind-the-shed) | Excavator | Hard | 3 |
 | 🌾 [Barn at harvest](#barn-at-harvest) | Tank | Hard | 3 |
-| 🎱 [Pressed billiards](#pressed-billiards) | Tank, as a cue | Medium | 1 |
-| 🔴 [Pressed snooker](#pressed-snooker) | Tank, as a cue | Medium | 1 |
+| 🎱 [Pressed billiards](#pressed-billiards) | Ram | Medium | 1 |
+| 🔴 [Pressed snooker](#pressed-snooker) | Ram | Medium | 1 |
 | 🌪️ [Sandbox Storm](#sandbox-storm) | Tank | Hard | 4 |
 | ⛵ [The lake jetty](#the-lake-jetty) | Submarine, Motor boat, Jet | Medium | 3 |
 | 🐙 [The deep](#the-deep) | Submarine | Hard | 3 |
@@ -460,9 +460,9 @@ Roll bales through a straw maze, bring the grain in, and lure the combine out wi
 
 ### Pressed billiards
 
-Eight-ball in the farmyard against Kostek, a tank of pressed straw. The balls are pressed cubes, and your tank is the cue. Nobody shoots, and there is no boss.
+Eight-ball in the farmyard against Kostek, a ram of pressed straw. The balls are pressed cubes, and your cue is Tryk, the farm's ram: he takes a run-up and butts the white. Nobody shoots, and there is no boss.
 
-**You steer:** [Tank, as a cue](controls.md#tank) · **Level:** Medium · **Against:** Kostek, a bot · **Opens with** `?toybox=billiards`
+**You steer:** [Ram](controls.md#ram) · **Level:** Medium · **Against:** Kostek, a bot · **Opens with** `?toybox=billiards`
 
 1. **Win a game of eight-ball**. Pot all the balls of your group, full (1 to 7) or half (9 to 15), and the black 8 after them.
 
@@ -474,7 +474,7 @@ Eight-ball in the farmyard against Kostek, a tank of pressed straw. The balls ar
 
 A short frame against Kostek on a meadow, by the light of lanterns: six reds and the six colours.
 
-**You steer:** [Tank, as a cue](controls.md#tank) · **Level:** Medium · **Against:** Kostek, a bot · **Opens with** `?toybox=snooker`
+**You steer:** [Ram](controls.md#ram) · **Level:** Medium · **Against:** Kostek, a bot · **Opens with** `?toybox=snooker`
 
 1. **Win a frame of snooker**. Pot a red, then a colour, then a red again, and the colours in order at the end. Whoever has more points wins.
 

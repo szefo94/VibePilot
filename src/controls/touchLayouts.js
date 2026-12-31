@@ -20,6 +20,7 @@ export const TOUCH_LAYOUTS = Object.freeze({
     pro: Object.freeze({ stick: [75, 75, 150], shoot: [196, 40, 80], missile: [186, 116, 54], bomb: [134, 172, 50], flare: [70, 180, 48], nitro: [244, 100, 48], napalm: [240, 156, 46] }),
     hybrid: Object.freeze({ stick: [55, 55, 110], shoot: [156, 42, 80], missile: [138, 118, 56], bomb: [82, 148, 52], flare: [24, 146, 48], napalm: [198, 108, 48], nitro: [230, 50, 54] }),
     tank: Object.freeze({ shoot: [52, 52, 104], missile: [152, 40, 66], flare: [138, 114, 62], bomb: [80, 154, 56] }),
+    ram: Object.freeze({ shoot: [52, 52, 104], missile: [152, 40, 66], flare: [138, 114, 62], bomb: [80, 154, 56] }),
     tankStick: Object.freeze({ stick: [66, 66, 132], shoot: [186, 44, 88], missile: [180, 124, 60], flare: [122, 160, 54], bomb: [60, 166, 54] }), // the tank with a stick for turret and mortar (settings.tankAim)
     tractor: farm,
     combine: farm,

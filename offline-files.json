@@ -296,6 +296,8 @@
   "src/player/vehicles/index.js",
   "src/player/vehicles/plough.js",
   "src/player/vehicles/railDrive.js",
+  "src/player/vehicles/ram.js",
+  "src/player/vehicles/ramModel.js",
   "src/player/vehicles/roller.js",
   "src/player/vehicles/squad.js",
   "src/player/vehicles/sub.js",

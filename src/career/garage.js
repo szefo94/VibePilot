@@ -29,6 +29,8 @@ export const GARAGE = Object.freeze([
 
     { id: 'tank', group: 'armed', on: 3, body: [0x5f7a3a, 0x3d5127], trim: [0xd8552b], badges: [[0, 7, -16.8, 3.3, 180]],
         extras: [extra('cat', 'Sleeping cat', 'cat', [4, 13.1, -3], 0.75, 200), extra('teddy', 'Teddy bear', 'teddy', [4, 13.1, -4], 0.75), extra('crown', 'Golden crown', 'crown', [-3.6, 15.6, -3], 0.75)] },
+    { id: 'ram', group: 'craft', body: [0xf3ead6, 0xe4d7ba, 0xd2c19c], trim: [0xc8352a],
+        extras: [extra('sunflower', 'Sunflower', 'sunflower', [0, 17, -3], 0.8), extra('beanie', 'Propeller cap', 'beanie', [0, 17, -3], 1), extra('crown', 'Golden crown', 'crown', [0, 17, -3], 1)] },
     { id: 'heli', group: 'armed', body: [0xd62f2a], trim: [0x1f3f78], badges: sides(3, -3, -1.4, -2.6, 0.95),
         extras: [extra('wreath', 'Fir wreath', 'wreath', [0, -1.5, 8.1], 0.2), extra('luggage', 'Suitcases', 'luggage', [0, 2.85, -6.4], 0.26, 90), extra('star', 'Golden star', 'star', [0, 7.4, -14.6], 0.22)] },
     { id: 'sub', group: 'armed', body: [0xf4bd2a], trim: [0xd8412f], badges: sides(2.75, -2.75, 8.2, 0.6, 1.5),

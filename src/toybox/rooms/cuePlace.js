@@ -2,10 +2,10 @@
  * The two tables of pressed straw as data: what billiardsMap.js and snookerMap.js have in common (toybox/places.js has the fields).
  * The table lies on the ground, its long side along x, its middle at 0, 0; the measures of the game are those of sim/cueRules.js.
  *
- *   RAIL        the cushions: how wide and how high   PARK  where each tank waits while the other plays: [player, opponent], [x, z, heading]
+ *   RAIL        the cushions: how wide and how high   PARK  where each ram waits while the other plays: [player, opponent], [x, z, heading]
  *   crateAt     where the balls lie that each of the two has potted: [x, z, width]
  *   cueMap({ id, kind, sky, target, caps, why, toys })
- * Every y is measured from the ground; a tank is 44 long.
+ * Every y is measured from the ground; a ram is 44 long.
  */
 import { groundLevel } from '../../config.js';
 import { POOL_TABLE, SNOOKER_TABLE } from '../../sim/cueRules.js';
@@ -21,7 +21,7 @@ export const crateAt = (kind, who) => { const { a, b } = tableOf(kind); return [
 export function cueMap({ id, kind, sky, target, caps, why, toys }) {
     const { a, b } = tableOf(kind), { x: X, z: Z } = yardOf(kind), { w, h } = RAIL, box = (name, x, z, bw, bd, bh = h) => ({ k: 'box', id: name, min: [x - bw / 2, F, z - bd / 2], max: [x + bw / 2, F + bh, z + bd / 2], m: HARD, hidden: true });
     return {
-        vehicle: 'tank', table: kind,
+        vehicle: 'ram', table: kind,
         arena: { id, room: { min: [-X, F, -Z], max: [X, F + 900, Z] }, floor: F, ceiling: F + 900, flags: [], solids: [
             ...[-1, 1].flatMap(s => [box(`rail.x.${s}`, 0, s * (b + w / 2), 2 * (a + w), w), box(`rail.z.${s}`, s * (a + w / 2), 0, w, 2 * (b + w))]),
             ...[0, 1].map(i => { const [x, z, cw] = crateAt(kind, i); return box(`crate.${i}`, x, z, cw, 54, 18); }),
