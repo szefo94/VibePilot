@@ -5,6 +5,14 @@
 ### Sandbox Storm: a lost well starts again beside the well
 - **The bug:** after "The well is lost!" the tank came back far down the road and had to drive to the well again. It now comes back beside the well; the same happens when the tank is destroyed during the defence.
 
+### Nitro for the plane
+- **Hold Left Shift** (B on a gamepad, LT in the Classic layout, **NITRO** on a phone) for a burst of speed on top of full throttle. It lasts 3 seconds and fills up again in 14. Burnt out, it lights again only after the key was let go and a quarter of it is back.
+- Every aircraft of the single-player game has it, in both flight models and with the co-pilot. Vehicles, the wyvern and the gryphon have none; online there is none either, because the server would refuse the speed.
+- The engine burns blue, sounds higher, and the view widens (not with reduced motion). A bar beside the weapons shows the store.
+- The key and the button can be changed in Settings → Controls. A pad whose buttons were set before gets nitro on a free one.
+- On a phone NAP moved one place outwards to make room (Arcade stick, Tilt and Pro wheels).
+- Rules: `src/sim/nitro.js`, `src/player/nitro.js`; tests: `tests/nitro.mjs`, `npm run test:arcade-flight`.
+
 ### Toybox: Pressed billiards and Pressed snooker — two games against a bot
 - **Two new places (`?toybox=billiards`, `?toybox=snooker`), 42 in all:** eight-ball in a farmyard and a frame of snooker with six reds on a meadow by lantern light. The balls are pressed cubes of dyed straw, and the tank is the cue. No boss and no shooting: the first Toybox places that are a game **against** somebody.
 - **Kostek**, a tank of pressed straw, plays by the same rules and with the same balls. He thinks a shot through on the real table and then misses a little, less with every level; the level follows your stars.

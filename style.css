@@ -1218,6 +1218,7 @@ body.touch #paused { padding: 14px 30px; font-size: 28px; box-sizing: border-box
 button[data-empty] .tc-rounds { color: #ffb02e; }
 #touch-controls .tc-boost, #touch-controls .tc-brake { border-color: var(--hud-amber); color: var(--hud-amber); }
 #touch-controls .tc-boost.held, #touch-controls .tc-brake.held { background: var(--hud-amber); color: #000; }
+#touch-controls .tc-nitro { color: #7fd8ff; } #touch-controls .tc-nitro.held { background: #4fc3ff; color: #00121c; }
 /* The submarine's engine telegraph: a lever with four notches (--at: how far down it stands) */
 .tc-lever { pointer-events: auto; touch-action: none; border-radius: calc(28px * var(--tc-scale, 1)); background: rgba(6, 14, 20, 0.5); border: 1.5px solid var(--ink); --pad: calc(28px * var(--tc-scale, 1)); --run: calc(100% - 2 * var(--pad)); }
 .tc-lever[hidden] { display: none; }

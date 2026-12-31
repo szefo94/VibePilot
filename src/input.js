@@ -32,11 +32,12 @@ import { onInputRelease, restart, settingsOpen, togglePause } from './game/sessi
 import { HELD_ACTIONS, PAD_ACTIONS } from './controls/schema.js';
 import { codeLabel, codeMap, codeOf } from './controls/keymap.js';
 import { controls, onControlsChange } from './controls/controls.js';
-import { padAxes } from './controls/padLayouts.js';
+import { buttonDown, padAxes, padButtons } from './controls/padLayouts.js';
 import { inputMode } from './controls/inputMode.js';
 import { DOUBLE_MS, menuKey, onControl, pollMenuPad, setFlight } from './ui/menuInput.js';
 import { copilot, nextCopilot } from './player/copilot/mode.js';
 import { ONLINE, arcade, mounted, throttleTop, toggleArcade } from './player/flightMode.js';
+import { ownSpeed } from './player/nitro.js';
 import { vehicle } from './player/vehicle.js';
 
 // --- Input Handling ---
@@ -204,7 +205,7 @@ document.addEventListener('keyup', e => release(codeOf(e)));
 // --- Gamepads ---
 // Continuous analog state read each frame: the active pad's layout (controls/padLayouts.js) plus the touch overlay
 // `push`: the stick that pitches, up = 1, whatever is inverted: for what drives and does not fly (player/drive.js)
-export const _gpAxes = { push: 0, pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false };
+export const _gpAxes = { push: 0, pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false, nitro: false };
 export let _asKeys = false; // the pad in use is a Steam Deck's: a vehicle reads its sticks as W A S D and the arrows (player/drive.js)
 /** Phone / tablet overlay (ui/touch.js) adds to the gamepad axes, so flight.js reads one set of analog inputs. */
 function addTouch() {
@@ -213,7 +214,7 @@ function addTouch() {
     _gpAxes.push = c(_gpAxes.push + touchAxes.push);
     _gpAxes.pitch = c(_gpAxes.pitch + touchAxes.pitch); _gpAxes.roll = c(_gpAxes.roll + touchAxes.roll); _gpAxes.yaw = c(_gpAxes.yaw + touchAxes.yaw);
     _gpAxes.throttleUp = Math.max(_gpAxes.throttleUp, touchAxes.throttleUp); _gpAxes.throttleDown = Math.max(_gpAxes.throttleDown, touchAxes.throttleDown);
-    _gpAxes.shoot = _gpAxes.shoot || touchAxes.shoot;
+    _gpAxes.shoot = _gpAxes.shoot || touchAxes.shoot; _gpAxes.nitro = _gpAxes.nitro || touchAxes.nitro;
 }
 
 // One press of a pad button that has this action, by the layout in use or as the pilot set it (padLayouts.js padButtons)
@@ -223,18 +224,19 @@ const padTaps = Object.freeze({
     mute: () => showNotification(toggleMute() ? 'Sound off' : 'Sound on', false, { local: true }),
     aceSpawn: () => spawnRival(),
 });
-const PAD_TAPS = Object.freeze(PAD_ACTIONS.filter(action => action !== 'fire'));
+const PAD_TAPS = Object.freeze(PAD_ACTIONS.filter(action => action !== 'fire' && action !== 'nitro'));
 const PAD_VIEW = Object.freeze([[12, 'cameraView', CAMERA_VIEWS, 1], [13, 'cameraView', CAMERA_VIEWS, -1], [15, 'radarRange', RADAR_RANGES, 1], [14, 'radarRange', RADAR_RANGES, -1]]);
 export { _activePad } from './ui/menuInput.js'; // (for probes)
 setFlight({
     rest() {
-        _gpAxes.push = _gpAxes.pitch = _gpAxes.roll = _gpAxes.yaw = _gpAxes.throttleUp = _gpAxes.throttleDown = 0; _gpAxes.shoot = false; _asKeys = false;
+        _gpAxes.push = _gpAxes.pitch = _gpAxes.roll = _gpAxes.yaw = _gpAxes.throttleUp = _gpAxes.throttleDown = 0; _gpAxes.shoot = _gpAxes.nitro = false; _asKeys = false;
         addTouch();
     },
     axes(gp, kind, layout, tune) {
         // One Joy-Con holds a cruise speed by itself — but only while it is what the pilot flies with: connected and
         // put down, it would take the throttle from the keyboard (no speed → no automatic throttle)
-        padAxes(gp, layout, tune, (kind.single && inputMode().kind !== 'pad') || vehicle() ? NaN : state.speed, throttleTop(), _gpAxes, kind.deck);
+        padAxes(gp, layout, tune, (kind.single && inputMode().kind !== 'pad') || vehicle() ? NaN : ownSpeed(), throttleTop(), _gpAxes, kind.deck);
+        _gpAxes.nitro = padButtons(layout, tune).nitro?.some(i => buttonDown(gp, i)) ?? false;
         _asKeys = kind.deck;
         _gpAxes.push = _gpAxes.pitch * (tune.invertPitch ? 1 : -1) || 0;
         addTouch();

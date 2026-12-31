@@ -1,5 +1,5 @@
 /**
- * What to press for each weapon, in the weapons' panel (#ammo-hud): the key bound to it, or the button of the gamepad in
+ * What to press for each weapon and the nitro, in the weapons' panel (#ammo-hud): the key bound to it, or the button of the gamepad in
  * use. Under the weapons, for a keyboard, the key that lists all the others (ui/firstFlightHint.js).
  * A phone has no such panel: its buttons carry the names and the rounds (ui/touch.js).
  */
@@ -10,7 +10,7 @@ import { inputMode, onInputModeChange } from '../controls/inputMode.js';
 import { boundKey, padButton } from '../controls/keyNames.js';
 import { onLayoutMap } from '../controls/layoutLabel.js';
 
-const ACTION = Object.freeze({ gun: 'fire', bomb: 'bomb', missile: 'missile', flare: 'flares', napalm: 'napalm' });
+const ACTION = Object.freeze({ gun: 'fire', bomb: 'bomb', missile: 'missile', flare: 'flares', napalm: 'napalm', nitro: 'nitro' });
 const make = (tag, parent) => parent.appendChild(document.createElement(tag));
 const rows = Object.keys(ACTION).map(weapon => {
     const key = document.createElement('kbd');
