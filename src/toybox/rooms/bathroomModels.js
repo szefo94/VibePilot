@@ -15,21 +15,29 @@ import { profile } from '../../core/meshkit.js';
 import { canvasTexture, cushion, sheet, stream, tube } from '../../world/roomKit.js';
 import { ball, box, cyl, model, p } from '../models.js';
 import { TUB, tubRing } from './bathroomLook.js';
+import { ROOM_GLSL, roomCube, roomUniforms, shiny } from './bathroomShine.js';
 
 const TAU = Math.PI * 2;
 const BRASS = 0xd9ae5a, CHROME = 0xc4ccd4, WHITE = 0xf6f7f4, DARK = 0x2a2f38, RED = 0xd9453a, BLUE = 0x3b78c9, GOLD = 0xf0b92e;
 const lathe = (points, n = 24) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
-const smooth = (key, build, look = {}) => { const m = model(key, build); m.material.flatShading = false; Object.assign(m.material, { roughness: 0.3, metalness: 0.05, ...look }); return m; };
+/** A model that reflects the room by `shine`. One that is mostly metal (metalness 0.4 and more) is all metal where there is something to reflect. */
+const smooth = (key, build, { shine = 0.4, ...look } = {}) => {
+    const m = model(key, build), all = roomCube() && look.metalness >= 0.4; m.material.flatShading = false; Object.assign(m.material, { roughness: 0.3, metalness: 0.05, ...look }, all && { metalness: 1, roughness: 0.17 });
+    shiny(m.material, all ? 1.25 : shine); return m;
+};
 
 // --- Water ---
 export function water() {
     const shape = new THREE.Shape(Array.from({ length: 72 }, (_, i) => { const [x, z] = tubRing(i / 72 * TAU, -43); return new THREE.Vector2(x - TUB.x, -(z - TUB.z)); }));
-    const u = { uTime: { value: 0 }, uSwirl: { value: 0 }, uFoam: { value: 0 }, uRain: { value: 0 }, uHalf: { value: new THREE.Vector2(TUB.w - 43, TUB.d - 43) }, uDrain: { value: new THREE.Vector2(250, 0) } };
+    const u = { uTime: { value: 0 }, uSwirl: { value: 0 }, uFoam: { value: 0 }, uRain: { value: 0 }, ...roomUniforms(), uHalf: { value: new THREE.Vector2(TUB.w - 43, TUB.d - 43) }, uDrain: { value: new THREE.Vector2(250, 0) } };
     const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-        uniforms: u, transparent: true, side: THREE.DoubleSide,
+        uniforms: u, transparent: true, side: THREE.DoubleSide, defines: roomCube() ? { ROOM: '' } : {},
         vertexShader: /* glsl */`varying vec2 vP; varying vec3 vW; void main() { vP = position.xz; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
         fragmentShader: /* glsl */`
             uniform float uTime, uSwirl, uFoam, uRain; uniform vec2 uHalf, uDrain; varying vec2 vP; varying vec3 vW;
+            #ifdef ROOM
+            ${ROOM_GLSL}
+            #endif
             float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
             float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y); }
             float height(vec2 p) {
@@ -45,7 +53,13 @@ export function water() {
                 float fres = 0.05 + 0.7 * pow(1.0 - abs(dot(eye, n)), 3.0);
                 vec3 c = mix(vec3(0.10, 0.50, 0.60), vec3(0.34, 0.78, 0.80), clamp(h * 0.75, 0.0, 1.0));
                 float web = abs(noise(q * 0.05 + uTime * 0.25) - noise(q * 0.05 - uTime * 0.2 + 9.0)); c += vec3(0.5, 0.62, 0.56) * smoothstep(0.07, 0.0, web) * 0.4;   // light playing on the bottom
-                vec3 r = reflect(-eye, n); c = mix(c, vec3(0.93, 0.97, 0.92), fres);
+                vec3 r = reflect(-eye, n);
+                #ifdef ROOM
+                    vec3 seen = roomAt(vW, reflect(-eye, normalize(vec3(n.x * 0.3, n.y, n.z * 0.3)))); // the window, the lamps and the walls, broken by the waves
+                    c = mix(c, seen * 1.06, min(1.0, fres * 1.15 + 0.06));
+                #else
+                    c = mix(c, vec3(0.93, 0.97, 0.92), fres);
+                #endif
                 c += vec3(1.0, 0.95, 0.8) * pow(max(dot(r, normalize(vec3(-0.35, 0.55, 0.6))), 0.0), 60.0) * 0.8;
                 // Suds along the enamel, drifting islands of them, and the spiral of the whirlpool
                 vec2 rim = pow(abs(vP / uHalf), vec2(5.0)); float edge = smoothstep(0.62, 0.98, rim.x + rim.y + 0.25 * noise(vP * 0.06 + uTime * 0.1));
@@ -95,15 +109,15 @@ export const plug = () => smooth('bath.plug', () => [p(lathe([[0, 12], [22, 12],
 export const cork = () => smooth('bath.ring', () => [p(new THREE.TorusGeometry(21, 4.5, 10, 30), GOLD, 0, 0, 0), p(ball(8, 14), CHROME, 0, 24, 0), p(cushion(34, 14, 14, 5), RED, 0, 38, 0)]);
 /** `n` beads as one instanced mesh, to be laid along a line: lay(from, to, sag). */
 export function chain(n) {
-    const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(3.1, 8, 6), new THREE.MeshStandardMaterial({ color: CHROME, metalness: 0.5, roughness: 0.25 }), n), m = new THREE.Matrix4();
+    const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(3.1, 8, 6), shiny(new THREE.MeshStandardMaterial({ color: CHROME, metalness: roomCube() ? 1 : 0.5, roughness: 0.2 }), 1.25), n), m = new THREE.Matrix4();
     mesh.frustumCulled = false; mesh.userData.noHit = true;
     return { mesh, lay(a, b, sag) { for (let i = 0; i < n; i++) { const t = i / (n - 1); mesh.setMatrixAt(i, m.makeTranslation(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * sag, a.z + (b.z - a.z) * t)); } mesh.instanceMatrix.needsUpdate = true; } };
 }
 export const foamHill = k => { const m = smooth(`bath.foam${k % 3}`, () => {
     const rnd = stream(90 + k % 3), out = [];
-    for (let i = 0; i < 34; i++) { const a = rnd(0, TAU), d = Math.sqrt(rnd()) * 48, r = rnd(9, 22) * (1.15 - d / 80); out.push(p(ball(r, 12), new THREE.Color(0xffffff).lerp(new THREE.Color(i % 3 ? 0xd6eef6 : 0xf3dcf2), rnd(0, 0.5)), Math.cos(a) * d * 1.25, Math.max(2, (1 - (d / 52) ** 2) * 44 * rnd(0.6, 1)), Math.sin(a) * d)); }
+    for (let i = 0; i < 34; i++) { const a = rnd(0, TAU), d = Math.sqrt(rnd()) * 48, r = rnd(9, 22) * (1.15 - d / 80); out.push(p(ball(r, 12), new THREE.Color(0xe6ecee).lerp(new THREE.Color(i % 3 ? 0xa9d8ea : 0xe6bfe2), rnd(0, 0.6)), Math.cos(a) * d * 1.25, Math.max(2, (1 - (d / 52) ** 2) * 44 * rnd(0.6, 1)), Math.sin(a) * d)); }
     return out;
-}, { roughness: 0.35, transparent: true, opacity: 0.96 }); m.material.emissive.set(0x10181c); m.userData.noHit = true; return m; };
+}, { roughness: 0.22, transparent: true, opacity: 0.94, shine: 0.3 }); m.material.emissive.set(0x20262a); m.userData.noHit = true; return m; };
 
 // --- The fleet: wind-up tin boats ---
 const SECTION = [[0, -0.5, 0], [0.45, -0.46, 0], [0.8, -0.26, 0], [0.93, 0.02, 0], [0.93, 0.02, 1], [0.96, 0.24, 1], [0.96, 0.24, 2], [1, 0.86, 2], [1, 0.86, 1], [1.04, 1, 1], [0.9, 1, 1]]; // half a frame from the keel up: breadth, height, paint
@@ -153,7 +167,7 @@ function rubber(n, at, color) {
     const nor = g.attributes.normal, w = n + 1; for (let j = 0; j < a.count / w; j++) { const i = j * w, k = i + n, v = new THREE.Vector3(nor.getX(i) + nor.getX(k), nor.getY(i) + nor.getY(k), nor.getZ(i) + nor.getZ(k)).normalize(); nor.setXYZ(i, v.x, v.y, v.z); nor.setXYZ(k, v.x, v.y, v.z); }
     return p(g, color);
 }
-const RUBBER = { roughness: 0.22, metalness: 0 };
+const RUBBER = { roughness: 0.2, metalness: 0, shine: 0.36 };
 export const duckBody = () => smooth('duck.body', () => {
     const out = [rubber(44, (x, y, z) => { const tail = Math.max(0, -z - 0.35), flat = y < 0 ? 0.62 : 1; return [x * 66 * (1 - 0.28 * tail), y * 50 * flat + tail ** 1.5 * 84 + 30, z * 92 - tail * 14]; }, YELLOW)];
     for (const s of [-1, 1]) for (let k = 0; k < 3; k++) out.push(rubber(18, (x, y, z) => [s * (57 - k * 1.5) + x * 11, y * (25 - k * 6) + 40 + Math.max(0, -z) ** 2 * 18, z * (46 - k * 9) - 12 - k * 9], k % 2 ? 0xffc21a : YELLOW)); // wings in three folds
