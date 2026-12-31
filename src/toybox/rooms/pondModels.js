@@ -1,7 +1,7 @@
 /**
  * What moves on the frozen pond. Models only, origins on the ice with +z ahead unless said otherwise; pondPlay.js and pondPike.js say what they do.
  *
- *   hovercraft   Pufek: { root, pose(t, { rev, turn, blow, ask }, dt) }, about 90 long and 60 wide
+ *   hovercraft(look)   Pufek, or another one like him ({ id, hull, deep, trim }: his colours): { root, pose(t, { rev, turn, blow, ask }, dt) }, about 90 long and 60 wide
  *   lantern      a lantern in the ice: { root, light(k): how much of it glows } · puck, boulder(i), rubble, float
  *   penguin(i)   a plush penguin: { root, pose(t, { hop, wave, lie, kick, lean: he holds out against the wind }) }, about 44 tall
  *   pike         { root, tail, pose(t, { swim, arch, jaw, cross, shut, dizzy }), mouth(out): where the hook sits, hook }, PIKE.long from nose to tail, origin in his middle
@@ -20,21 +20,21 @@ const group = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.
 const FRONT = { rx: Math.PI / 2 }, lathe = (pts, n = 28) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
 
 // --- Pufek ---------------------------------------------------------------------------------------------------------------------------------------
-export function hovercraft() {
+export function hovercraft({ id = '', hull = ORANGE, deep = DEEP, trim = YELLOW } = {}) {
     const root = new THREE.Group(), body = group(root); let turn = 0;
     const skirt = group(root); skirt.add(smooth('skirt', () => [p(cushion(62, 15, 92, 7.5, 1), RUBBER, 0, 8, 0), ...Array.from({ length: 26 }, (_, i) => { const a = i / 26 * TAU, s = Math.sin(a), c = Math.cos(a), q = 1 / Math.max(Math.abs(s) / 30, Math.abs(c) / 45); return p(cushion(9, 13, 6, 2.6), i % 2 ? 0x465062 : RUBBER, s * Math.min(q, 47), 7, c * Math.min(q, 47), { ry: a }); })], { roughness: 0.75 }));
-    body.add(smooth('hull', () => [
-        p(cushion(56, 10, 86, 4.6, 1), ORANGE, 0, 19, 0), p(cushion(58, 3, 88, 1.4), CREAM, 0, 15.6, 0), p(cushion(38, 3, 40, 1.2), DEEP, 0, 24.6, 20),
+    body.add(smooth(`hull${id}`, () => [
+        p(cushion(56, 10, 86, 4.6, 1), hull, 0, 19, 0), p(cushion(58, 3, 88, 1.4), CREAM, 0, 15.6, 0), p(cushion(38, 3, 40, 1.2), deep, 0, 24.6, 20),
         // The cabin: two windows for eyes, a smiling bumper below them
-        p(cushion(34, 20, 34, 7, 1), CREAM, 0, 34, 14), p(cushion(37, 4, 38, 1.8), ORANGE, 0, 45, 13), p(tube([[-24, 17, 40], [-13, 13, 47], [0, 11.6, 48.6], [13, 13, 47], [24, 17, 40]], 2.8, 24, 9), YELLOW), ...[-1, 1].flatMap(s => [p(cyl(3.6, 3.6, 4, 18), 0xfff6d2, s * 20, 25, 41, FRONT), p(new THREE.TorusGeometry(3.8, 0.9, 8, 18), BRASS, s * 20, 25, 43)]),
+        p(cushion(34, 20, 34, 7, 1), CREAM, 0, 34, 14), p(cushion(37, 4, 38, 1.8), hull, 0, 45, 13), p(tube([[-24, 17, 40], [-13, 13, 47], [0, 11.6, 48.6], [13, 13, 47], [24, 17, 40]], 2.8, 24, 9), trim), ...[-1, 1].flatMap(s => [p(cyl(3.6, 3.6, 4, 18), 0xfff6d2, s * 20, 25, 41, FRONT), p(new THREE.TorusGeometry(3.8, 0.9, 8, 18), BRASS, s * 20, 25, 43)]),
         // A lifebelt, a crate, a flag stick
-        p(new THREE.TorusGeometry(7.4, 2.4, 10, 26), WHITE, -18.6, 34, 13, { ry: Math.PI / 2 }), ...[0, 1, 2, 3].map(k => p(cushion(5.2, 5.2, 3.4, 1), ORANGE, -18.8, 34 + Math.cos(k * 1.571) * 7.4, 13 + Math.sin(k * 1.571) * 7.4, { ry: Math.PI / 2 })), p(cushion(13, 9, 11, 1.4), 0xb98650, 17, 28, -10), p(cyl(0.7, 0.7, 24, 6), STEEL, 17, 58, 0), p(profile([[0, 0], [15, -5], [0, -10]], 0.8, 0.2), YELLOW, 17, 69, 0, { ry: Math.PI / 2 }),
+        p(new THREE.TorusGeometry(7.4, 2.4, 10, 26), WHITE, -18.6, 34, 13, { ry: Math.PI / 2 }), ...[0, 1, 2, 3].map(k => p(cushion(5.2, 5.2, 3.4, 1), hull, -18.8, 34 + Math.cos(k * 1.571) * 7.4, 13 + Math.sin(k * 1.571) * 7.4, { ry: Math.PI / 2 })), p(cushion(13, 9, 11, 1.4), 0xb98650, 17, 28, -10), p(cyl(0.7, 0.7, 24, 6), STEEL, 17, 58, 0), p(profile([[0, 0], [15, -5], [0, -10]], 0.8, 0.2), trim, 17, 69, 0, { ry: Math.PI / 2 }),
         // The duct of the big fan
-        p(new THREE.TorusGeometry(24, 3.6, 12, 44), ORANGE, 0, 47, -28), p(new THREE.TorusGeometry(24, 3, 10, 44), CREAM, 0, 47, -38), p(lathe([[23.6, 0], [25.6, 0], [25.6, 11], [23.6, 11]], 44), DARK, 0, 47, -39, FRONT), ...[-1, 1].map(s => p(cushion(5, 22, 13, 2), DEEP, s * 19, 27, -33, { rz: s * 0.3 })), ...[0, 1, 2].map(k => p(cushion(47, 2, 2, 0.8), STEEL, 0, 47, -27, { rz: k * Math.PI / 3 })),
+        p(new THREE.TorusGeometry(24, 3.6, 12, 44), hull, 0, 47, -28), p(new THREE.TorusGeometry(24, 3, 10, 44), CREAM, 0, 47, -38), p(lathe([[23.6, 0], [25.6, 0], [25.6, 11], [23.6, 11]], 44), DARK, 0, 47, -39, FRONT), ...[-1, 1].map(s => p(cushion(5, 22, 13, 2), deep, s * 19, 27, -33, { rz: s * 0.3 })), ...[0, 1, 2].map(k => p(cushion(47, 2, 2, 0.8), STEEL, 0, 47, -27, { rz: k * Math.PI / 3 })),
     ], { metalness: 0.05, roughness: 0.38 }));
     body.add(smooth('cabin.glass', () => [...[-1, 1].map(s => p(cushion(13.4, 11, 2, 1), 0x24344a, s * 8, 36, 30.6)), ...[-1, 1].map(s => p(cushion(1.6, 10, 20, 0.8), 0x24344a, s * 17.2, 36, 15))], { roughness: 0.12 }), smooth('cabin.eyes', () => [-1, 1].flatMap(s => [p(ball(4.3, 16), WHITE, s * 8, 36, 31.8, { sz: 0.4 }), p(ball(2.3, 12), COAL, s * 7, 35.6, 33.4, { sz: 0.4 }), p(ball(0.8, 8), WHITE, s * 6.2, 36.8, 34.2)]), { roughness: 0.2 }));
-    const fan = group(body, 0, 47, -32); fan.add(smooth('fan', () => [p(ball(5, 14), YELLOW, 0, 0, 2, { sz: 1.3 }), ...[0, 1, 2, 3, 4].map(k => p(cushion(7, 20, 1.6, 0.7), CREAM, Math.sin(k * 1.257) * 12, Math.cos(k * 1.257) * 12, 0, { rz: -k * 1.257, ry: 0.5 }))]));
-    const rudders = [-12, 0, 12].map(x => { const g = group(body, x, 47, -40); g.add(smooth('rudder', () => [p(cushion(2, 34, 14, 0.9), YELLOW, 0, 0, -7), p(cyl(1.3, 1.3, 40, 8), STEEL, 0, 0, 0)])); return g; });
+    const fan = group(body, 0, 47, -32); fan.add(smooth(`fan${id}`, () => [p(ball(5, 14), trim, 0, 0, 2, { sz: 1.3 }), ...[0, 1, 2, 3, 4].map(k => p(cushion(7, 20, 1.6, 0.7), CREAM, Math.sin(k * 1.257) * 12, Math.cos(k * 1.257) * 12, 0, { rz: -k * 1.257, ry: 0.5 }))]));
+    const rudders = [-12, 0, 12].map(x => { const g = group(body, x, 47, -40); g.add(smooth(`rudder${id}`, () => [p(cushion(2, 34, 14, 0.9), trim, 0, 0, -7), p(cyl(1.3, 1.3, 40, 8), STEEL, 0, 0, 0)])); return g; });
     return { root, pose(t, { rev = 0.3, turn: ask = 0, blow = 0, ask: side = 0 }, dt = 1) {
         fan.rotation.z += (0.12 + 0.75 * rev) * dt; turn += (ask - turn) * 0.2; rudders.forEach(g => { g.rotation.y = turn * 0.55; g.scale.y = 1 - 0.08 * blow * (0.5 + 0.5 * Math.sin(t * 1.4)); });
         const b = Math.sin(t * 0.11) * 0.6 + Math.sin(t * 0.9) * 0.25 * rev; body.position.y = 2 + b; body.rotation.z = Math.sin(t * 0.07) * 0.012 - side * 0.03; skirt.scale.set(1 + 0.03 * Math.sin(t * 0.5) * rev, 1 + 0.05 * Math.sin(t * 0.33), 1 + 0.02 * Math.sin(t * 0.41));

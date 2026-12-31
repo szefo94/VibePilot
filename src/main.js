@@ -64,7 +64,7 @@ import { updateSky } from './world/sky.js';
 import { updateMotionIndicator } from './ui/motionIndicator.js';
 import { updateCivilianCollisions } from './entities/civilians.js';
 import { runHooks } from './game/hooks.js';
-import { holdWorld, setWorld } from './game/worldLoad.js';
+import { holdWorld, setWorld, worldLoaded } from './game/worldLoad.js';
 import './audio/director.js'; // music, the place's own sound, fanfares and warnings (hooks only)
 import './game/chatter.js'; // radio small talk in single-player (hooks only)
 import './feedback/sight.js'; // what a remark knows of the flight
@@ -116,7 +116,7 @@ function drawScene() {
     drawParticles(); drawShots(); drawMarks();
     offSeed(() => renderer.render(scene, camera)); // the renderer makes its own targets and materials as it needs them: never from the map's stream
 }
-let firstFrame = true;
+let firstFrame = true, worldDrawn = false;
 function animate(now = performance.now()) {
     requestAnimationFrame(animate);
     if (!frameDue(now)) return; // Settings → Frame limit
@@ -242,7 +242,11 @@ function animate(now = performance.now()) {
     updateSky(rawDelta); // dome follows the camera (world/sky.js)
     const idle = state.isPaused || splashActive || state.awaitingStart; // the world stands still behind a menu
     if (!idle) adaptResolution(rawDelta);
-    if (drawDue(now, idle)) { perf.renderBegin(); runHooks('draw', rawDelta); drawScene(); perf.renderEnd(); }
+    // Without islands there is nothing to show before the place stands: not the open sea, whose shaders would have to be compiled for it
+    if ((RULES.islands || worldLoaded()) && drawDue(now, idle)) {
+        perf.renderBegin(); runHooks('draw', rawDelta); drawScene(); perf.renderEnd();
+        if (!worldDrawn && worldLoaded()) { worldDrawn = true; runHooks('worldDrawn'); }
+    }
     perf.begin('reticle'); _drawReticle(); drawLeadMarker(rawDelta); updateComboHud(); updateThreatTone(rawDelta); updateBossHud(rawDelta); updateQuestHud(rawDelta); perf.end('reticle');
     runHooks('frame', rawDelta); // optional systems (game/hooks.js)
     perf.frameEnd();

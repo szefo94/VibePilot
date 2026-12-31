@@ -12,6 +12,7 @@
  *   worldReady  ()           the world is populated: every unit exists (main.js)
  *   menuReady   ()           the start menu can be used (boot.js), long before there is a game; on a page that opens in the air or in a room: after gameReady
  *   gameReady   ()           the game has been fetched and has run (main.js); its world stands, unless that waits for Start (game/worldLoad.js)
+ *   worldDrawn  ()           the first frame with the world in it has been drawn (main.js)
  *   unitHit     (target, amount, weapon, shooter)  a unit was damaged here: by the player (shooter null) or an ace (combat/hits.js; not for remote-applied hits)
  *   rivalDown   (ace)        an ace left the sky: shot down or crashed (entities/rival.js)
  *   aceSpawned  (ace)        an Ace Hunt ace launched (entities/rival.js spawnRival); ace.nemesis marks the pilot's nemesis

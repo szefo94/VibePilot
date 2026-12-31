@@ -4,6 +4,7 @@
  *
  *   glide(t, gear, input, dt, o)   one step of the hovercraft. t: { x, z, heading, rate, vx, vz, v: its speed ahead }; input { forward, turn, strafe } −1 … 1,
  *                                  + turns right and slips right; o { load, turbo, push: more speed ahead per frame (the jet's recoil) }
+ *   GEAR, BLOWER                  the hovercraft's own numbers, and those of his jet
  *   inJet(jet, x, z)               how much of the jet is felt there, 0 … 1. jet: { x, z, dx, dz, reach, near, wide }: from where, which way, how far, how wide at first and how fast it widens
  *   keepIn(o, pond, r, back)       an oval pond { x, z, a, b } keeps o { x, z, vx, vz } in; `back` of its speed comes back → how hard it hit, 0: not at all
  *   away(o, x, z, r, back)         a round thing of radius r (that of o included) does the same → as above
@@ -18,6 +19,10 @@
  */
 const TAU = Math.PI * 2, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** The hovercraft (player/vehicles/hovercraft.js): how hard he pushes ahead, back and aside, how little it takes to slow him, how much less he slips sideways; how fast he turns, and how soon. */
+export const GEAR = Object.freeze({ push: 0.046, back: 0.046, side: 0.034, drag: 0.0135, grip: 0.021, turn: 0.043, spin: 0.09 });
+/** The jet: where it starts, how far it reaches, how wide it is there; what it pushes him ahead; how much of his speed comes back from the shore. */
+export const BLOWER = Object.freeze({ behind: 38, reach: 200, near: 20, wide: 0.3, recoil: 0.011, bounce: 0.45 });
 export function glide(t, gear, input, dt, { load = 0, turbo = false, push = 0 } = {}) {
     const f = clamp(input.forward, -1, 1), s = Math.sin(t.heading), c = Math.cos(t.heading), k = (1 - load) * (turbo ? 1.7 : 1);
     t.rate += (-clamp(input.turn, -1, 1) * gear.turn - t.rate) * (1 - Math.pow(1 - gear.spin, dt)); t.heading += t.rate * dt;

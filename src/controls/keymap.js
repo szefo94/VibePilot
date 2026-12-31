@@ -88,7 +88,7 @@ export function conflicts(bindings) {
 
 const ACTION_LABELS = Object.freeze({
     pitchUp: 'Pitch up', pitchDown: 'Pitch down', rollLeft: 'Roll left', rollRight: 'Roll right',
-    yawLeft: 'Yaw left', yawRight: 'Yaw right', throttleUp: 'Throttle up', throttleDown: 'Throttle down', fire: 'Fire guns',
+    yawLeft: 'Yaw left', yawRight: 'Yaw right', throttleUp: 'Throttle up', throttleDown: 'Throttle down', fire: 'Fire guns', nitro: 'Nitro',
     missile: 'Missiles', bomb: 'Bomb', flares: 'Flares', napalm: 'Napalm', laser: 'Aiming laser',
     dayNight: 'Day / night', mute: 'Mute', aceSpawn: 'Spawn an ace', bossSummon: 'Summon a boss',
     camera: 'Camera distance', radar: 'Radar range', flightModel: 'Arcade / classic flight', copilot: 'Co-pilot: normal / arcade / off', keyList: 'Show the keys', feedback: 'Give feedback', fullHud: 'All panels / clean screen',

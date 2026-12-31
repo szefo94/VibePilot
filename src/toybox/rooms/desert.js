@@ -86,7 +86,9 @@ function well(stage, { run, lose }) {
     const from = (gate, kinds) => { const [x, z] = GATES[gate].at; kinds.forEach((kind, i) => { const q = (i - (kinds.length - 1) / 2) * 76; spawnFoe(desert, kind, gate ? [x, z + q] : [x + q, z], { wait: 55 }); }); };
     const target = desert.target = { at: at([WELL.x, WELL.z]), r: WELL.r + 14, hit(n) { hp = Math.max(0, hp - n); } };
     const reset = () => { clear(desert.foes); clearDrops(); for (const a of desert.allies) a.wind(true); hp = FULL; wave = -1; wait = WAVES[0][1]; due = null; };
+    const atWell = stage.starts?.filter(([x, , z]) => Math.hypot(x - WELL.x, z - WELL.z) < 300);
     return {
+        get starts() { return road.here() ? atWell : undefined; }, // (once he has been there, a lost well or a lost tank begins again beside it, not back on the road)
         step(dt, s) {
             if (!road.step(s)) return;
             if (hp <= 0) { lose('The well is lost!', 'Without water no column gets through the desert', reset); return; }

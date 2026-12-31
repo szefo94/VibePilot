@@ -10,14 +10,14 @@ import { tr } from '../../core/i18n.js';
 import { isRed, legal } from '../../sim/cueRules.js';
 
 export const RULES = Object.freeze({
-    pool: ['Hit the white ball with your tank. The white has to touch a ball of your group first.', 'The first ball potted after the break decides the groups: full (1 to 7) or half (9 to 15).', 'Whoever pots a ball of their own goes on. Otherwise the other one plays.', 'After the hit some ball has to reach a cushion or drop, or else it is a foul.', 'After a foul the other one may put the white anywhere.', 'The black 8 comes last. Whoever pots it too early, or with a foul, loses.'],
+    pool: ['Your ram butts the white ball. The white has to touch a ball of your group first.', 'The first ball potted after the break decides the groups: full (1 to 7) or half (9 to 15).', 'Whoever pots a ball of their own goes on. Otherwise the other one plays.', 'After the hit some ball has to reach a cushion or drop, or else it is a foul.', 'After a foul the other one may put the white anywhere.', 'The black 8 comes last. Whoever pots it too early, or with a foul, loses.'],
     snooker: ['Pot a red (1 point), then a colour, then a red again, as long as there are reds.', 'The number on a ball is its points: yellow 2, green 3, brown 4, blue 5, pink 6, black 7.', 'Reds stay down. Colours come back to their spots until the last red is gone.', 'After the reds the colours go in order, from 2 to 7, and stay down.', 'Hit or pot the wrong ball, and the other one gets its points, 4 at least.', 'Whoever misses hands over the table. More points at the end win.'],
 });
 const mineOf = (game, who) => (game.kind === 'pool' ? game.groups[who] : null);
 
 export function onNow(game) {
     if (game.kind === 'pool') {
-        if (game.breaks) return 'The break: hit the triangle hard. Hold [fire] and let go when the bar is long.';
+        if (game.breaks) return 'The break: hit the triangle hard. Hold [fire] and let go when the run-up is long.';
         const g = mineOf(game, game.turn), on = legal(game);
         if (!g) return 'The table is open: pot any ball but the 8. The first one decides your group.';
         if (on[0] === 8 && on.length === 1) return 'All your balls are down. Pot the black 8, and you win.';
