@@ -32,7 +32,7 @@ export async function workField({ limit = 600, only = 99, until = 99, debug = fa
         boss() {
             const b = T.boss(); if (!b) return; const n = b.now, [X, Z] = map.TURNIP, a = Math.atan2(rig.t.x - X, rig.t.z - Z), round = r => go(X + Math.sin(a + 0.55) * r, Z + Math.cos(a + 0.55) * r, 1, true); if (b.fight.index !== phase) { phase = b.fight.index; log.push(`${(now / 60).toFixed(0)}s phase ${phase}`); }
             if (phase === 0) { // round her twice, then whatever is left standing
-                const g = T.run.room.field.weeds.grid; if (g.share < 0.62) round(g.share < 0.42 ? 192 : 122); else { const i = g.nearest(rig.t.x, rig.t.z, 90), q = Math.atan2(g.x(i) - X, g.z(i) - Z); if (Math.abs(wrap(q - a)) < 0.8) go(g.x(i), g.z(i), 1); else round(160); } return;
+                const g = T.run.room.field.weeds.grid; if (g.share < 0.62) round(g.share < 0.42 ? 192 : 122); else { let inner = 0, outer = 0; for (let i = 0; i < g.nx * g.nz; i++) { if (!g.open(i)) continue; const x = g.x(i) - X, z = g.z(i) - Z, on = wrap(Math.atan2(x, z) - a); if (on > 0.3 && on < 2.4) { if (Math.hypot(x, z) < 157) inner++; else outer++; } } round(inner > outer ? 122 : 192); } return;
             }
             if (phase === 1) { tool(true); round(145); return; }
             if (phase === 2) { if (!n.hitched) { go(X, Z, 115); return; } go(X + Math.sin(a) * 800, Z + Math.cos(a) * 800); if (n.tow.holds && n.tow.strain > 0.2) off(); keys.fire = n.stalled && now % 60 < 3; return; }
