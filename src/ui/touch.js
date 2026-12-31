@@ -66,6 +66,7 @@ import { tr } from '../core/i18n.js';
 import { TARGET_FPS } from '../config.js';
 import { state } from '../state.js';
 import { mounted, throttleTop } from '../player/flightMode.js';
+import { nitro, ownSpeed } from '../player/nitro.js';
 import { craft, onCraft } from '../player/craft.js';
 import { onBoard, vehicle } from '../player/vehicle.js';
 import { onSettingChange, setSetting, settings } from '../core/settings.js';
@@ -84,13 +85,13 @@ import { togglePause } from '../game/session.js';
 import { showNotification } from './notifications.js';
 import { openFeedback } from '../feedback/window.js';
 
-export const touchAxes = { push: 0, pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false };
+export const touchAxes = { push: 0, pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false, nitro: false };
 /** The same for a vehicle, as player/drive.js `input` has it; aimX, aimY add up until they are read, gunX, gunY are a stick's −1…1. All 0 in the plane. */
 export const touchDrive = { forward: 0, turn: 0, strafe: 0, lift: 0, aimX: 0, aimY: 0, gunX: 0, gunY: 0 };
 /** How the tank's turret and mortar are aimed with thumbs, one of TANK_AIMS; null in anything else, and while a pad or keys are used. */
 export const touchAim = () => (enabled && vehicle()?.id === 'tank' && inputMode().kind === 'touch' ? settings.tankAim : null);
 const onStick = v => v?.id === 'tank' && settings.tankAim === 'stick';
-const layoutName = v => (onStick(v) ? 'tankStick' : v ? v.id : overlay);
+const layoutName = v => (onStick(v) ? 'tankStick' : v ? v.layout ?? v.id : overlay);
 
 const WHEEL_TRAVEL = 56;      // px — knob travel from the centre, at button size 1
 const WHEEL = 150;            // px — a full wheel (style.css .tc-wheel); a smaller stick's knob travels less
@@ -203,7 +204,7 @@ const dragStart = e => { if (aims()) for (const t of e.changedTouches) dragged.s
 const dragEnd = e => { for (const t of e.changedTouches) dragged.delete(t.identifier); };
 
 /**
- * GUN, BOOST and BRAKE are held. A finger that slides from one on to another holds that one instead, only the gun stays
+ * GUN, BOOST, BRAKE and NITRO are held. A finger that slides from one on to another holds that one instead, only the gun stays
  * with the thumb that began on it: so one thumb fires and boosts.
  */
 const thumbs = new Map(); // finger → [the button it began on, the one it is on now or null]
@@ -211,7 +212,7 @@ function holdNow() {
     const held = new Set([...thumbs.values()].flat());
     for (const b of root.querySelectorAll('[data-hold]')) b.classList.toggle('held', held.has(b));
     const on = name => [...held].some(b => b?.dataset.hold === name);
-    touchAxes.shoot = on('shoot'); boost = on('boost'); brake = on('brake');
+    touchAxes.shoot = on('shoot'); boost = on('boost'); brake = on('brake'); touchAxes.nitro = on('nitro');
 }
 // (on the tank's gun a finger that rolls a little would take the aim off its target)
 function makeHold(b) {
@@ -247,6 +248,7 @@ function enable() {
             <button type="button" class="tc-gun" data-hold="shoot"></button>
             <button type="button" class="tc-boost" data-hold="boost"></button>
             <button type="button" class="tc-brake" data-hold="brake"></button>
+            <button type="button" class="tc-nitro" data-hold="nitro"></button>
             <button type="button" data-tap="missile"></button>
             <button type="button" data-tap="flare"></button>
             <button type="button" data-tap="bomb"></button>
@@ -335,6 +337,8 @@ function layButtons(v) {
             b.append(count); meters.push({ b, count, weapon: WEAPON[name], shown: '', longest: 0 });
         }
     }
+    const flame = box.querySelector('.tc-nitro');
+    if (!flame.hidden) { flame.append(Object.assign(document.createElement('b'), { className: 'tc-rounds' })); meters.push({ b: flame, shown: '' }); } // (a ring and no number)
     const lever = box.querySelector('.tc-lever');
     lever.hidden = !places.lever;
     if (places.lever) { put(lever, places.lever); drawNotch(); }
@@ -342,6 +346,11 @@ function layButtons(v) {
 /** Rounds left on every weapon button, as a number and a ring; an empty one counts its reload down and the ring fills up again. */
 function drawRounds() {
     for (const m of meters) {
+        if (!m.weapon) {
+            const step = Math.round(nitro.charge * 40) / 40, shown = `${step}|${nitro.out}`;
+            if (shown !== m.shown) { m.shown = shown; m.b.style.setProperty('--full', String(step)); m.b.toggleAttribute('data-empty', nitro.out); }
+            continue;
+        }
         const rounds = state[`${m.weapon}Ammo`], most = state[`${m.weapon}MaxAmmo`], timer = state[`${m.weapon}ReloadTimer`], empty = rounds <= 0;
         m.longest = empty ? Math.max(m.longest, timer) : 0;
         const full = empty ? (m.longest > 0 ? 1 - timer / m.longest : 0) : most > 0 ? rounds / most : 0;
@@ -579,8 +588,9 @@ function toggleTilt(button) {
 
 /** Automatic throttle (Arcade stick, Tilt): hold the cruise speed; BOOST is full throttle, BRAKE none. */
 function cruiseThrottle() {
-    if (boost || brake) { _throttle.up = boost ? 1 : 0; _throttle.down = boost ? 0 : 1; }
-    else if (autoThrottleOn) autoThrottle(state.speed, throttleTop(), _throttle);
+    const full = boost || nitro.on;
+    if (full || brake) { _throttle.up = full ? 1 : 0; _throttle.down = full ? 0 : 1; }
+    else if (autoThrottleOn) autoThrottle(ownSpeed(), throttleTop(), _throttle);
     else _throttle.up = _throttle.down = 0;
     touchAxes.throttleUp = _throttle.up; touchAxes.throttleDown = _throttle.down;
 }

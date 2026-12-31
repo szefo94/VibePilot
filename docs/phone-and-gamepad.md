@@ -18,7 +18,7 @@ On a touch screen the game shows on-screen controls. There are four presets:
 | **Pro dual-wheels** | Two wheels: pitch, yaw, throttle and roll (Settings can rearrange them) | On a wheel |
 | **Hybrid** | Tilt for pitch and roll, a small right stick for yaw | On the small stick |
 
-Every preset keeps the weapon buttons: GUN (hold), MSL, FLR, BOMB and NAP, each with its rounds and a ring that shows the reload; the laser (⌖) is at the top. The left stick comes to wherever the thumb lands on the left side. A thumb that holds GUN may slide on to BOOST or BRAKE: the gun goes on firing.
+Every preset keeps the weapon buttons: GUN (hold), MSL, FLR, BOMB and NAP, each with its rounds and a ring that shows the reload, and NITRO (hold) with a ring that shows how much is left; the laser (⌖) is at the top. The left stick comes to wherever the thumb lands on the left side. A thumb that holds GUN may slide on to BOOST or BRAKE: the gun goes on firing.
 
 **Vehicles** in the Toybox have layouts of their own, whichever preset is chosen: the left thumb drives, the right one aims, and the buttons carry the names of what they do. The tables in [Controls](controls.md#vehicles) list them for every vehicle. The tank has a choice: its turret and mortar **snap to the target** (the default), or a **second stick** moves them; **◎** at the top right changes between the two.
 
@@ -70,6 +70,7 @@ Any controller the browser reports with the standard mapping works. The pad in u
 | Pitch and roll | Left stick | Left stick | Left stick | **Right** stick |
 | Yaw (left / right) and throttle (up / down) | Right stick | Right stick | Right stick | **Left** stick |
 | Shoot (hold) | RT | R2 | ZR | R2 |
+| Nitro (hold, right button) | B | ○ | A | B |
 | Missiles | LT | L2 | ZL | L2 |
 | Flares | LB | L1 | L | L1 |
 | Bombs | RB | R1 | R | R1 |
@@ -80,7 +81,7 @@ Any controller the browser reports with the standard mapping works. The pad in u
 | Radar range | D-pad ← / → | D-pad ← / → | D-pad ← / → | D-pad ← / → |
 | Start · Pause / Resume · Restart on game over | Menu | Options | + | Menu |
 
-The right face button does nothing in flight, until you [give it an action](#your-own-buttons). In the Toybox there are no flares, napalm or day and night; in a vehicle the four shoulder buttons do what its [table](controls.md#vehicles) says.
+Any button can be [given another action](#your-own-buttons). In the Toybox there are no flares, napalm or day and night; in a vehicle the four shoulder buttons do what its [table](controls.md#vehicles) says.
 
 **Classic layout** — the mapping the game had before:
 
@@ -89,6 +90,7 @@ The right face button does nothing in flight, until you [give it an action](#you
 | Yaw and throttle | Left stick |
 | Roll and pitch | Right stick |
 | Shoot (hold) | RT |
+| Nitro (hold) | LT |
 | Bomb | A or B |
 | Missiles | X |
 | Flares | Y |

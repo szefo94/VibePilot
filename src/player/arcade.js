@@ -14,6 +14,7 @@ import { settings } from '../core/settings.js';
 import { state } from '../state.js';
 import { _gpAxes, keys } from '../input.js';
 import { ARCADE, arcade } from './flightMode.js';
+import { nitro } from './nitro.js';
 import { plane } from './plane.js';
 
 const _f = new THREE.Vector3(), _u = new THREE.Vector3(), _l = new THREE.Vector3(), _w = new THREE.Vector3(), _p = new THREE.Vector3();
@@ -88,7 +89,7 @@ export function readPilot(dt) {
     if (wish.moved) reset(); // placed somewhere else (a respawn), or back from classic flight
     if (state._edgeTurn) nose(aim); // the edge's autopilot has the plane
     last.copy(plane.position);
-    wish.up = keys.throttleUp ? 1 : _gpAxes.throttleUp; wish.down = wish.up > 0 ? 0 : keys.throttleDown ? 1 : _gpAxes.throttleDown;
+    wish.up = keys.throttleUp || nitro.on ? 1 : _gpAxes.throttleUp; wish.down = wish.up > 0 ? 0 : keys.throttleDown ? 1 : _gpAxes.throttleDown;
     wish.pitch = input('pitch', key('pitchDown', 'pitchUp') * (settings.invertPitch ? -1 : 1), _gpAxes.pitch, dt);
     wish.roll = input('roll', key('rollRight', 'rollLeft'), _gpAxes.roll, dt); wish.yaw = input('yaw', key('yawLeft', 'yawRight'), _gpAxes.yaw, dt);
     still = state._mouseMove.x || state._mouseMove.y ? 0 : still + dt;

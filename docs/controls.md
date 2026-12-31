@@ -42,6 +42,7 @@ After being shot down over the Islands, `R` flies on in the same session and `G`
 | `←` `→` | Left stick | Left stick | Roll |
 | `A` `D` | Right stick, sideways | By itself, into the turn | Nose left / right |
 | `W` `S` | Right stick, up and down | **BOOST**, **BRAKE** | Faster / slower |
+| Left `Shift` (hold) | B | **NITRO** | [Nitro](#nitro): a burst of speed |
 | `Space` or left click | RT | **GUN** | Guns |
 | `R` or right click | LT | **MSL** | Homing missiles |
 | `E` | RB | **BOMB** | Bomb: the only thing besides napalm that breaks hangars |
@@ -56,13 +57,14 @@ After being shot down over the Islands, `R` flies on in the same session and `G`
 The mouse can steer, too: Settings → Controls → Mouse steering.
 
 - **Tight turn (high-G):** brake at speed while turning. It costs speed.
+- **Nitro and aces:** `Shift`+`H` still switches Ace Hunt, and burns a little nitro on the way.
 - **Edge of the map:** the autopilot turns you back, then hands the controls over again.
 
 ## Jet online
 
 *Team deathmatch, capture the flag, co-op, PvP, rotation, shared skies.* As over the Islands, with these differences:
 
-- **Always the Classic flight model.** No `Y`, no co-pilot, no "For kids".
+- **Always the Classic flight model.** No `Y`, no nitro, no co-pilot, no "For kids".
 - **No aces or bosses to call**, except for the host of a PvP room: `H` and `K` work for the one who opened it.
 - **You come back by yourself** 3 seconds after being shot down.
 
@@ -85,6 +87,7 @@ Flags and medkits need no key: fly through them.
 | `A` `D` | Right stick, sideways | By itself, into the turn | Nose left / right |
 | `W` | Right stick, up | **BOOST** | Boost while held |
 | `S` | Right stick, down | **BRAKE** | Brake while held: tighter turns |
+| Left `Shift` (hold) | B | **NITRO** | [Nitro](#nitro): a burst of speed on top of the boost |
 | `Space` or left click | RT | **GUN** | Guns |
 | `R` or right click | LT | **MSL** | Homing missile |
 | `E` | RB | **BOMB** | Bomb |
@@ -92,6 +95,17 @@ Flags and medkits need no key: fly through them.
 | `Y` | – | – | Flight model: Arcade / Classic |
 
 There are no flares, no napalm, no day and night, and no aces or bosses to call. Things to carry are picked up by flying into them; switches, cords and rings are shot or flown through, as the task says.
+
+## Nitro
+
+Every aircraft of the single-player game has it: jet, shuttle, rocket, Firefly. Vehicles, the wyvern and the gryphon do not, and neither does the online game.
+
+- **Hold the key** and the plane goes to full throttle and beyond: about 40% faster than the boost in Arcade flight, about 60% faster than full throttle in Classic.
+- **A full store lasts 3 seconds.** A second after you let go it starts to fill, and from empty that takes 14 seconds. What you did not use is kept.
+- **Burnt out, it needs a quarter of the store back**, and the key let go, before it lights again.
+- The bar **NITRO** beside the weapons shows the store; on a phone it is the ring round the button.
+
+The numbers are in `src/sim/nitro.js`.
 
 ## Wyvern and gryphon
 
@@ -229,7 +243,7 @@ In the last stage `Space` can also switch the sand on and off, which makes the b
 
 ### Hovercraft
 
-**Where:** [The frozen pond](toybox.md#the-frozen-pond)
+**Where:** [The frozen pond](toybox.md#the-frozen-pond) · [Hovercraft hockey](toybox.md#hovercraft-hockey)
 
 | Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
 |---|---|---|---|
@@ -239,6 +253,17 @@ In the last stage `Space` can also switch the sand on and off, which makes the b
 | `Q` | LB | **TURBO** | Turbo: a short burst of speed |
 
 It glides on after you let go.
+
+**In a match** of [Hovercraft hockey](toybox.md#hovercraft-hockey) he has a bumper for the puck:
+
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick; right stick turns | Left stick | Drive and turn. He glides on, so brake early |
+| `←` `→` | Left stick | Right stick | Lean over: slip sideways |
+| `Space` or left click | RT | **SHOT** | Kicks the puck where your nose points (at the goal or to Iskra), or shoves a rival. Ready again after about 1 s |
+| `R` or right click | LT | **BLOW** | One gust of 0.7 s behind you: blows away the puck and the rivals. Ready again after 3.5 s |
+| `Q` | LB | **TURBO** | A burst of speed for 1.3 s. Ready again after 5.5 s |
+| `E` | RB | **CAMERA** | Look ahead, or always at the puck |
 
 ### Fire engine
 

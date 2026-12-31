@@ -10,7 +10,9 @@ import { solidWorld } from '../world/solidWorld.js';
 import { cameraBoom } from '../sim/planeContact.js';
 import { aiming, cameraUp } from './arcade.js';
 import { arcade, mounted } from './flightMode.js';
+import { nitro } from './nitro.js';
 import { mountCamera } from './mount.js';
+import { tow } from './tow.js';
 import { sight, vehicle } from './vehicle.js';
 import { applyShake } from '../effects/shake.js';
 
@@ -22,14 +24,16 @@ const _goOrbitDist = 35;
 // offset the game has always had
 const CHASE = Object.freeze({ close: Object.freeze([0, 6, -16]), normal: Object.freeze([0, 8, -22]), far: Object.freeze([0, 11, -30]) });
 
+const TOWING = 1.45; // times that far off while something hangs behind the plane (tow.js): it is in the picture, and not in front of the lens
+
 // Speed you can feel: the field of view widens with airspeed (dives included) — less with reduced motion
-const BASE_FOV = 75;
+const BASE_FOV = 75, NITRO_FOV = 6, NITRO_HOLD = 0.05; // … and a little more on nitro, while the camera keeps closer up: else the plane would be a speck
 /** The field of view at full speed, read every frame: Settings → Reduced motion takes effect in mid-flight (the change glides in). */
 export const fastFov = () => (reducedMotion() ? 80 : 88);
 let fov = BASE_FOV;
 function updateSpeedFov(dt) {
     const k = vehicle() ? 0 : THREE.MathUtils.clamp((state.speed - 0.3 * maxSpeed) / (1.3 * maxSpeed), 0, 1); // ~cruise → nothing; full dive → all
-    fov += (BASE_FOV + (fastFov() - BASE_FOV) * k * k * (3 - 2 * k) - fov) * (1 - Math.pow(0.94, dt)); // smoothstep, eased
+    fov += (BASE_FOV + (fastFov() - BASE_FOV) * k * k * (3 - 2 * k) + nitro.power * (reducedMotion() ? 0 : NITRO_FOV) - fov) * (1 - Math.pow(0.94, dt)); // smoothstep, eased
     if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 
@@ -86,7 +90,8 @@ export function updateCamera(dt) {
         return;
     }
     const chase = CHASE[settings.cameraView] ?? CHASE.normal, beast = mounted(); // read every frame: a change glides in through the lerp below
-    _camOffset.set(chase[0], chase[1], chase[2]).applyQuaternion(plane.quaternion);
+    const back = tow.load ? TOWING : 1;
+    _camOffset.set(chase[0], chase[1] * back, chase[2] * back).applyQuaternion(plane.quaternion);
     const camTarget = _sv1.copy(plane.position).add(_camOffset);
     if (beast) mountCamera(chase, camTarget, _beastLook, reducedMotion());
     // The boom shortens the point the camera glides to, so it comes in and goes back out through the lerp, steadily (drawn
@@ -97,7 +102,7 @@ export function updateCamera(dt) {
     _lookAt.add(plane.position);
     if (beast) _lookAt.copy(_beastLook);
     if (arcade()) camera.up.copy(cameraUp(state.isPaused ? 0 : dt, reducedMotion() || beast));
-    if (!state.isPaused) { camera.position.lerp(camTarget, 1 - Math.pow(1 - (beast ? 0.1 : arcade() ? 0.11 : 0.06), dt)); updateSpeedFov(dt); } // 6 % per 60 fps frame, frame-rate independent
+    if (!state.isPaused) { camera.position.lerp(camTarget, 1 - Math.pow(1 - (beast ? 0.1 : (arcade() ? 0.11 : 0.06) + NITRO_HOLD * nitro.power), dt)); updateSpeedFov(dt); } // 6 % per 60 fps frame, frame-rate independent
     boomIn(plane.position, camera.position); // … and the camera itself, on its way there, is never left behind a corner
     camera.lookAt(_lookAt);
     if (!state.isPaused) applyShake(camera); // explosions close by, hits taken (effects/shake.js)
