@@ -18,6 +18,8 @@ import { FIELD_MAP } from '../src/toybox/rooms/fieldMap.js';
 import { WHEAT_MAP } from '../src/toybox/rooms/wheatMap.js';
 import { RAIL_MAP } from '../src/toybox/rooms/railwayMap.js';
 import { CAMP_MAP } from '../src/toybox/rooms/campMap.js';
+import { BILLIARDS_MAP } from '../src/toybox/rooms/billiardsMap.js';
+import { SNOOKER_MAP } from '../src/toybox/rooms/snookerMap.js';
 import { CLINIC_MAP } from '../src/toybox/rooms/clinicMap.js';
 import { BIRTHDAY_MAP } from '../src/toybox/rooms/birthdayMap.js';
 import { SCRAP_MAP } from '../src/toybox/rooms/scrapMap.js';
@@ -48,7 +50,7 @@ import { capsOf, drawStages, everyStage } from '../src/toybox/draw.js';
 import { SIZES } from '../src/toybox/pools.js';
 import { MIN_HARD_THICKNESS, createSolids } from '../src/sim/solids.js';
 
-const MAPS = { ...FIRST, raid: RAID_MAP, field: FIELD_MAP, wheat: WHEAT_MAP, desert: desert.DESERT_MAP, railway: RAIL_MAP, snow: SNOW_MAP, pond: POND_MAP, fossil: FOSSIL_MAP, camp: CAMP_MAP, clinic: CLINIC_MAP, scrap: SCRAP_MAP, yard: YARD_MAP, pastry: PASTRY_MAP, blocks: BLOCKS_MAP, birthday: BIRTHDAY_MAP, belfry: BELFRY, whitebell: WHITEBELL, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, toyshop: TOYSHOP, fair: FAIR, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP, aquarium: AQUARIUM, barn: BARN_MAP, stream: STREAM_MAP }; // rooms in files of their own: their map is data without three.js
+const MAPS = { ...FIRST, raid: RAID_MAP, field: FIELD_MAP, wheat: WHEAT_MAP, desert: desert.DESERT_MAP, railway: RAIL_MAP, snow: SNOW_MAP, pond: POND_MAP, fossil: FOSSIL_MAP, camp: CAMP_MAP, clinic: CLINIC_MAP, billiards: BILLIARDS_MAP, snooker: SNOOKER_MAP, scrap: SCRAP_MAP, yard: YARD_MAP, pastry: PASTRY_MAP, blocks: BLOCKS_MAP, birthday: BIRTHDAY_MAP, belfry: BELFRY, whitebell: WHITEBELL, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, toyshop: TOYSHOP, fair: FAIR, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP, aquarium: AQUARIUM, barn: BARN_MAP, stream: STREAM_MAP }; // rooms in files of their own: their map is data without three.js
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 const at = p => p.slice(0, 3).map(Math.round).join(',');
@@ -63,6 +65,7 @@ check('the briefs name the vehicles of the stages', !misled.length, misled);
 
 const most = (id, map) => (map.raid ? 9 : id === 'workshop' ? 5 : 4); // the workshop's chain is longer: with three it was over too soon
 for (const [id, map] of Object.entries(MAPS)) {
+    const versus = !!PLACES.find(p => p.id === id).versus, fewest = versus ? 1 : 2, ends = list => versus || list.at(-1).kind === 'boss'; // a game against somebody is one stage without a boss
     const { arena } = map, steps = PLACES.find(p => p.id === id).steps, classic = drawStages(map, steps, { want: 'classic' }), all = everyStage(map), S = createSolids(arena), free = (p, r) => S.hit(p[0], p[1], p[2], r, 0) === 0;
     const ids = arena.solids.map(s => s.id);
     check(`${id}: solid ids are unique`, new Set(ids).size === ids.length);
@@ -72,7 +75,7 @@ for (const [id, map] of Object.entries(MAPS)) {
     const outside = arena.solids.filter(s => s.k === 'box' && (s.min[0] < min[0] - 0.01 || s.max[0] > max[0] + 0.01 || s.min[2] < min[2] - 0.01 || s.max[2] > max[2] + 0.01 || s.max[1] > max[1]));
     check(`${id}: everything stands inside the place`, !outside.length, outside.map(s => s.id));
 
-    check(`${id}: a line in the menu for every stage of the classic flight, two to four of them (five in the workshop, nine in a raid), the boss last`, classic.length === steps.length && classic.length >= 2 && classic.length <= most(id, map) && classic.at(-1).kind === 'boss' && all.every(s => s.why) && classic.every(s => s.step));
+    check(`${id}: a line in the menu for every stage of the classic flight, two to four of them (five in the workshop, nine in a raid), the boss last`, classic.length === steps.length && classic.length >= fewest && classic.length <= most(id, map) && ends(classic) && all.every(s => s.why) && classic.every(s => s.step));
     // The boss who waits in the place from the start stands on something, in nothing, and in nobody's way
     for (const { kind, wait: w } of all.map(s => s.boss).filter(b => b?.wait)) {
         const waiting = createSolids({ ...arena, solids: [{ k: 'cyl', id: 'waiting', cx: w.at[0], cz: w.at[2], r: w.r, y0: w.at[1], y1: w.at[1] + w.h, m: 2 }] }), meets = (a, b) => waiting.segment(...a.slice(0, 3), ...b.slice(0, 3), 14, 0) !== 0;
@@ -94,7 +97,7 @@ for (const [id, map] of Object.entries(MAPS)) {
         if (kind === 'rings') check(`${id}: every hoop has air round its middle`, line.every(p => free(p, r * 0.6)), line.filter(p => !free(p, r * 0.6)).map(at));
     }
     // What is fetched, popped or switched on hangs where the plane can reach it
-    const { boss } = classic.at(-1), spots = all.flatMap(s => [...(s.kind === 'pop' ? s.at : []), ...(s.items ?? []), ...(s.to ? [s.to.at] : [])]).concat([boss.crank, boss.tap?.ring, boss.socket?.ring].filter(Boolean), (map.movers ?? []).map(m => m.ring).filter(Boolean));
+    const { boss = {} } = classic.at(-1), spots = all.flatMap(s => [...(s.kind === 'pop' ? s.at : []), ...(s.items ?? []), ...(s.to ? [s.to.at] : [])]).concat([boss.crank, boss.tap?.ring, boss.socket?.ring].filter(Boolean), (map.movers ?? []).map(m => m.ring).filter(Boolean));
     check(`${id}: everything to fetch, pop or switch on hangs free`, spots.every(p => free(p, 22)), spots.filter(p => !free(p, 22)).map(p => [at(p), S.hit(p[0], p[1], p[2], 22, 0)]));
     check(`${id}: starts are in the open`, map.starts.every(p => free(map.vehicle === 'tank' ? [p[0], p[1] + 12, p[2]] : p, map.vehicle === 'tank' ? 18 : 25) && S.segment(p[0], p[1], p[2], p[0] + Math.sin(p[3]) * 130, p[1], p[2] + Math.cos(p[3]) * 130, 10, 0) === 0),
         map.starts.map(p => [at(p), S.segment(p[0], p[1], p[2], p[0] + Math.sin(p[3]) * 130, p[1], p[2] + Math.cos(p[3]) * 130, 10, 0)]));
@@ -124,7 +127,7 @@ for (const [id, map] of Object.entries(MAPS)) {
     let r = 1; const random = () => (r = (r * 48271) % 2147483647) / 2147483647;
     for (let i = 0, last = []; i < 200; i++) {
         const list = drawStages(map, steps, { last, random }), sum = list.reduce((n, t) => n + t.target, 0), caps = capsOf(list, map.caps); last = list.map(s => s.id); last.forEach(k => seen.add(k));
-        if (list.reduce((n, t) => n + t.points, 0) !== 100 || list.length < 2 || list.length > most(id, map) || list.at(-1).kind !== 'boss' || !list.every(s => s.step && s.points > 0) || sum > caps.soft * 0.85 || score(list, list.map(s => s.target), { caps }).stars !== 3) bad.push([list.map(s => s.id ?? s.kind), sum, caps.soft]);
+        if (list.reduce((n, t) => n + t.points, 0) !== 100 || list.length < fewest || list.length > most(id, map) || !ends(list) || !list.every(s => s.step && s.points > 0) || sum > caps.soft * 0.85 || score(list, list.map(s => s.target), { caps }).stars !== 3) bad.push([list.map(s => s.id ?? s.kind), sum, caps.soft]);
     }
     check(`${id}: every draw is a mission: 100 points, at most so many stages, the boss last, three stars on target`, !bad.length, bad.slice(0, 3));
     check(`${id}: what can be drawn has an id and a title of its own, and comes up`, ids2.every(Boolean) && new Set(ids2).size === ids2.length && map.stages.every(e => !e.extra || e.extra.every(s => s.step)) && map.stages.every(e => !e.from || e.from.slice(1).every(s => s.step)) && ids2.every(k => seen.has(k)), ids2.filter(k => !seen.has(k)));
