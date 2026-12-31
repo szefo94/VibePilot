@@ -33,7 +33,7 @@ export const KITCHEN = {
             box('sill', -616, 330, 60, 48, 14, 416), cyl('herb.a', -612, 344, -122, 22, 60, { m: SOFT }), cyl('herb.b', -612, 344, 242, 22, 60, { m: SOFT }), box('garlic', 250, 360, -574, 50, 180, 50, { m: SOFT }),
         ],
     },
-    sky: { fogDensity: 0.0001, horizon: 0xf2ead8, background: 0xf2ead8, light: { ambient: 0.24, hemi: [0xfff3da, 0x9a8a70, 0.52], sun: [0xffe6b8, 0.9], sunDir: [-0.66, 0.6, -0.12] } },
+    sky: { fogDensity: 0.0001, horizon: 0xf2ead8, background: 0xf2ead8, light: { ambient: 0.36, hemi: [0xfff4de, 0xc4ae8c, 0.46], sun: [0xffdca8, 0.46], sunDir: [-0.6, 0.62, 0.2] } },
     starts: [[300, 420, -420, -0.6], [-420, 440, 240, 1.7], [380, 430, 330, -2]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { kind: 'steam', points: 20, target: 45, why: 'You can hardly see the walls for steam. Shoot the knob of the kettle, the latch of the window and the cord of the hood, to clear it.' },

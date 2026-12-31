@@ -4,7 +4,8 @@
  *   soup    four pots on the fire: turn each off before it boils over, or its part of the stove is scalding for good. Out of
  *           each pot jump pierogi, more of them when it has boiled over
  *   boss    the Mixer: its tools, then its plug, then its motor when it opens its head to cool; or, if drawn, the Toaster (kitchenToaster.js)
- * kitchenLook.js draws the room, kitchenModels.js has what moves in it, kitchenPlay.js says how that behaves.
+ * kitchenLook.js draws the room (with kitchenShell.js, kitchenThings.js, kitchenPaint.js and kitchenShine.js), kitchenModels.js has what
+ * moves in the mission, kitchenPlay.js says how that behaves.
  */
 import { groundLevel } from '../../config.js';
 import { tr } from '../../core/i18n.js';
@@ -15,7 +16,7 @@ import { state } from '../../state.js';
 import { banner } from '../hud.js';
 import { STAGES } from '../stages.js';
 import { trigger } from '../triggers.js';
-import { buildKitchen } from './kitchenLook.js';
+import { buildKitchen, stirKitchen } from './kitchenLook.js';
 import { KITCHEN as map, POTS, SPOT } from './kitchenMap.js';
 import { createKitchen, mixerFigure, spawnMixer, spawnPierogi } from './kitchenPlay.js';
 import { spawnToaster, toasterFigure } from './kitchenToaster.js';
@@ -62,6 +63,6 @@ function boss(stage, tools) {
 export default {
     map, build: buildKitchen, stages: { steam, soup, boss },
     bosses: { mixer: { name: 'THE MIXER', title: 'three speeds, no mercy', make: () => spawnMixer(current), figure: mixerFigure }, toaster: { name: 'THE TOASTER', title: 'set to nine, stuck on ten', make: () => spawnToaster(), figure: toasterFigure } },
-    step(dt, s, run) { const k = kitchenOf(run); k.step(s); if (!state._playerDown) k.draft(plane.position, s); },
+    step(dt, s, run) { const k = kitchenOf(run); k.step(s); stirKitchen(s, k.steam); if (!state._playerDown) k.draft(plane.position, s); },
     downs: (p, r, run) => run.room.kitchen?.scalds(p, r) ?? false,
 };

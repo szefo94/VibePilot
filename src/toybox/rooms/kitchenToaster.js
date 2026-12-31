@@ -19,7 +19,7 @@ import { circle, volley } from '../rivals.js';
 import { headingToPlayer, makeUnit, ownShot, turnTo } from '../toys.js';
 import { trigger } from '../triggers.js';
 import { COUNTER, SPOT, TABLE } from './kitchenMap.js';
-import { cable, plug as plugModel } from './kitchenModels.js';
+import { cable, plated, plug as plugModel } from './kitchenModels.js';
 
 const _from = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), SMOKE = [0.32, 0.31, 0.3], VOLT = [0.6, 0.85, 1], CRUMB = [0.75, 0.5, 0.25];
 const V = ([x, y, z]) => new THREE.Vector3(x, groundLevel + y, z), rnd = (a, b) => a + Math.random() * (b - a);
@@ -28,11 +28,11 @@ const LEVER = 150, HP = 500, HOT = 370, SIZE = 1.1;
 /** The Toaster as it stands on the table before its stage (toybox/waiting.js). */
 export function toasterFigure() {
     const group = new THREE.Group(), glow = M.toasterGlow(); glow.position.y = 110; glow.material.emissiveIntensity = 0.05; group.scale.setScalar(SIZE);
-    return group.add(M.toasterBody(), glow, ...[-1, 1].map(s => { const lever = M.toasterLever(); lever.position.set(s * 86, 66, 0); lever.rotation.y = s < 0 ? Math.PI : 0; return lever; }));
+    return group.add(plated(M.toasterBody()), glow, ...[-1, 1].map(s => { const lever = M.toasterLever(); lever.position.set(s * 86, 66, 0); lever.rotation.y = s < 0 ? Math.PI : 0; return lever; }));
 }
 
 export function spawnToaster() {
-    const group = new THREE.Group(), glow = M.toasterGlow(), home = V([TABLE.x, TABLE.y, TABLE.z]); group.scale.setScalar(SIZE); glow.position.y = 110; group.add(M.toasterBody(), glow); group.position.copy(home); shapeOf(group);
+    const group = new THREE.Group(), glow = M.toasterGlow(), home = V([TABLE.x, TABLE.y, TABLE.z]); group.scale.setScalar(SIZE); glow.position.y = 110; group.add(plated(M.toasterBody()), glow); group.position.copy(home); shapeOf(group);
     ownShot('toast', { r: 7, make: M.toast });
     const far = [[90, 60, TABLE.z + 290], [130, 5, 220], [200, 5, 380], [236, 40, 452], [242, 200, 454], [250, COUNTER.y + 12, 462], [280, COUNTER.y + 6, 520], [SPOT.socket[0], SPOT.socket[1] - 40, 566], [SPOT.socket[0], SPOT.socket[1], 566]];
     const cord = cable('toaster', [[0, TABLE.y + 10, TABLE.z - 30], [40, TABLE.y + 5, TABLE.z + 200], [70, TABLE.y - 20, TABLE.z + 252], ...far]), plug = plugModel(); plug.position.copy(V([SPOT.socket[0], SPOT.socket[1], 580])); scene.add(cord, plug);
