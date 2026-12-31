@@ -4,7 +4,8 @@
  *   launch   the television counts down, and lets the Martians of tonight's film out. While one tugs at the rocket the count runs back.
  *            Three phases: the hatch, the picture lost (turn the aerial), the fuse lit by hand
  *   boss     Titan, out of the box the rocket has knocked down; the rocket itself hangs in the lamp until he stands under it
- * fortLook.js draws the room, fortModels.js has what moves in it, fortPlay.js says how that behaves.
+ * fortLook.js draws the room (its shell in fortShell.js, what lies about in fortClutter.js, the pictures in fortPaint.js, what stirs by itself in
+ * fortThings.js), fortModels.js has what moves in the mission, fortPlay.js says how that behaves.
  */
 import { playBeamHum, playSiren, _playKeyClick } from '../../audio.js';
 import { groundLevel } from '../../config.js';
