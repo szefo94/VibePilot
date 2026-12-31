@@ -288,6 +288,20 @@ const CAMP = {
 };
 export function _playCamp(kind) { counted(`camp.${kind}`); play(t => CAMP[kind](t, fxRange(0.93, 1.07))); }
 
+/** Billiards and snooker with balls of pressed straw (toybox/rooms/cuePlay.js); v: how hard, 0 … 1. Straw does not click: it thumps, dry and short, and rustles. */
+const CUE_SFX = {
+    hit(t, k, v) { burst(t, 'bandpass', 900 * k, 260, 0.9, 0.12 + 0.2 * v, 0.09); return sweep(t, 'triangle', (150 + 90 * v) * k, 58, 0.08, 0.16 + 0.2 * v, 0.17); },
+    knock(t, k, v) { burst(t, 'highpass', 2400 * k, 4200, 0.7, 0.03 + 0.07 * v, 0.05); burst(t, 'bandpass', 1250 * k, 520, 2.2, 0.05 + 0.24 * v, 0.045); return sweep(t, 'sine', 310 * k, 170, 0.04, 0.03 + 0.16 * v, 0.08); },
+    rail(t, k, v) { burst(t, 'lowpass', 700 * k, 180, 0.7, 0.04 + 0.2 * v, 0.14); return sweep(t, 'sine', 118 * k, 62, 0.09, 0.05 + 0.2 * v, 0.15); },
+    pot(t, k) { burst(t, 'bandpass', 520 * k, 180, 1, 0.2, 0.22); sweep(t + 0.06, 'sine', 190 * k, 70, 0.14, 0.24, 0.24); return chime(t + 0.1, inTune(79), 0.09, 0.4); },
+    good: t => run(t, [72, 76, 79], 0.07, 0.13, 0.4),
+    tick: t => chime(t, inTune(84), 0.08, 0.14),
+    no: t => run(t, [60, 57], 0.1, 0.12, 0.25),
+    hop(t, k) { burst(t, 'bandpass', 400 * k, 1500, 1.2, 0.1, 0.16); return sweep(t, 'triangle', 170 * k, 470 * k, 0.16, 0.1, 0.2); },
+    land(t, k) { burst(t, 'lowpass', 900 * k, 200, 0.6, 0.12, 0.1); return sweep(t, 'sine', 130 * k, 60, 0.06, 0.13, 0.12); },
+};
+export function _playCue(kind, v = 0.5) { counted(`cue.${kind}`); play(t => CUE_SFX[kind](t, fxRange(0.93, 1.07), v)); }
+
 /** The plush clinic (player/vehicles/ambulance.js, toybox/rooms/clinic*.js): Pola's siren, care pulse, medical aid stations and Baron Fever's chimes. */
 const CLINIC_SFX = {
     care: (t, k) => { sweep(t, 'triangle', 520 * k, 780 * k, 0.09, 0.14, 0.18); return sweep(t + 0.08, 'sine', 780 * k, 1040 * k, 0.12, 0.11, 0.22); },

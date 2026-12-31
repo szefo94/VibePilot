@@ -96,7 +96,7 @@ if (PLACE.skin) { const { LOOKS, wear, wearInFlight } = await import('./skins/in
 // Three weapons are plenty here: no flares, no napalm (an ammo of 0 with nothing to reload)
 for (const k of ['flare', 'napalm']) { state[`${k}MaxAmmo`] = 0; state[`${k}Ammo`] = 0; }
 
-const STORY = PARAMS.has('story') ? (await import('./story/index.js')).storyOf(PLACE) : null;
+const STORY = PARAMS.has('story') && !PLACE.versus ? (await import('./story/index.js')).storyOf(PLACE) : null;
 const WANT = PARAMS.get('draw') ?? STORY?.draw.join() ?? (PARAMS.has('seed') ? 'classic' : null);
 const DRAWN = drawStages(FROM ? { ...MAP, stages: MAP.stages.slice(FROM) } : MAP, PLACE.steps.slice(FROM), { want: WANT === null || WANT === 'classic' ? WANT : WANT.split(','), last: lastDraw(PLACE.id), hard: flight.hard }), LIST = STORY?.dress(DRAWN) ?? DRAWN;
 if (FROM) LIST[0].target -= LIST[0].way ?? 0; // (the flight there from the base before is not flown)

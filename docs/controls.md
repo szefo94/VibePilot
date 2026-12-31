@@ -144,6 +144,20 @@ The numbers are in `src/sim/nitro.js`.
 
 Left alone, the turret follows the nearest target. Near something only the mortar can reach, such as a hatch in a roof, the camera rises and the ring catches on it and turns green. On a phone the turret and the mortar snap to the target; **◎** at the top right changes to a second stick.
 
+**As a cue** in [Pressed billiards](toybox.md#pressed-billiards) and [Pressed snooker](toybox.md#pressed-snooker) the tank has no weapons, and it steps up behind the white ball by itself:
+
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `A` `D` | Left stick, left and right | Left stick, left and right | Go round the white ball |
+| `←` `→` or mouse | Right stick | Drag on the right | Aim finely |
+| `W` `S` | Left stick, up and down | Left stick, up and down | Look from lower or higher |
+| `Space` or left click | RT | **SHOT** | Hold it: the strength swings. Let go: the shot. Another action key takes it back |
+| `R` or right click | LT | **SPIN** | None, top or back |
+| `Q` | LB | **ADVICE** | A good shot for this moment, three in a game |
+| `E` | RB | **RULES** | The card with the rules |
+
+When the white is in your hand, the driving keys move it and `Space` puts it down. While Kostek plays you may drive about, or hold `Space` to hurry him.
+
 ### Helicopter
 
 **Where:** [Christmas Eve](toybox.md#christmas-eve) · [The brick restaurant](toybox.md#the-brick-restaurant) · [The church fair](toybox.md#the-church-fair)
