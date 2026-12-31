@@ -243,7 +243,7 @@ In the last stage `Space` can also switch the sand on and off, which makes the b
 
 ### Hovercraft
 
-**Where:** [The frozen pond](toybox.md#the-frozen-pond)
+**Where:** [The frozen pond](toybox.md#the-frozen-pond) · [Hovercraft hockey](toybox.md#hovercraft-hockey)
 
 | Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
 |---|---|---|---|
@@ -253,6 +253,17 @@ In the last stage `Space` can also switch the sand on and off, which makes the b
 | `Q` | LB | **TURBO** | Turbo: a short burst of speed |
 
 It glides on after you let go.
+
+**In a match** of [Hovercraft hockey](toybox.md#hovercraft-hockey) he has a bumper for the puck:
+
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick; right stick turns | Left stick | Drive and turn. He glides on, so brake early |
+| `←` `→` | Left stick | Right stick | Lean over: slip sideways |
+| `Space` or left click | RT | **SHOT** | Kicks the puck where your nose points (at the goal or to Iskra), or shoves a rival. Ready again after about 1 s |
+| `R` or right click | LT | **BLOW** | One gust of 0.7 s behind you: blows away the puck and the rivals. Ready again after 3.5 s |
+| `Q` | LB | **TURBO** | A burst of speed for 1.3 s. Ready again after 5.5 s |
+| `E` | RB | **CAMERA** | Look ahead, or always at the puck |
 
 ### Fire engine
 

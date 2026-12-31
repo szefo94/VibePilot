@@ -91,7 +91,7 @@ export const touchDrive = { forward: 0, turn: 0, strafe: 0, lift: 0, aimX: 0, ai
 /** How the tank's turret and mortar are aimed with thumbs, one of TANK_AIMS; null in anything else, and while a pad or keys are used. */
 export const touchAim = () => (enabled && vehicle()?.id === 'tank' && inputMode().kind === 'touch' ? settings.tankAim : null);
 const onStick = v => v?.id === 'tank' && settings.tankAim === 'stick';
-const layoutName = v => (onStick(v) ? 'tankStick' : v ? v.id : overlay);
+const layoutName = v => (onStick(v) ? 'tankStick' : v ? v.layout ?? v.id : overlay);
 
 const WHEEL_TRAVEL = 56;      // px — knob travel from the centre, at button size 1
 const WHEEL = 150;            // px — a full wheel (style.css .tc-wheel); a smaller stick's knob travels less
