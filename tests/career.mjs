@@ -3,6 +3,9 @@
 // and of the control choices the save carries (src/controls/schema.js) with the input shaping (assist.js).
 //   npm run test:sim   (runs after tests/sim-headless.mjs)
 import * as K from '../src/career/catalog.js';
+import * as G from '../src/career/garage.js';
+import { BRIEFS } from '../src/toybox/briefs.js';
+import { PLACES } from '../src/toybox/catalog.js';
 import * as S from '../src/career/save.js';
 import * as M from '../src/career/medals.js';
 import * as C from '../src/controls/schema.js';
@@ -46,7 +49,7 @@ guard('cosmeticsUnlockEveryRank', () => {
     for (let r = 2; r <= 20; r++) every &&= ranks.has(r);
     const unique = Object.values(K.COSMETICS).every(list => new Set(list.map(i => i.id)).size === list.length);
     const defaults = Object.entries(K.DEFAULT_COSMETICS).every(([kind, id]) => K.COSMETICS[kind].some(i => i.id === id && i.unlock === 1));
-    check('cosmeticsUnlockEveryRank', unlockable.length === 22 && every && unique && defaults, { unlockable: unlockable.length });
+    check('cosmeticsUnlockEveryRank', unlockable.length === 29 && every && unique && defaults, { unlockable: unlockable.length });
 });
 guard('cleanPilotClamps', () => {
     const a = K.cleanPilot({ rank: 99, paint: 'gold_leaf', title: '<b>x' });
@@ -56,6 +59,18 @@ guard('cleanPilotClamps', () => {
         && b.rank === 1 && JSON.stringify(b) === JSON.stringify({ rank: 1, ...K.DEFAULT_COSMETICS })
         && c.paint === 'factory' && c.trail === 'contrail' && !('extra' in c);
     check('cleanPilotClamps', ok, { a, b, c });
+});
+guard('starsOpenLooks', () => { // the Toybox counts as much as the islands: by rank or by stars, whichever comes first
+    const all = Object.values(K.COSMETICS).flat(), last = Math.max(...all.map(i => K.starsFor(i.unlock)));
+    const a = K.cleanPilot({ rank: 1, stars: 45, paint: 'navy', decal: 'skull' }), b = K.cleanPilot({ rank: 1, stars: 44, paint: 'navy' }), c = K.cleanPilot({ rank: 10, paint: 'navy', stars: '900' });
+    const ok = last <= PLACES.length * 3 && a.paint === 'navy' && a.decal === 'none' && a.stars === 45 && b.paint === 'factory' && c.paint === 'navy' && !('stars' in c);
+    check('starsOpenLooks', ok, { last, a, b, c });
+});
+guard('garageList', () => { // every machine something is flown or driven in, and nothing else; three extras each, all of them models that exist
+    const rides = [...new Set(Object.values(BRIEFS).flatMap(b => b.rides))].sort(), ids = G.GARAGE.map(m => m.id).sort();
+    const extras = G.GARAGE.every(m => m.extras.length === 3 && new Set(m.extras.map(e => e.id)).size === 3 && m.extras.every(e => e.at.length === 3 && e.s > 0));
+    const colours = G.GARAGE.every(m => m.id === 'jet' || (m.body.length && m.trim.length));
+    check('garageList', ids.join() === [...new Set([...rides, 'jet'])].sort().join() && ids.length === 25 && extras && colours, { rides, ids });
 });
 guard('medalsCount', () => {
     const ids = K.MEDALS.map(m => m.id);
@@ -370,6 +385,14 @@ const customControls = () => C.mergeControls(C.defaultControls(), {
 });
 const withControls = () => ({ ...sample(), controls: customControls() });
 
+guard('garageRecord', () => { // looks of the machines: cleaned, merged, carried by the export code
+    const open = { v: 1, xp: 0, garage: { stars: 45, looks: { tank: { paint: 'navy', decal: 'paw', extra: 'crown' }, wyvern: { paint: 'mint', decal: 'paw' }, jet: { paint: 'navy', extra: 'duck' }, ufo: { paint: 'navy' }, boat: { paint: 'gold_leaf', decal: 'none', extra: 'nothing' }, sub: 'x' } } };
+    const r = S.sanitize(open), looks = r.garage.looks;
+    const clean = same(looks, { jet: { extra: 'duck' }, tank: { paint: 'navy', decal: 'paw', extra: 'crown' }, wyvern: { paint: 'mint' } });
+    const next = S.applyDelta(r, { garage: { stars: 12, looks: { tank: {}, heli: { extra: 'star' } } } }).garage;
+    const back = S.decodeCode(S.exportCode(r)), junk = S.sanitize({ v: 1, garage: 'x' }).garage;
+    check('garageRecord', clean && next.stars === 45 && !next.looks.tank && next.looks.heli.extra === 'star' && back.ok && same(back.record.garage, r.garage) && same(junk, { stars: 0, looks: {} }), { looks, next });
+});
 guard('controlsDefaults', () => {
     const def = C.defaultControls();
     const allCodes = C.ACTIONS.flatMap(a => C.DEFAULT_BINDINGS[a]);

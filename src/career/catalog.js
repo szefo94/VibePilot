@@ -5,8 +5,10 @@
  *   RANKS                       20 frozen { rank, name, xp } entries: xp = total career XP to reach that rank
  *   rankForXp(xp) · rankInfo(xp)  rank 1..20 for a lifetime XP total, and the progress toward the next one
  *   COSMETICS · DEFAULT_COSMETICS  paint / decal / title / trail lists ({ id, name, unlock } + kind data), the defaults
- *   cleanCosmetics(c, rank)     a cosmetic choice with every unknown or locked id put back to the default
- *   cleanPilot(p)               { rank, paint, decal, title, trail } from untrusted input (server validation)
+ *   starsFor(rank)              the Toybox stars that open what a rank opens: islands and Toybox count alike, whichever comes first
+ *   unlocked(item, rank, stars) is it open to this pilot?
+ *   cleanCosmetics(c, rank, stars)  a cosmetic choice with every unknown or locked id put back to the default
+ *   cleanPilot(p)               { rank, paint, decal, title, trail } and, where there are any, stars, from untrusted input (server validation)
  *   MEDALS                      combat medals { id, name, desc, xp, max } (max = per match)
  *   MP_BONUS · WIN_BONUS · DRAW_BONUS · NEMESIS_BONUS_XP   career XP multipliers and bonuses (D-02, D-03, D-16, D-14)
  *   ACE_CALLSIGNS               the 7 single-player ace callsigns, in entities/rival.js order
@@ -53,7 +55,7 @@ export function rankInfo(xp) {
     };
 }
 
-// --- Cosmetics (D-05): every rank 2..20 unlocks at least one item ---
+// --- Cosmetics (D-05): every rank 2..20 unlocks at least one item. Paints and decals are for every machine (career/garage.js) ---
 const item = (id, name, unlock, extra = {}) => Object.freeze({ id, name, unlock, ...extra });
 /** A paint: [body, trim, accent, dark] (entities/fighterModel.js). The factory one: white, grey, blue, near-black. */
 export const FACTORY_PALETTE = Object.freeze([0xb3bbc4, 0x8f99a4, 0x1f4fa0, 0x2a3038]);
@@ -61,19 +63,26 @@ export const COSMETICS = Object.freeze({
     paint: Object.freeze([
         item('factory', 'Factory', 1, { palette: FACTORY_PALETTE }),
         item('olive', 'Olive Drab', 2, { palette: Object.freeze([0x6b7340, 0x4f5530, 0xc9b458, 0x2b2e1c]) }),
+        item('mint', 'Mint', 3, { palette: Object.freeze([0x7fd6b8, 0x56a88e, 0xf4f0e2, 0x24443c]) }),
         item('desert', 'Desert Sand', 5, { palette: Object.freeze([0xd2b48c, 0xb08f62, 0x7a4b24, 0x3b2f22]) }),
+        item('bubblegum', 'Bubblegum', 6, { palette: Object.freeze([0xf48fb4, 0xd06a92, 0x59c3e8, 0x4a2438]) }),
         item('arctic', 'Arctic', 8, { palette: Object.freeze([0xf2f5f8, 0xb8c4cf, 0x3a7bd5, 0x2c3440]) }),
+        item('tangerine', 'Tangerine', 9, { palette: Object.freeze([0xf5822a, 0xc4601a, 0xfff0d2, 0x3a2414]) }),
         item('navy', 'Navy', 10, { palette: Object.freeze([0x23395b, 0x1a2b45, 0xd9d9d9, 0x0f1724]) }),
         item('crimson', 'Crimson', 12, { palette: Object.freeze([0x9e1b1b, 0x6e1212, 0xf2c14e, 0x2a0d0d]) }),
+        item('tin_soldier', 'Tin Soldier', 14, { palette: Object.freeze([0x2d55b8, 0x1f3c86, 0xe03a2c, 0x14203f]) }),
         item('midnight', 'Midnight', 15, { palette: Object.freeze([0x1c1f2a, 0x2b3040, 0x6a5acd, 0x0a0b10]) }),
         item('gold_leaf', 'Gold Leaf', 18, { palette: Object.freeze([0xd4af37, 0xa8862a, 0x1a1a1a, 0x3a2e0f]) }),
     ]),
     decal: Object.freeze([
         item('none', 'None', 1),
         item('roundel', 'Roundel', 3),
+        item('paw', 'Paw', 4),
         item('star', 'Star', 6),
+        item('heart', 'Heart', 7),
         item('lightning', 'Lightning', 9),
         item('shark_mouth', 'Shark Mouth', 11),
+        item('smile', 'Smile', 13),
         item('skull', 'Skull', 14),
         item('eagle', 'Eagle', 19),
     ]),
@@ -99,22 +108,28 @@ export const DEFAULT_COSMETICS = Object.freeze({ paint: 'factory', decal: 'none'
 
 const clampRank = r => (Number.isFinite(r) ? Math.min(MAX_RANK, Math.max(1, Math.floor(r))) : 1);
 
-/** Each kind → the chosen id when it exists and is unlocked at `rank`, else the default. */
-export function cleanCosmetics(c, rank) {
-    const r = clampRank(rank), out = {};
+const STARS_A_RANK = 5, MAX_STARS = 999;
+export const starsFor = rank => (rank - 1) * STARS_A_RANK;
+export const clampStars = n => (typeof n === 'number' && Number.isFinite(n) ? Math.min(MAX_STARS, Math.max(0, Math.floor(n))) : 0);
+export const unlocked = (it, rank, stars = 0) => it.unlock <= clampRank(rank) || clampStars(stars) >= starsFor(it.unlock);
+
+/** Each kind → the chosen id when it exists and is unlocked at `rank` or with so many Toybox stars, else the default. */
+export function cleanCosmetics(c, rank, stars = 0) {
+    const out = {};
     for (const [kind, def] of Object.entries(DEFAULT_COSMETICS)) {
         const id = c && typeof c === 'object' ? c[kind] : undefined;
         const found = typeof id === 'string' && COSMETICS[kind].find(i => i.id === id);
-        out[kind] = found && found.unlock <= r ? id : def;
+        out[kind] = found && unlocked(found, rank, stars) ? id : def;
     }
     return out;
 }
 
-/** A pilot's public look from untrusted input: reads only rank, paint, decal, title and trail. */
+/** A pilot's public look from untrusted input: reads only rank, stars, paint, decal, title and trail. */
 export function cleanPilot(p) {
     const src = p && typeof p === 'object' ? p : {};
     const rank = clampRank(typeof src.rank === 'number' ? src.rank : NaN);
-    return { rank, ...cleanCosmetics({ paint: src.paint, decal: src.decal, title: src.title, trail: src.trail }, rank) };
+    const stars = clampStars(src.stars), look = cleanCosmetics({ paint: src.paint, decal: src.decal, title: src.title, trail: src.trail }, rank, stars);
+    return stars ? { rank, ...look, stars } : { rank, ...look };
 }
 
 // --- Medals (D-12): combat only; max = how many one match can award ---

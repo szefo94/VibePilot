@@ -16,6 +16,7 @@
  *     onDig(x, z, volume), onTip(x, z, volume)     told where she has dug or tipped out
  *     busy         the bucket is at work: { kind, x, z, t, len }, else null
  *     blocks       [{ x, z, r }] what she cannot drive through besides the solids
+ *     quiet        true: nobody here minds her horn, so the key list does not name it
  *     toss(x, z, frames)     through the air to there · spill(): half of what is in the bucket falls out · shove(dx, dz), clear()
  *   aimAt({ x, z })          the co-pilot's hand on the arm (player/copilot/steer.js) · aimed(x, z): how far off the bucket is
  */
@@ -32,7 +33,7 @@ import { plane } from '../plane.js';
 import { keepOut, newRide, roll } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, HONK = 40, TURBO_FOR = 2.5 * TARGET_FPS, SEAT = { close: 0.82, normal: 1, far: 1.28 }, POINTS = [[0, 15, 19], [0, -15, 19]], EYE = { back: 172, up: 176, ahead: 66 };
-export const GEAR = Object.freeze({ speed: 2.15, back: 1.8, ease: 0.09, brake: 0.16, round: 32, creep: 0.034 });
+export const GEAR = Object.freeze({ speed: 2.15, back: 1.8, ease: 0.09, brake: 0.16, round: 32, pivot: 0.034 });
 /** Her bucket: half as wide and half as long as its cut, how deep one goes, and what it holds. How fast cab and arm follow the co-pilot. */
 export const BUCKET = Object.freeze({ half: 22, long: 27, deep: 18, full: 36000, least: 2600 }), HAND = Object.freeze({ turn: 0.075, out: 2.6 });
 const LASTS = { dig: 34, tip: 24, scrape: 30, grab: 24, fit: 26 }, HITS = { dig: 15, tip: 9, scrape: 14, grab: 12, fit: 13 }, QUEUE = 14; // frames; HITS: when it happens; QUEUE: so long before its end a press is kept
@@ -40,12 +41,12 @@ const EARTH = [0.43, 0.29, 0.17], SMOKE = [0.25, 0.25, 0.27], DIG = 0xffe27a, TI
 const near = (a, b, k, dt) => a + (b - a) * (1 - Math.pow(1 - k, dt)), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), step = (a, b, most) => a + clamp(b - a, -most, most);
 
 export const rig = {
-    t: newRide(), field: null, base: 0, cab: 0, reach: 84, at: { x: 0, z: 0 }, load: 0, bone: null, find: null, onDig: null, onTip: null, onHorn: null, busy: null, blocks: [], air: null, hits: 0,
+    t: newRide(), field: null, base: 0, cab: 0, reach: 84, at: { x: 0, z: 0 }, load: 0, bone: null, find: null, onDig: null, onTip: null, onHorn: null, busy: null, blocks: [], air: null, hits: 0, quiet: false,
     ground: (x, z) => (rig.field ? F - rig.base + rig.field.height(x, z) : F),
     toss(x, z, frames = 44) { if (rig.air) return; rig.air = { from: [rig.t.x, rig.t.z], to: [x, z], t: 0, frames }; rig.t.v = 0; rig.busy = null; addShake(0.35); },
     spill() { if (rig.load > 0 && rig.field) { rig.field.add(rig.at.x, rig.at.z, rig.load * 0.5 * BUCKET.full, 24); rig.load *= 0.5; if (rig.load < 0.2) rig.load = 0; } },
     shove(dx, dz) { rig.t.px += dx; rig.t.pz += dz; addShake(0.25); },
-    clear() { rig.onHorn = rig.find = rig.onDig = rig.onTip = null; rig.blocks.length = 0; },
+    clear() { rig.onHorn = rig.find = rig.onDig = rig.onTip = null; rig.blocks.length = 0; rig.quiet = false; },
 };
 
 function excavator() {
@@ -139,8 +140,8 @@ function excavator() {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' },
-        keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Turn the cab, bucket out and in'], ['fire', 'Dig; with a full bucket: tip it out'], ['missile', 'Horn: the Gypsosaur, once he runs, comes charging at it'], ['flares', 'Turbo: a short burst of speed']],
-        touchHint: ['Stick: drive and turn', 'BUCKET: dig, or tip it out', 'HORN: the Gypsosaur comes charging at it', 'Drag on the right: where the bucket goes'],
+        get keys() { return [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Turn the cab, bucket out and in'], ['fire', 'Dig; with a full bucket: tip it out'], ...(rig.quiet ? [] : [['missile', 'Horn: the Gypsosaur, once he runs, comes charging at it']]), ['flares', 'Turbo: a short burst of speed']]; },
+        get touchHint() { return ['Stick: drive and turn', 'BUCKET: dig, or tip it out', ...(rig.quiet ? [] : ['HORN: the Gypsosaur comes charging at it']), 'Drag on the right: where the bucket goes']; },
         labels: { shoot: 'BUCKET', missile: 'HORN', flare: 'TURBO' },
         sound: { wave: 'sawtooth', hz: [32, 58], cut: [180, 600], beat: [9, 19], depth: 0.75, gain: [0.024, 0.05] }, debris: [0x1f9c98, 0x2a2e35, 0xf6b52a, 0xaeb8c2, 0xfff3dc, 0x26282b],
     };

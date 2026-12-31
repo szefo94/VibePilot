@@ -1,12 +1,13 @@
 # The Toybox
 
-Thirty-eight short missions in places from childhood, seen from a toy's height. A place takes about five minutes, has two to four stages (the raid has nine) and usually ends with a boss that fights in phases. Each is meant to be easy to finish and hard to finish with three stars.
+Forty short missions in places from childhood, seen from a toy's height. A place takes about five minutes, has two to four stages (the raid has nine) and usually ends with a boss that fights in phases. Each is meant to be easy to finish and hard to finish with three stars.
 
 - [Stars and time](#stars-and-time)
 - [Every flight is a little different](#every-flight-is-a-little-different)
 - [The places](#the-places)
 - [Every place, stage by stage](#every-place-stage-by-stage)
 - [The story: The Broken Lullaby](#the-story-the-broken-lullaby)
+- [Hardmode](#hardmode)
 - [Help for beginners and children](#help-for-beginners-and-children)
 - [Adding a place](#adding-a-place)
 
@@ -14,7 +15,7 @@ Thirty-eight short missions in places from childhood, seen from a toy's height. 
 
 ## Stars and time
 
-Every mission is worth up to 100 points, and the points become stars: 3 × 38 = 114 in all.
+Every mission is worth up to 100 points, and the points become stars: 3 × 40 = 120 in all.
 
 | Stars | What it takes |
 |---|---|
@@ -22,10 +23,12 @@ Every mission is worth up to 100 points, and the points become stars: 3 × 38 = 
 | ★★ | 60 points |
 | ★★★ | 85 points |
 
+- **Between two tasks** there are three quiet seconds: the clock stands still, nothing hurts, and the screen says what comes next.
 - **Time** counts most. Each place has a target time; up to it the pay is full, after it the pay falls.
 - **A cap on slow flights:** after 5 minutes two stars are the most you can get, after 7 minutes one. The caps move back when extra tasks were drawn.
 - **A crash** costs 4 points, **losing a stage** 6. A lost stage starts again; the mission does not end.
 - **Three hidden toys** in every place give 4 points each.
+- **The record** of a place is the flight with the most points, and of two with the same points the quicker one. Its points and time are in the corner of the place's card in the menu.
 
 ## Every flight is a little different
 
@@ -46,7 +49,7 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | 🎮 [Gamer's bedroom](#gamers-bedroom) | Jet | Easy | 3 |
 | 🛁 [Bathroom](#bathroom) | Jet | Medium | 3 |
 | 🦇 [Stormy attic](#stormy-attic) | Jet | Medium | 3 |
-| 🔧 [Grandpa's workshop](#grandpas-workshop) | Jet | Medium | 3 |
+| 🔧 [Grandpa's workshop](#grandpas-workshop) | Jet | Medium | 5 |
 | 🍲 [Grandma's kitchen](#grandmas-kitchen) | Jet | Medium | 3 |
 | 🍪 [Grandma's pastry board](#grandmas-pastry-board) | Road roller | Hard | 3 |
 | 🌳 [The tree house](#the-tree-house) | Jet | Medium | 3 |
@@ -56,10 +59,12 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | 🪐 [The planetarium](#the-planetarium) | Plastic shuttle | Medium | 3 |
 | 🪖 [The road rug](#the-road-rug) | Tank | Hard | 3 |
 | 🚜 [Grandpa's field](#grandpas-field) | Tractor, Combine harvester, Loader | Medium | 4 |
+| 🔥 [The field at noon](#the-field-at-noon) | Combine harvester, Tractor, Excavator, Fire engine | Hard | 4 |
 | 🚂 [The cellar railway](#the-cellar-railway) | Train | Hard | 3 |
 | ❄️ [The snowed-in estate](#the-snowed-in-estate) | Snow plough | Hard | 3 |
 | 🐟 [The frozen pond](#the-frozen-pond) | Hovercraft | Hard | 3 |
 | 🚒 [The scout camp](#the-scout-camp) | Fire engine | Medium | 3 |
+| 🚑 [The plush clinic](#the-plush-clinic) | Ambulance | Medium | 3 |
 | 🧲 [The scrapyard](#the-scrapyard) | Magnet crane | Hard | 3 |
 | 🎂 [The birthday table](#the-birthday-table) | Squad with a catapult | Hard | 3 |
 | 🚛 [The tenement yard](#the-tenement-yard) | Garbage truck | Medium | 3 |
@@ -79,7 +84,7 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | 🐉 [The siege of Whitebell](#the-siege-of-whitebell) | Wyvern | Hard | 3 |
 | 🌳 [The raid under the World Tree](#the-raid-under-the-world-tree) | Gryphon | Hard | 9 |
 
-**Stages that can be lost:** the castles in the sandbox and the restaurant, the well in the desert, the tents of the scout camp, the wall on the birthday table, and the camps of the raid. If they fall, the stage starts again.
+**Stages that can be lost:** the castles in the sandbox and the restaurant, the well in the desert, the tents of the scout camp, the clinic tent in the plush clinic, the wall on the birthday table, the first three stages of the field at noon, and the camps of the raid. If they fall, the stage starts again.
 
 **The raid** can begin at any of its three camps, chosen in the start menu.
 
@@ -111,12 +116,12 @@ By tank you hold a sand castle and build turrets round it, then you take the pla
 **You steer:** [Tank](controls.md#tank), [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Hard · **Against:** A wind-up convoy and tin soldiers, then the toy digger or the mole · **Opens with** `?toybox=sandbox`
 
 1. **Stop the wind-up convoy** *(tank)*. The convoy is carrying off your seashells and the digger's fuel. Follow the trucks by tank and destroy them all.
-2. **Hold the sand castle** *(tank)*. The tin soldiers want to take the castle. Shoot them and build turrets. If they pull your flag down, you lose.
+2. **Hold the sand castle** *(tank)*. The flagpole is the aerial that calls your plane. Shoot the tin soldiers and build turrets until the call has got through and the plane is there: they cut it off when they pull at your flag, and if it comes down, you lose.
 3. **Beat the digger** *(jet)*. The digger has broken through the castle wall, but it is running out of fuel. Fly up to it and shoot its tracks off.
 
 - *Extra task, drawn in some flights:* Fill the buckets from the air · Bowl the skittles over · Water the sunflowers
 - *May take the place of a stage:* Drive out the mole
-- *Good to know:* Drive onto a price tag to build a turret with the shells you have collected. The castle can be lost: then the stage starts again.
+- *Good to know:* Drive onto a price tag to build a turret with the shells you have collected. A dashed circle in the turret's colour shows how far it reaches. The castle can be lost: then the stage starts again.
 
 ### Village playground
 
@@ -170,15 +175,17 @@ A dark attic in a thunderstorm. Bring the light back: in the dark nothing hurts 
 
 ### Grandpa's workshop
 
-A chain of machines: the battery wakes the crane, the crane helps the train, and the train wakes somebody else.
+A chain of machines: the fuses bring the power back, the power charges a battery, the train takes it to the crane, and the crane gets at whoever hides on the bench.
 
 **You steer:** [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Medium · **Against:** Screw drones and the Driller in his steel shell · **Opens with** `?toybox=workshop`
 
-1. **Charge the crane's battery**. The crane needs its battery, and the battery needs power. Shoot the big switch on the wall, and then guard the battery while it charges.
-2. **See the train home**. A train brings the battery to the crane, but all three points are set wrong. Shoot each red signal before the train gets there.
-3. **Stop the Driller**. The robot's shell is steel, and shots bounce off. The red battery at its foot is not: shoot it.
+1. **Put the fuses back**. The screw drones have unscrewed the three fuses. Carry them one by one to the fuse box beside the big switch; shoot the drones that sit on it.
+2. **Charge the crane's battery**. The crane needs its battery, and the battery needs power. Shoot the big switch on the wall, and then guard the battery while it charges.
+3. **See the train home**. A train brings the battery to the crane, but all three points are set wrong. Shoot each red signal before the train gets there.
+4. **Clear the Driller's barricade**. He hides behind two weights and a steel plate. The crane's magnet follows you: fly over each piece to lift it, and then over the blue barrel to drop it in.
+5. **Stop the Driller**. The robot's shell is steel, and shots bounce off. The red battery at its foot is not: shoot it.
 
-- *Extra task, drawn in some flights:* Put the spanners away · Run the tin beetle down · Shoot down the paint tins
+- *May take the place of the first stage:* Put the spanners away · Run the tin beetle down · Shoot down the paint tins
 
 ### Grandma's kitchen
 
@@ -211,7 +218,7 @@ A fort in the branches to defend: ladder up, bell rung, and three stolen treasur
 
 1. **Pull up the ladder**. The ants climb up the rope ladder. Wind it up: shoot the crank of the winch, or fly through it, three times.
 2. **Ring them in**. Ring the bell, and a shutter opens. Shoot down whatever flies in through it. There are three waves.
-3. **Rob the Magpie**. The magpie has stolen three of your treasures. Shoot at her until she drops one, and take it to the shelf: there it will help you.
+3. **Rob the Magpie**. The magpie is afraid of the dark, so she carries everything that shines off to her nest: three of your treasures, too. Shoot at her until she drops one, and take it to the shelf. There it will help you.
 
 - *Extra task, drawn in some flights:* Shoot down the tins · Catch the apples · Light the lanterns
 
@@ -289,6 +296,19 @@ A calm day on grandpa's farm, with no guns at all: plough, bring in the wheat, p
 
 - *Good to know:* In the last stage you change from the combine to the tractor and then to the loader.
 
+### The field at noon
+
+The wheat is on fire, and there are no guns. Take away what the fire feeds on: with a mown and ploughed belt, with a ditch full of water, and with wet straw. The first three stages can be lost.
+
+**You steer:** [Combine harvester](controls.md#tractor-combine-and-loader), [Tractor](controls.md#tractor-combine-and-loader), [Excavator](controls.md#excavator), [Fire engine](controls.md#fire-engine) · **Level:** Hard · **Against:** Fire in the wheat, then Lady Midday · **Opens with** `?toybox=wheat`
+
+1. **Cut a belt across the wheat** *(combine harvester, then tractor)*. Fire needs something to burn. Mow a belt right across the field, then plough one strip through the stubble from end to end. The horn of the combine sends the quails out of the wheat.
+2. **Lead water down the old ditch** *(excavator)*. No plough gets through the stony meadow. Dig the ditch free at the five places where it has silted up, and the water from the pond will run through and hold the fire.
+3. **Save the thatched roof** *(fire engine)*. Six gusts carry burning straw over the belt, to the wheat and to the barn. Red rings show where it lands, and wet straw does not catch. The tank fills at the ditch you have dug.
+4. **Give Lady Midday her due** *(fire engine, then combine harvester)*. Push her whirlwind into the ditch with water, three times. Then there are four of her: only the real one has a shadow, and she has to be found three times. Last, mow the green corner round the last sheaf and leave the sheaf standing.
+
+- *Good to know:* A lost stage begins again by itself, and what has been mown, ploughed and dug stays so. The third stage is lost when the barn burns down or less than 40% of the wheat is left.
+
 ### The cellar railway
 
 Grandpa's model railway in the cellar, and no guns: gas, brake, and points to throw behind you. The Late One has been behind time for years.
@@ -332,6 +352,40 @@ A scout camp by the lake. Everybody is asleep, and the campfire has got up. No g
 3. **Calm the Bonfiend**. Nobody put the campfire out, so it got up and went looking for wood. Wet the woodpile that it runs to, for wet wood makes it shrink.
 
 - *Good to know:* The tents can be lost: then the stage starts again.
+
+### The plush clinic
+
+A winter cold has swept through the nursery, and there are no guns: drive an ambulance over a patchwork quilt, put up aid stations along the bandages the germs come by, and cure Baron Fever.
+
+![Pola the ambulance on the quilt in the plush clinic](img/clinic.jpg)
+
+**You steer:** [Ambulance](controls.md#ambulance) · **Level:** Medium · **Against:** Six kinds of germs, then Baron Fever, shivering at 41 degrees · **Opens with** `?toybox=clinic`
+
+1. **Rescue the four plushies**. Four plush toys have caught a cold around the nursery. Drive up to each and press `Space` (`CARE`) to load up to two at a time and take them to the clinic tent. Each one brings a few supplies for the next stage.
+2. **Guard the clinic**. Five waves of germs come from the door, the window and the tissues, along a net of bandages with crossings, and no two waves come the same way. Arrows on the bandages show the roads of the next wave. Drive onto a price tag to put up an aid station; its dashed circle shows how far it reaches, before you buy it too. Drive onto a lever plate to turn a barrier, which sends the germs round the other way.
+3. **Cure Baron Fever**. He cannot be attacked. Drive onto the care pads in the right order and press each pad's key. The first three are shown; after that the order is played once and has to be remembered. He sneezes germs onto the pads: soothe a germ with `Space` before the pad works. The cure is done at 36.6°C.
+
+![Aid stations, barriers and germs on the quilt](img/clinic-ward.jpg)
+
+| Aid station | Price | What it does | Good place |
+|---|---|---|---|
+| 🟠 Teapot | 30 | Splashes a group and leaves a warm puddle | A crossing |
+| 🟢 Pot of mint | 25 | Slows everything within reach | A long stretch that other stations see |
+| 🟣 Bell | 40 | A note that jumps from germ to germ | The middle, between several roads |
+| 🔴 Plaster roll | 45 | Goes through everything in a line, and far | The end of a straight road |
+
+| Germ | Its habit |
+|---|---|
+| Sneezer | None, but they come in numbers |
+| Sniffle | Fast, and slips under a closed barrier |
+| Bubble | The bubble takes four hits before the germ feels anything |
+| Cougher | Silences the nearest station for a while; the bell works best on it |
+| Fever | Hardly minds tea; mint works best on it |
+| King Flu | Very strong, and leaves four sniffles behind |
+
+![Baron Fever and his care pads](img/clinic-boss.jpg)
+
+- *Good to know:* Every station has three levels. Stations run out of medicine: press `R` (`PULSE`) near one to fill it up. `Q` (`SIREN`) sends germs back a little. A tin of supplies appears on the quilt now and then. The clinic can catch a cold in stage 2: then only this stage starts again. A mistake at Baron Fever's starts the current order again, and shows the next pad.
 
 ### The scrapyard
 
@@ -474,7 +528,7 @@ Deliver coffee, then defend the sugar castle with turrets. The castle can be los
 3. **Hold the castle against the ants** *(tank)*. Ants have smelt the sugar and are marching on the castle. Build turrets and shoot. If they get in, the castle is lost.
 4. **Stop the Barista** *(tank)*. The ants have turned the espresso machine into a walking robot. Shoot at the glowing valves on its knees before it reaches the castle.
 
-- *Good to know:* Helicopter in the first stage; `E` lets go of the tray. With the tank, drive onto a price tag to build a turret with the sugar you have collected. The fight against the Barista begins in the tank and ends in the jet.
+- *Good to know:* A dashed circle in the turret's colour shows how far it reaches. Helicopter in the first stage; `E` lets go of the tray. With the tank, drive onto a price tag to build a turret with the sugar you have collected. The fight against the Barista begins in the tank and ends in the jet.
 
 ### The toy shop at night
 
@@ -563,12 +617,142 @@ Ride a gryphon beside three camps in one long valley, wave after wave, up to the
 
 The story leads through the places in four parts. A music box has been broken and its melody has gone missing; you look for its eleven pieces, from the attic bedroom to Christmas Eve.
 
-- **Fourteen main chapters** make the way to the end; **twenty-four side chapters** can be flown when you like.
+- **Fourteen main chapters** make the way to the end; **twenty-six side chapters** can be flown when you like.
 - After its boss a chapter goes on: you may look around for a **hidden way** to the next place.
 - Guests met on the way come to the last supper.
 - Progress is saved in the browser. A single place flown from the menu keeps its own mission and boss, without the story.
 
 The route is `src/toybox/story/route.js`.
+
+## Hardmode
+
+Hardmode turns the fight with a boss into a duel. You choose it in the start menu, beside the mission: **Boss fights: Normal / Hardmode**. Normal is the default. Hardmode is off while the game is set for kids, and while the co-pilot is on. If you call the co-pilot during a flight, the duel ends and the flight counts as a normal one.
+
+The 13 machine missions have no hardmode, because nobody shoots there: the pastry board, Grandpa's field, the field at noon, the cellar railway, the snowed-in estate, the frozen pond, the scout camp, the plush clinic, the scrapyard, the birthday table, the tenement yard, the block corner and the dig behind the shed. The cat on Christmas Eve has no duel either, so Hardmode draws General Nut.
+
+### Rounds
+
+The boss rests, strikes a combo of blows, and is then out of breath for about 2 seconds. After that he rests again. Each boss has his own combos. They come in the same order every time, so you can learn them. Every new phase of the fight has new combos.
+
+### The five blows
+
+Each blow is announced. First it follows you. Then it flashes and stands still, and only now does a dodge count. A line under the boss's health bar tells you what to do.
+
+| Blow | Colour | What it does | Your answer |
+|---|---|---|---|
+| Lance | Orange | A line aimed at you | Move aside |
+| Fan | Orange | Three lines | Move a little aside, not far |
+| Marks | Violet | Three balls on your way, one after the other | Change course |
+| Wave | Blue | A ring runs out from him at your height | Fly over it or under it. On the ground, drive through its gap |
+| Nova | Gold | A ball swells around him | Get away from him, or get behind something |
+
+Furniture stops every blow except the marks.
+
+### Poise, stagger and parry
+
+A second bar under his health shows his poise.
+
+- **Quick shots** make cracks in it. They take little poise themselves.
+- **A heavy hit** (a missile, a bomb, a mortar shell and the like) breaks along the cracks and empties them. Napalm counts as a quick shot.
+- **A dodge** takes some of his poise. A blow that hits you gives some back and halves the cracks.
+- **Cracks fade** after 4 seconds without quick shots. Poise comes back after 7 seconds without hits.
+- **Stagger:** with no poise left he drops his blow and stands open for about 4 seconds. Then his poise is full again.
+- **Parry:** when the cracks reach a little over half of the bar, a heavy hit while a blow stands still staggers him at once.
+
+What your hits do to him depends on what he is doing:
+
+| He is | Damage |
+|---|---|
+| Resting or striking | 50% |
+| Out of breath | 150% |
+| Staggered | 220% |
+
+In a phase that is work and not a fight, such as carrying a key, there is no poise bar and he does not slow down.
+
+### His strength
+
+In Hardmode a boss has up to four times his usual strength, so the fight usually lasts one and a half to four times as long. The number shown on his bar is the real one.
+
+### What he does with the room
+
+Every boss also does two things with the place he is in. You meet the first in the first phase and the second in the second phase. Then they take turns, one after every two combos. The line under his health bar says what is happening and what to do.
+
+| Kind | What happens | How to get out of it | From the game |
+|---|---|---|---|
+| Cover | A blast fills the whole room | Get behind something solid. Green rings show where | The cymbal monkey: hide behind the bunk bed or the desk |
+| Sweep | Two beams turn about a thing in the room, at your height | Fly over or under them, or keep something solid in between | Jack-in-the-Box: the ceiling lamp swings round |
+| Pull | Everything is drawn to one point | Fly away from it | The robot vacuum sucks in everything |
+| Floor | The place fills up from the floor, or from the ceiling down | Get above it, or below it | Hot steam fills the bathroom |
+| Wires | Fences of light stretch between things in the room | Do not touch them | The Globe stretches meridians across the classroom |
+| Jets | Columns burst from things in the room, those nearest to you | Keep away from the marked spots | Flames shoot up from the pots on the Toaster's stove |
+| Feed | Things in the room give him strength, and hardly anything hurts him | Shoot each one, or fly through it, before the time is up. Then he staggers. If you are too slow, he gets some health back | The Driller draws power from the charger, the saw and the radio |
+| Helpers | Little ones come out of the furniture and make for him | Shoot them before they reach him, or they mend him | Sparrows bring shiny things to the Magpie |
+| Lure | His next blows are single lances | Stand so that a marked thing is in the line of the lance. He brings it down on himself | The vice jams the Driller's bit |
+
+After a cover, a sweep or a pull he is out of breath. He does nothing else while one of these is on. The other kinds go on beside his combos.
+
+| Boss | First | Second |
+|---|---|---|
+| Jack-in-the-Box | Lure: the block gate | Sweep: the ceiling lamp |
+| Cymbal monkey | Cover: bunk bed or desk | Helpers: wind-up mice |
+| Toy digger | Jets: sand from the castle towers | Lure: the tin bucket |
+| Mole | Floor: sand up to the castle walls | Helpers: little moles |
+| Wasp queen | Helpers: nurse wasps with jelly | Wires: threads of honey |
+| Dragon kite | Lure: the swing | Pull: wind into the merry-go-round |
+| Robot vacuum | Pull: he sucks everything in | Floor: a cloud of dust |
+| Racing drone | Wires: laser racing gates | Feed: PC, amplifier and console |
+| Rubber duck | Jets: hot water from taps and shower | Floor: hot steam |
+| Count Brolly | Cover: lightning, chimney or wardrobe | Helpers: moths |
+| The Driller | Feed: charger, saw and radio | Lure: the vice |
+| The Mixer | Cover: cloud of flour, fridge or under the table | Floor: steam from the pots |
+| The Toaster | Lure: kettle or tap | Jets: flames from the pots |
+| The Magpie | Helpers: sparrows | Cover: storm of leaves, the trunk |
+| The Globe | Pull: its own gravity | Wires: meridians |
+| The Stapler | Feed: books, cabinet and satchel | Cover: all his staples, cabinet or desk |
+| Mister Grabski | Lure: a shop lamp | Helpers: coins |
+| Mr Pleco | Jets: bubbles from caves and chest | Pull: the filter intake |
+| Titan 3000 | Feed: television, lamp and speaker | Cover: a burst, sofa or bookcase |
+| Mother Saucer | Sweep: her searchlight | Feed: the garden lanterns |
+| Professor Nova | Sweep: the projector beams | Pull: the Sun as a black hole |
+| The Crusher | Cover: shock wave, houses or books | Jets: the rug burns at the crossings |
+| The Nutcracker | Lure: fire station or hotel | Helpers: nuts from the houses |
+| The Bison | Cover: burning chaff, granary or oak | Jets: burning stubble |
+| The Fennec | Cover: wall of sand, a rock | Helpers: scarabs with water |
+| The Barista | Feed: the sugar bowls | Jets: boiling coffee |
+| The Wobbler | Lure: jetty or rowing boat | Helpers: little fish |
+| Madame Lantern | Cover: her lamp flashes, a pillar | Pull: current to her mouth |
+| Professor Glove | Wires: threads between pillars | Lure: wreck or swan |
+| Master Beaver | Helpers: young beavers with sticks | Jets: water between the stones |
+| General Nut | Helpers: nuts from the presents | Cover: a salute, tree, clock or armchair |
+| The dancer | Feed: the candles | Sweep: the chandelier |
+| The Devil's Wheel | Jets: fireworks on the stall roofs | Sweep: two beams across the fair |
+| Her Punctuality, the cuckoo | Cover: the great bell, angel or organ | Wires: shafts of sunlight |
+| The First King | Feed: the beacons | Cover: his sword, a tower, ruin or mill |
+| Frostislav | Helpers: snowballs | Cover: blizzard, keep or tower |
+| Baron Nightcap | Feed: dreams from the camp towers | Pull: his pillow |
+| The Rocking Khan | Lure: totem or drum tower | Jets: burning drums |
+| Cinderbelly | Jets: embers from the drum towers | Pull: air drawn to his door |
+| Archimoth | Feed: the glowing mushrooms | Cover: wing dust, World Tree or a root |
+
+### What a crash costs
+
+A crash costs the same 4 points as elsewhere. It also gives the boss back the health he lost in this phase. His parts that are still there are whole again, and so is his poise. Parts you have shot off stay off.
+
+### Records
+
+Hardmode keeps a record of its own for every place. Stars won in Hardmode also count for the normal record. The boss's small attacks come a little quicker, and the target time for his fight is 2.6 times longer.
+
+### Adding a duel for a new boss
+
+Add a line to `DUELS` in [`src/toybox/duels.js`](../src/toybox/duels.js), under the boss's `kind`: `d(up, script, size)`.
+
+- `up` is how high above his unit's origin his blows begin. `size` is how large the blows are, and is 1 if left out.
+- `script` has one text for each phase. The last text goes on if there are more phases.
+- `L` is a lance, `F` a fan, `M` marks, `W` a wave and `N` a nova. A `~` after a letter makes him wait longer before he strikes. A `|` separates combos.
+- Give him at least three texts, and a script that no other boss has. `node tests/duel.mjs` checks this.
+- Give him two feats in `FEATS_OF` in [`src/toybox/duelPlaces.js`](../src/toybox/duelPlaces.js). Its header explains the fields.
+
+A boss without a line has no hardmode.
 
 ## Help for beginners and children
 

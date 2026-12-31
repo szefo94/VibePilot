@@ -19,6 +19,7 @@ import { drawParticles } from './effects/particles.js';
 import { drawShots } from './effects/shots.js';
 import './player/stores.js';
 import './player/paint.js'; // the pilot's own paint, emblem and trails, once the world stands
+import './player/dress.js'; // and what they put on the other machines
 import { flightFeel } from './player/exhaust.js';
 import { drawMarks } from './effects/groundMarks.js';
 import { offSeed } from './core/offSeed.js';
@@ -67,6 +68,7 @@ import { holdWorld, setWorld } from './game/worldLoad.js';
 import './audio/director.js'; // music, the place's own sound, fanfares and warnings (hooks only)
 import './game/chatter.js'; // radio small talk in single-player (hooks only)
 import './feedback/sight.js'; // what a remark knows of the flight
+import './playlog/record.js'; // the flight, written down for study (single-player)
 import './ui/pictureGuard.js'; // the graphics context: lost, or given back on leaving
 import './ui/firstFlightHint.js'; // one-time controls hint for the input in use
 // Multiplayer: the only core edit; everything else registers via game/hooks.js. Imported only with ?mp, so

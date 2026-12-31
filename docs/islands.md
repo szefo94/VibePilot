@@ -144,6 +144,42 @@ How they fight:
 - **Bombs and napalm** work on bosses too. More napalm burns hotter.
 - **Below half health** a boss becomes enraged, and **after 5 minutes** it escapes. In a quest it comes back later.
 
+### Hardmode
+
+With **Boss fights: Hardmode** in the start menu, the giants of the Plot also fight a duel: announced blows, poise, stagger and parry, as in the [Toybox](toybox.md#hardmode). It works in single-player only, and not with "For kids" or the co-pilot.
+
+- Their own attacks go on between the combos, in a fixed order.
+- Nothing gives cover from their blows.
+- A crash does not give a giant back anything he has lost.
+- A giant escapes only after 15 minutes or more instead of 5 (his clock slows down with him while he is open).
+- A giant has up to four times its usual strength, so the fight lasts longer. The number shown on the bar is the real one.
+- Each giant also does two things with its island. The first comes in the first phase, the second in the second phase, then they take turns, one after every two combos. The kinds are explained in the [Toybox](toybox.md#what-he-does-with-the-room).
+
+| Giant | First | Second |
+|---|---|---|
+| GORGAZON | Jets: geysers from the sea | Sweep: a beam in a circle |
+| KRAKOTH | Floor: a tidal wave, climb | Pull: a whirlpool |
+| MAGMAROK | Jets: rock from the hills | Helpers: boulders that roll back |
+| TITAN-9 | Feed: plugs over the buildings | Sweep: its searchlight |
+| SPECIMEN 47 | Pull: its tractor beam | Feed: plugs over the buildings |
+| STAHLMOND ZOMBOT | Helpers: scrap from the buildings | Jets: burning oil |
+| VYRMATHRAX | Pull: it draws in air | Floor: smoke over the burning island, climb |
+| LEVIATHAN | Pull: the sea turns | Floor: the sea rises, climb |
+| PYRRHAX | Floor: the sky burns, dive | Jets: pillars of fire |
+| THE HYDRA | Jets: venom from the ground | Helpers: its young |
+
 ## Pilot and hangar
 
-Flights add to a career: 20 ranks from Cadet to Air Marshal. Ranks unlock paint, decals, titles and trails, never an advantage. The Hangar shows the pilot's record, and an export code carries the pilot, records and settings to another browser. Everything is stored in this browser only.
+Flights add to a career: 20 ranks from Cadet to Air Marshal. The Hangar has two pages:
+
+- **Garage:** the looks of the jet and of the 23 vehicles of the Toybox. It opens at whatever the mission chosen in the menu is flown in. Drag the picture to turn the machine.
+- **Pilot:** the pilot's record. An export code carries the pilot, records, looks and settings to another browser.
+
+| Look | For | Opens with |
+| --- | --- | --- |
+| 12 paints | every machine | a rank **or** a number of Toybox stars, whichever comes first (rank 2 or 5 stars, rank 3 or 10 stars, and so on) |
+| Decals | all but the wyvern and the gryphon | the same |
+| Titles and trails | the jet; other players see them | the same |
+| Extras, three for each machine | that machine only | the first is free, the second takes a finished Toybox mission in that machine, the third a mission with three stars. For the jet, one and three finished missions on the Islands count as well |
+
+Looks never change how a machine fights. Online, others see the jet's paint, decal, title and trail, but not its extra. Everything is stored in this browser only.

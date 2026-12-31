@@ -64,6 +64,7 @@ export function mount({ parent, mesh, at, ry = 0, scale = 1, name, hp, color, ra
             group.quaternion.copy(parent.getWorldQuaternion(_q)).multiply(_turn.setFromAxisAngle(UP, ry));
         },
     };
+    me.unit.isPart = true; // (of a boss: hardmode.js)
     me.seat();
     return me;
 }
@@ -75,7 +76,7 @@ export function shaken(parts, share) {
     let owed = 0;
     return { add(n) { if (parts.some(c => c.alive)) owed += n * share; }, step() {
         const c = owed > 0 && nearest(parts);
-        if (c) { const hits = beginHits('missile'); hits.damage(c.unit, owed); hits.finish(); }
+        if (c) { const hits = beginHits('missile', { echo: true }); hits.damage(c.unit, owed); hits.finish(); }
         owed = 0;
     } };
 }

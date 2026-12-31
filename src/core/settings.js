@@ -34,7 +34,9 @@ const DEFAULTS = Object.freeze({
     fullHud: false,           // every panel at once (its key: fullHud); off, only the ones switched on below (ui/screenParts.js)
     hudRadar: false, hudWeapons: true, hudHealth: false, hudScore: false, hudStars: false, hudTargets: false, hudMotion: false, hudRails: true,
     difficulty: 'normal',     // key of DIFFICULTY_PRESETS (config.js)
+    bossMode: 'normal',       // how bosses fight: one of BOSS_MODES (game/hardmode.js)
     aceHunt: true,            // Shift+H — hostile aces hunt the player (entities/rival.js)
+    playLog: 'auto',          // is every flight recorded for study: one of PLAY_LOGS; 'auto': only where the local server keeps it (playlog/store.js)
     freakyMode: false,        // random giant boss events (entities/bosses.js)
     timeOfDay: 'day',         // key of TIME_OF_DAY (config.js); world/sky.js
     graphics: 'auto',         // 'auto' or a level of GRAPHICS_LEVELS (core/quality.js)
@@ -56,10 +58,12 @@ export const CAMERA_VIEWS = Object.freeze(['close', 'normal', 'far']);
 export const RADAR_RANGES = Object.freeze(['near', 'normal', 'far']);
 export const FLIGHT_MODELS = Object.freeze(['classic', 'arcade']);
 export const COPILOT_MODES = Object.freeze(['normal', 'arcade']), COPILOT_HELP = Object.freeze(['all', 'steer', 'speed']);
+export const BOSS_MODES = Object.freeze(['normal', 'hard']);
+export const PLAY_LOGS = Object.freeze(['auto', 'on', 'off']);
 export const TANK_AIMS = Object.freeze(['auto', 'stick']);
 const VOLUMES = ['volume', 'musicVolume', 'effectsVolume'];
 const members = list => Object.freeze(Object.fromEntries(list.map(name => [name, true])));
-const ENUMS = { copilot: members(['off', ...COPILOT_MODES]), copilotHelp: members(COPILOT_HELP), language: members(LANGUAGES), difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), tankAim: members(TANK_AIMS), flightToybox: members(FLIGHT_MODELS), flightIslands: members(FLIGHT_MODELS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]),
+const ENUMS = { copilot: members(['off', ...COPILOT_MODES]), copilotHelp: members(COPILOT_HELP), language: members(LANGUAGES), difficulty: DIFFICULTY_PRESETS, bossMode: members(BOSS_MODES), playLog: members(PLAY_LOGS), timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), tankAim: members(TANK_AIMS), flightToybox: members(FLIGHT_MODELS), flightIslands: members(FLIGHT_MODELS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]),
     reducedMotion: members(['auto', 'on', 'off']), graphics: members(['auto', 'low', 'medium', 'high']), frameLimit: members(['off', '60', '30']) };
 /** Difficulty also sets how the aces fly and fight (config.js RIVAL_SKILL). */
 const ACE_TIER = Object.freeze({ easy: 'easy', normal: 'medium', hard: 'hard' });

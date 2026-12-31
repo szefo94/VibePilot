@@ -113,7 +113,7 @@ There are no flares, no napalm, no day and night, and no aces or bosses to call.
 
 `W` `A` `S` `D` usually drive, and the arrows or the mouse are the second hand: a turret, a boom, a bucket. Everything else is different in each:
 
-[Tank](#tank) · [Helicopter](#helicopter) · [Submarine](#submarine) · [Motor boat](#motor-boat) · [Train](#train) · [Tractor, combine and loader](#tractor-combine-and-loader) · [Snow plough](#snow-plough) · [Hovercraft](#hovercraft) · [Fire engine](#fire-engine) · [Magnet crane](#magnet-crane) · [Wrecking crane](#wrecking-crane) · [Excavator](#excavator) · [Road roller](#road-roller) · [Garbage truck](#garbage-truck) · [Squad with a catapult](#squad-with-a-catapult)
+[Tank](#tank) · [Helicopter](#helicopter) · [Submarine](#submarine) · [Motor boat](#motor-boat) · [Train](#train) · [Tractor, combine and loader](#tractor-combine-and-loader) · [Snow plough](#snow-plough) · [Hovercraft](#hovercraft) · [Fire engine](#fire-engine) · [Ambulance](#ambulance) · [Magnet crane](#magnet-crane) · [Wrecking crane](#wrecking-crane) · [Excavator](#excavator) · [Road roller](#road-roller) · [Garbage truck](#garbage-truck) · [Squad with a catapult](#squad-with-a-catapult)
 
 ### Tank
 
@@ -128,7 +128,7 @@ There are no flares, no napalm, no day and night, and no aces or bosses to call.
 | `Q` | LB | **SPRING** | Spring: leap and ram |
 | `E` | RB | **MINE** | Mine, laid behind you |
 
-Left alone, the turret follows the nearest target. On a phone the turret and the mortar snap to the target; **◎** at the top right changes to a second stick.
+Left alone, the turret follows the nearest target. Near something only the mortar can reach, such as a hatch in a roof, the camera rises and the ring catches on it and turns green. On a phone the turret and the mortar snap to the target; **◎** at the top right changes to a second stick.
 
 ### Helicopter
 
@@ -168,7 +168,7 @@ The sonar does something else in each place: it shows lost parts in the lake, fi
 | `W` `A` `S` `D` | Left stick | Left stick | Steer the boat |
 | `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | Aim the water cannon. Left alone, it aims by itself |
 | `Space` or left click | RT | **WATER** | Hold: water cannon |
-| `R` or right click | LT | **ROCKET** | Firework rocket: finds its target by itself |
+| `R` or right click | LT | **ACORN** | Acorn from the slingshot: finds its target by itself |
 
 The cannon aims by itself until you aim it.
 
@@ -187,13 +187,13 @@ In the last stage `Space` can also switch the sand on and off, which makes the b
 
 ### Tractor, combine and loader
 
-**Where:** [Grandpa's field](toybox.md#grandpas-field)
+**Where:** [Grandpa's field](toybox.md#grandpas-field) · [The field at noon](toybox.md#the-field-at-noon) (combine harvester and tractor)
 
 | Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
 |---|---|---|---|
 | `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
 | `R` or right click | LT | **PLOUGH**, **UNLOAD**, **BUCKET** | Tractor: plough down / up. Combine: unloading pipe out / in, beside the wagon. Loader: bucket down / up |
-| `Space` or left click | RT | **HORN** | Horn, when somebody is there to hear it: startles a mole, drives boars out of the wheat, calls helpers to the rope, stops the Turnip for a moment |
+| `Space` or left click | RT | **HORN** | Horn, when somebody is there to hear it: startles a mole, drives boars out of the wheat, calls helpers to the rope, stops the Turnip for a moment, sends the quails out of the wheat |
 | `Q` | LB | **TURBO** | A short burst of speed |
 | `←` `→` or mouse | Right stick | Drag on the right | Look about |
 
@@ -224,15 +224,28 @@ It glides on after you let go.
 
 ### Fire engine
 
-**Where:** [The scout camp](toybox.md#the-scout-camp)
+**Where:** [The scout camp](toybox.md#the-scout-camp) · [The field at noon](toybox.md#the-field-at-noon)
 
 | Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
 |---|---|---|---|
 | `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
 | `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | Turn the water cannon, farther and nearer |
-| `Space` or left click | RT | **WATER** | Hold: water. The tank fills up at the pump |
+| `Space` or left click | RT | **WATER** | Hold: water. The tank fills up at the pump; in the field at noon, beside the ditch |
 | `R` or right click | LT | **LADDER** | Ladder: water reaches farther from up there. Driving off folds it |
 | `Q` | LB | **TURBO** | Siren and turbo: a short burst of speed |
+
+### Ambulance
+
+**Where:** [The plush clinic](toybox.md#the-plush-clinic)
+
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
+| `Space` or left click | RT | **CARE** | Pick up plushies, soothe the germs near you, use a care pad |
+| `R` or right click | LT | **PULSE** | Fill up the aid stations near you, or start the heart monitor |
+| `Q` | LB | **SIREN** | Send germs back and stun them, pour the tea on its pad, and a short burst of speed |
+
+Aid stations have no key: drive onto a price tag and stay for half a second. Driving onto a lever plate turns its barrier.
 
 ### Magnet crane
 
@@ -260,7 +273,7 @@ It glides on after you let go.
 
 ### Excavator
 
-**Where:** [The dig behind the shed](toybox.md#the-dig-behind-the-shed)
+**Where:** [The dig behind the shed](toybox.md#the-dig-behind-the-shed) · [The field at noon](toybox.md#the-field-at-noon) (no horn there)
 
 | Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
 |---|---|---|---|

@@ -90,7 +90,7 @@ export function firefly() {
     const sticks = rack([[2.3, -0.42, -0.1], [3.1, -0.4, -0.35], [3.9, -0.36, -0.6]], [0xff5fa8, 0x5fe0ff, LIME].map(stick), skinMat, group), guns = [[TIP, 0, GUN_Z + 0.05], [-TIP, 0, GUN_Z + 0.05]], tips = [TIP, 0, -1.8];
     let t = 0, open = 0, lift = 0, sway = 0;
     return {
-        group, materials: [skinMat], ...sticks, tips, guns,
+        id: 'firefly', group, materials: [skinMat], ...sticks, tips, guns,
         nozzles: { at: [-1, 1].map(s => [s * 1.3, -0.05, -3.2]), cones: [[0.27, 0x9be03a], [0.16, 0xf4ffd0]] },
         shot: { style: { color: [1, 0.22, 0.42], width: 0.42, length: 11 }, light: 0xff5a7a, sound: 'ray' }, debris: [BONE, BONE, RED, DARK, RED, WORN],
         engine: { turbine: 2.2, roar: 0.7, rate: 1.35 }, open: () => open,

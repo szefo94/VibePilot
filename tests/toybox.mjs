@@ -15,8 +15,10 @@ import { BARN_MAP } from '../src/toybox/rooms/barnMap.js';
 import { TANK } from '../src/player/vehicles/tankDrive.js';
 import * as desert from '../src/toybox/rooms/desertMap.js';
 import { FIELD_MAP } from '../src/toybox/rooms/fieldMap.js';
+import { WHEAT_MAP } from '../src/toybox/rooms/wheatMap.js';
 import { RAIL_MAP } from '../src/toybox/rooms/railwayMap.js';
 import { CAMP_MAP } from '../src/toybox/rooms/campMap.js';
+import { CLINIC_MAP } from '../src/toybox/rooms/clinicMap.js';
 import { BIRTHDAY_MAP } from '../src/toybox/rooms/birthdayMap.js';
 import { SCRAP_MAP } from '../src/toybox/rooms/scrapMap.js';
 import { YARD_MAP } from '../src/toybox/rooms/yardMap.js';
@@ -38,13 +40,15 @@ import { TREEHOUSE } from '../src/toybox/rooms/treehouseMap.js';
 import { WHITEBELL } from '../src/toybox/rooms/whitebellMap.js';
 import { RAID_MAP } from '../src/toybox/rooms/raidMap.js';
 import { BRIEFS } from '../src/toybox/briefs.js';
-import { PLACES } from '../src/toybox/catalog.js';
+import { bestMaps, islandBest, saveIslandBest } from '../src/game/islandBests.js';
+import { PLACES, bestOf, saveResult } from '../src/toybox/catalog.js';
+import { storageSet } from '../src/core/storage.js';
 import { craftIcon } from '../src/ui/craftIcons.js';
 import { capsOf, drawStages, everyStage } from '../src/toybox/draw.js';
 import { SIZES } from '../src/toybox/pools.js';
 import { MIN_HARD_THICKNESS, createSolids } from '../src/sim/solids.js';
 
-const MAPS = { ...FIRST, raid: RAID_MAP, field: FIELD_MAP, desert: desert.DESERT_MAP, railway: RAIL_MAP, snow: SNOW_MAP, pond: POND_MAP, fossil: FOSSIL_MAP, camp: CAMP_MAP, scrap: SCRAP_MAP, yard: YARD_MAP, pastry: PASTRY_MAP, blocks: BLOCKS_MAP, birthday: BIRTHDAY_MAP, belfry: BELFRY, whitebell: WHITEBELL, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, toyshop: TOYSHOP, fair: FAIR, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP, aquarium: AQUARIUM, barn: BARN_MAP, stream: STREAM_MAP }; // rooms in files of their own: their map is data without three.js
+const MAPS = { ...FIRST, raid: RAID_MAP, field: FIELD_MAP, wheat: WHEAT_MAP, desert: desert.DESERT_MAP, railway: RAIL_MAP, snow: SNOW_MAP, pond: POND_MAP, fossil: FOSSIL_MAP, camp: CAMP_MAP, clinic: CLINIC_MAP, scrap: SCRAP_MAP, yard: YARD_MAP, pastry: PASTRY_MAP, blocks: BLOCKS_MAP, birthday: BIRTHDAY_MAP, belfry: BELFRY, whitebell: WHITEBELL, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, toyshop: TOYSHOP, fair: FAIR, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP, aquarium: AQUARIUM, barn: BARN_MAP, stream: STREAM_MAP }; // rooms in files of their own: their map is data without three.js
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 const at = p => p.slice(0, 3).map(Math.round).join(',');
@@ -57,6 +61,7 @@ const CRAFT = { fort: 'cardboard', garden: 'firefly', planetarium: 'shuttle', to
 const misled = Object.entries(MAPS).map(([id, map]) => [id, [...new Set(everyStage(map).flatMap(s => [s.vehicle === undefined ? map.vehicle : s.vehicle, ...s.rides ?? []]).map(v => v ?? CRAFT[id] ?? 'jet'))].sort().join(), [...BRIEFS[id]?.rides ?? []].sort().join()]).filter(([, a, b]) => a !== b);
 check('the briefs name the vehicles of the stages', !misled.length, misled);
 
+const most = (id, map) => (map.raid ? 9 : id === 'workshop' ? 5 : 4); // the workshop's chain is longer: with three it was over too soon
 for (const [id, map] of Object.entries(MAPS)) {
     const { arena } = map, steps = PLACES.find(p => p.id === id).steps, classic = drawStages(map, steps, { want: 'classic' }), all = everyStage(map), S = createSolids(arena), free = (p, r) => S.hit(p[0], p[1], p[2], r, 0) === 0;
     const ids = arena.solids.map(s => s.id);
@@ -67,7 +72,7 @@ for (const [id, map] of Object.entries(MAPS)) {
     const outside = arena.solids.filter(s => s.k === 'box' && (s.min[0] < min[0] - 0.01 || s.max[0] > max[0] + 0.01 || s.min[2] < min[2] - 0.01 || s.max[2] > max[2] + 0.01 || s.max[1] > max[1]));
     check(`${id}: everything stands inside the place`, !outside.length, outside.map(s => s.id));
 
-    check(`${id}: a line in the menu for every stage of the classic flight, two to four of them (nine in a raid), the boss last`, classic.length === steps.length && classic.length >= 2 && classic.length <= (map.raid ? 9 : 4) && classic.at(-1).kind === 'boss' && all.every(s => s.why) && classic.every(s => s.step));
+    check(`${id}: a line in the menu for every stage of the classic flight, two to four of them (five in the workshop, nine in a raid), the boss last`, classic.length === steps.length && classic.length >= 2 && classic.length <= most(id, map) && classic.at(-1).kind === 'boss' && all.every(s => s.why) && classic.every(s => s.step));
     // The boss who waits in the place from the start stands on something, in nothing, and in nobody's way
     for (const { kind, wait: w } of all.map(s => s.boss).filter(b => b?.wait)) {
         const waiting = createSolids({ ...arena, solids: [{ k: 'cyl', id: 'waiting', cx: w.at[0], cz: w.at[2], r: w.r, y0: w.at[1], y1: w.at[1] + w.h, m: 2 }] }), meets = (a, b) => waiting.segment(...a.slice(0, 3), ...b.slice(0, 3), 14, 0) !== 0;
@@ -119,9 +124,9 @@ for (const [id, map] of Object.entries(MAPS)) {
     let r = 1; const random = () => (r = (r * 48271) % 2147483647) / 2147483647;
     for (let i = 0, last = []; i < 200; i++) {
         const list = drawStages(map, steps, { last, random }), sum = list.reduce((n, t) => n + t.target, 0), caps = capsOf(list, map.caps); last = list.map(s => s.id); last.forEach(k => seen.add(k));
-        if (list.reduce((n, t) => n + t.points, 0) !== 100 || list.length < 2 || list.length > (map.raid ? 9 : 4) || list.at(-1).kind !== 'boss' || !list.every(s => s.step && s.points > 0) || sum > caps.soft * 0.85 || score(list, list.map(s => s.target), { caps }).stars !== 3) bad.push([list.map(s => s.id ?? s.kind), sum, caps.soft]);
+        if (list.reduce((n, t) => n + t.points, 0) !== 100 || list.length < 2 || list.length > most(id, map) || list.at(-1).kind !== 'boss' || !list.every(s => s.step && s.points > 0) || sum > caps.soft * 0.85 || score(list, list.map(s => s.target), { caps }).stars !== 3) bad.push([list.map(s => s.id ?? s.kind), sum, caps.soft]);
     }
-    check(`${id}: every draw is a mission: 100 points, two to four stages, the boss last, three stars on target`, !bad.length, bad.slice(0, 3));
+    check(`${id}: every draw is a mission: 100 points, at most so many stages, the boss last, three stars on target`, !bad.length, bad.slice(0, 3));
     check(`${id}: what can be drawn has an id and a title of its own, and comes up`, ids2.every(Boolean) && new Set(ids2).size === ids2.length && map.stages.every(e => !e.extra || e.extra.every(s => s.step)) && map.stages.every(e => !e.from || e.from.slice(1).every(s => s.step)) && ids2.every(k => seen.has(k)), ids2.filter(k => !seen.has(k)));
     // The additional tasks: their things stand on something, and the plane gets at them
     const tall = (p, h, r) => { for (let y = r + 2; y < h; y += r) if (!free([p[0], p[1] + y, p[2]], r)) return false; return true; }, solid = p => p[1] < arena.floor + 0.5 || S.hit(p[0], p[1] - 3, p[2], 4, 0) !== 0;
@@ -171,6 +176,19 @@ check('draw: classic is the first of every choice and nothing extra; named ones 
 let again = 0, rr = 5; for (let i = 0, last = []; i < 3000; i++) { const now = drawStages(pool, steps0, { last, random: () => (rr = (rr * 48271) % 2147483647) / 2147483647 }).map(s => s.id); again += last.includes(now[1]); last = now; }
 check('draw: the same task comes twice running once in four with a pool of two', Math.abs(again / 3000 - 0.25) < 0.04, again / 3000);
 check('draw: what is extra has its own time on top', capsOf(drawStages(pool, steps0, { want: ['e'] })).soft === SOFT_CAP + 40 && starsFor(100, SOFT_CAP + 30, { soft: SOFT_CAP + 40, last: 999 }) === 3);
+
+// --- The best results (storage falls back to memory here) ---
+const flight = (points, seconds, stars = 2) => ({ points, seconds, stars, toys: 0 });
+const first = saveResult('room', flight(70, 200)), worse = saveResult('room', flight(60, 100)), quicker = saveResult('room', flight(70, 180));
+check('best: a first flight is a record, a worse one is not, the same points in less time are', first.record && first.before === null && !worse.record && worse.before.points === 70 && quicker.record && quicker.before.seconds === 200 && bestOf('room').seconds === 180 && bestOf('sandbox') === null, [first, worse, quicker]);
+const a = saveIslandBest(7, 'conquest', 500), b = saveIslandBest(7, 'conquest', 400), c = saveIslandBest(7, 'plot', 300), none = saveIslandBest(8, 'plot', 0);
+check('islands: every map has a best for each mode; nothing scored is no record', a.record && !b.record && b.before === 500 && c.record && !none.record && islandBest(7, 'conquest') === 500 && islandBest(7, 'plot') === 300 && islandBest(8, 'plot') === 0, [a, b, c, none]);
+saveIslandBest(4294967295, 'plot', 900);
+check('islands: the best maps come in order', JSON.stringify(bestMaps(3)) === '[{"seed":4294967295,"score":900},{"seed":7,"score":500}]', bestMaps(3));
+for (let s = 100; s < 299; s++) saveIslandBest(s, 'conquest', 1);
+check('islands: the maps flown last are kept, the oldest go', islandBest(7, 'conquest') === 0 && islandBest(4294967295, 'plot') === 900 && islandBest(100, 'conquest') === 1);
+storageSet('vibepilot_island_bests', '[null,["x",3],[5,-2,"9"],{"a":1}]');
+check('islands: a damaged record reads as no result', islandBest(5, 'conquest') === 0 && saveIslandBest(5, 'conquest', 10).record && bestMaps(1)[0].score === 10);
 
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

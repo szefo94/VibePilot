@@ -94,7 +94,7 @@ export default [
         languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser } },
     },
     {
-        files: ['deck/*.mjs', 'deck/test/*.mjs', 'scripts/**/*.mjs', 'tests/**/*.mjs', 'server/**/*.mjs', 'eslint.config.js'],
+        files: ['deck/*.mjs', 'deck/test/*.mjs', 'scripts/**/*.mjs', 'tests/**/*.mjs', 'tests/helpers/player/*.js', 'server/**/*.mjs', 'eslint.config.js'],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',

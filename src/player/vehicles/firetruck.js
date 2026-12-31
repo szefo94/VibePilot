@@ -10,7 +10,7 @@
  *     t            where he is and how he moves (farmDrive.js)
  *     cab, reach   how the cannon is turned on him, and how far out it aims; at: the place on the ground he aims at now
  *     land         where the water comes down, a little behind `at` · wets: is any coming down now?
- *     water        0 … 1 · pump: { x, z, r }, where it fills up · filling: is it doing so?
+ *     water        0 … 1 · pump: { x, z, r }, where it fills up · filling: is it doing so? · ditch: true: it is a ditch, no pump
  *     up, ladder   is the ladder to be up? · 0 … 1, how far it is
  *     over(x, z)   how high above the ground the water is caught there (a tower, somebody standing on it), given by the camp
  *     onSpray(x, z, dt, y)     told every step where water comes down
@@ -33,17 +33,17 @@ import { plane } from '../plane.js';
 import { keepOut, newRide, roll } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, TURBO_FOR = 2.5 * TARGET_FPS, SEAT = { close: 0.82, normal: 1, far: 1.28 }, POINTS = [[0, 20, 16], [0, 0, 16], [0, -20, 16]], EYE = { back: 178, up: 158, ahead: 84 };
-export const GEAR = Object.freeze({ speed: 2.5, back: 1.7, ease: 0.07, brake: 0.14, round: 38, creep: 0.026 });
+export const GEAR = Object.freeze({ speed: 2.5, back: 1.7, ease: 0.07, brake: 0.14, round: 38 });
 /** The tank: how many frames of water it holds, how many it takes to fill. The cannon: how near and far, how wide it wets; from the ladder a little farther. */
 export const TANK = Object.freeze({ lasts: 600, fills: 190 }), JET = Object.freeze({ near: 66, far: 250, ladder: 285, r: 32, drops: 16 }), HAND = Object.freeze({ turn: 0.08, out: 4.2 });
 const RAISE = 52, WATER = [0.68, 0.88, 1], AIM = 0x7fd4ff, DRY = 0xb0a8a0;
 const near = (a, b, k, dt) => a + (b - a) * (1 - Math.pow(1 - k, dt)), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export const rig = {
-    t: newRide(), cab: 0, reach: 130, at: { x: 0, z: 0 }, land: { x: 0, z: 0, y: 0 }, wets: false, water: 0, pump: null, filling: false, up: false, ladder: 0, over: null, onSpray: null, tint: null, blocks: [],
+    t: newRide(), cab: 0, reach: 130, at: { x: 0, z: 0 }, land: { x: 0, z: 0, y: 0 }, wets: false, water: 0, pump: null, filling: false, up: false, ladder: 0, over: null, onSpray: null, tint: null, blocks: [], ditch: false,
     spill(share) { rig.water = Math.max(0, rig.water - share); },
     shove(dx, dz) { rig.t.px += dx; rig.t.pz += dz; addShake(0.3); },
-    clear() { rig.over = rig.onSpray = rig.tint = null; rig.blocks.length = 0; },
+    clear() { rig.over = rig.onSpray = rig.tint = null; rig.blocks.length = 0; rig.ditch = false; },
 };
 
 function firetruck() {
@@ -69,7 +69,7 @@ function firetruck() {
     }
     function toggle() { if (rig.up) rig.up = false; else { rig.up = true; released = false; rig.t.v = 0; } _playCamp('ladder'); }
     const me = {
-        id: 'firetruck', name: 'Florian the fire engine', sticks: 'drive', points: POINTS.map(([x, z, r]) => [x, r - RIDE + 4, z, r]).concat([[0, 30, 20, 16]]), velocity: null, rev: 0, materials: [], sightAt: 0,
+        id: 'firetruck', name: 'Florian the fire engine', sticks: 'drive', gear: GEAR, points: POINTS.map(([x, z, r]) => [x, r - RIDE + 4, z, r]).concat([[0, 30, 20, 16]]), velocity: null, rev: 0, materials: [], sightAt: 0,
         mesh() {
             m = engine(); m.root.position.y = -RIDE; drops = Array.from({ length: JET.drops }, () => new THREE.Vector3());
             jet = flexTube(drops, i => 1.5 + 5.2 * (i / JET.drops) ** 1.6, new THREE.MeshStandardMaterial({ color: 0xa8dcff, transparent: true, opacity: 0.66, roughness: 0.08, emissive: 0x2a6690, depthWrite: false })); jet.mesh.visible = false; jet.mesh.renderOrder = 4;
@@ -81,7 +81,8 @@ function firetruck() {
         place(position, heading) { rig.t = newRide(position.x, position.z, heading); rig.up = false; rig.ladder = 0; turbo = 0; flow = 0; snap = true; pose(); aim(); rig.land.x = rig.at.x; rig.land.z = rig.at.z; },
         aimAt(p) { want = p; }, aimed: (x, z) => Math.hypot(rig.at.x - x, rig.at.z - z),
         fly(dt, input) {
-            const t = rig.t, asks = Math.abs(input.forward) > 0.3 || Math.abs(input.turn) > 0.5; turbo -= dt; if (!asks) released = true;
+            const t = rig.t, asks = Math.abs(input.forward) > 0.3; // (turning alone moves nothing)
+            turbo -= dt; if (!asks) released = true;
             if (rig.up && asks && released) { rig.up = false; _playCamp('ladder'); }
             rig.ladder = clamp(rig.ladder + (rig.up ? 1 : -1.6) * dt / RAISE, 0, 1); const stands = rig.up || rig.ladder > 0.02;
             roll(t, GEAR, stands ? { forward: 0, turn: 0 } : input, dt, { load: 0.08 * rig.water + (pressed && rig.water > 0 ? 0.16 : 0), turbo: turbo > 0 });
@@ -112,8 +113,8 @@ function firetruck() {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' },
-        keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Turn the water cannon, farther and nearer'], ['fire', 'Hold: water. The tank fills up at the pump'], ['missile', 'Ladder: water reaches farther from up there. Driving off folds it'], ['flares', 'Siren and turbo: a short burst of speed']],
-        touchHint: ['Stick: drive and turn', 'WATER: hold it down. The tank fills up at the pump', 'LADDER: water reaches farther from up there', 'Drag on the right: where the water goes'],
+        get keys() { return [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Turn the water cannon, farther and nearer'], ['fire', rig.ditch ? 'Hold: water. The tank fills up beside the ditch' : 'Hold: water. The tank fills up at the pump'], ['missile', 'Ladder: water reaches farther from up there. Driving off folds it'], ['flares', 'Siren and turbo: a short burst of speed']]; },
+        get touchHint() { return ['Stick: drive and turn', rig.ditch ? 'WATER: hold it down. The tank fills up beside the ditch' : 'WATER: hold it down. The tank fills up at the pump', 'LADDER: water reaches farther from up there', 'Drag on the right: where the water goes']; },
         labels: { shoot: 'WATER', missile: 'LADDER', flare: 'TURBO' },
         sound: { wave: 'sawtooth', hz: [36, 70], cut: [200, 720], beat: [10, 22], depth: 0.6, gain: [0.022, 0.048] }, debris: [0xd8322a, 0x2a2e35, 0xfdf6ea, 0xb9c2cc, 0xf7c02c, 0x26282b],
     };

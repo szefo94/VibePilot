@@ -16,6 +16,7 @@
  * they are, .menu-screen dialogs.
  */
 import { inputMode, onInputModeChange, promptStyleNow } from '../controls/inputMode.js';
+import { padButtons } from '../controls/padLayouts.js';
 import { menuHint, padControlsLine, touchControlsLine } from '../controls/prompts.js';
 import { controls, onControlsChange, touchPreset } from '../controls/controls.js';
 import { onLanguage, tr } from '../core/i18n.js';
@@ -54,9 +55,9 @@ function renderPadHints(mode, style) {
 }
 
 function render() {
-    const mode = inputMode(), style = promptStyleNow();
+    const mode = inputMode(), style = promptStyleNow(), layout = padLayout(mode), buttons = padButtons(layout, controls().pad[mode.family]);
     for (const el of document.querySelectorAll('[data-prompts]')) setText(el, menuHint(el.dataset.prompts, mode.kind, style, { layoutMap: layoutMap() }));
-    for (const el of document.querySelectorAll('[data-controls-list="gamepad"]')) setLine(el, tr('Gamepad'), padControlsLine(padLayout(mode), style));
+    for (const el of document.querySelectorAll('[data-controls-list="gamepad"]')) setLine(el, tr('Gamepad'), padControlsLine(layout, style, mode.deck && controls().pad[mode.family]?.swapSticks !== true, buttons));
     for (const el of document.querySelectorAll('[data-controls-list="touch"]')) setLine(el, tr('Touch'), touchControlsLine(touchPreset()));
     renderPadHints(mode, style);
 }

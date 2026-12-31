@@ -2,6 +2,88 @@
 
 ## [Unreleased]
 
+### What has wheels turns only while it rolls
+- **The bug:** with A or D held and no gas, the fire engine, garbage truck, snow plough, tractor, combine, loader, crane, roller and catapult turned on the spot, some of them by 90° a second. Now they stand still, and driving they turn on the same circle as before.
+- **Backwards the nose goes the other way**, as in a car. The tank, the excavator and the wrecking crane run on tracks: they still turn on the spot, and backwards their nose goes the way the key says.
+- The steered wheels of the plough, the tractor, the combine (at the back), the loader and the catapult turn with the key.
+- **The co-pilot** backs up and turns when a place lies inside the vehicle's tightest circle (`steerFor()` in `src/player/vehicles/farmDrive.js`), and backs out from Mister Drift for the next push.
+- **Mister Drift**, phase 2: he shakes off half as much snow each time, because the plough needs longer for a new run-up (`HAIL.digs`).
+- The fire engine's ladder folds for the gas only, not for A or D alone.
+- Pola the ambulance (below) has wheels too and follows the same rule.
+
+### Toybox: The plush clinic — an ambulance, medical tower defence, and a sequence boss
+- **A 40th Toybox place (`?toybox=clinic`):** a winter cold has swept through the nursery, with **Pola the ambulance** (`src/player/vehicles/ambulance.js`) and no guns at all.
+- **Stage 1 (Quests — Rescue the four plushies):** pick up four sneezing plush toys (up to two aboard at once) with `Space` (`CARE`) and bring them to the red-cross Clinic Tent.
+- **Stage 2 (Ambulance tower defence — Guard the clinic):** five waves of six kinds of germs from three entrances, along a net of bandages with crossings, a cardboard tube and three barriers the player turns. Four aid stations (**teapot**, **mint**, **bell**, **plaster roll**) with three levels each, bought by driving onto a price tag. No two waves come the same way, and arrows show the next one's roads. The clinic can catch a cold, and then the stage starts again.
+- **Stage 3 (Non-combat sequence boss — Baron Fever):** a shivering hot-water bottle at 41.0°C whom you never attack. Three orders of care pads, the first one shown and the others to be remembered, while he sneezes germs onto the pads, until he is at 36.6°C.
+- **The room:** a night nursery with a bed, an open window with snow, a patchwork quilt as the floor of the ward, and models of its own for every plushie, germ and station (`src/toybox/rooms/clinicRoom.js`, `clinicLook.js`, `clinicModels.js`). Rules and numbers: `src/sim/clinic.js`.
+- **Integrated everywhere:** original soundtrack (`src/audio/clinicSong.js`) and SFX (`_playClinic`), side story chapter (*Thirty-six and six*, branching off Grandma's pastry board), Hangar Garage turntable entry with paints/badges/extras (`src/career/garage.js`), touch controls, co-pilot hints (`src/toybox/hints/clinic.js`), Polish and "For kids" texts (`src/lang/plClinic.js`, `src/lang/kids.js`), and pure simulation + browser test suites (`tests/clinic.mjs`, `npm run test:toybox-clinic`).
+
+### Turrets show how far they reach
+- **A dashed circle in the turret's own colour** round every turret in the sandbox, the restaurant and the plush clinic, and round one that is about to be bought while you stand on its price tag (`src/toybox/rangeRing.js`).
+
+### Bots that play like people (a tool, no change in the game)
+- `npm run players`: a child, a teenager and an experienced adult fly the Toybox missions, each with limited hands, eyes and attention. It reports who gets through, how long it takes and where they stop, and can film the flights with the pressed keys shown. See `docs/development.md`.
+
+### A gamepad's buttons can be changed
+- **Settings → Controls → Gamepad buttons:** any button can have any action, two for each, with the controller alone: choose a field, press the button. Before, only the keyboard's keys could be changed. Also new on a pad: co-pilot, flight model, mute, all panels, the key list, an ace and a boss.
+- **Nothing is lost by accident:** if the button already did something, that action gets the button the field had before. Menu (Start) is always pause.
+- The buttons are kept for each controller type, with the pilot (`pad.<type>.buttons` in `src/controls/schema.js`, null = the layout's own; `padButtons` in `src/controls/padLayouts.js`).
+- **The names follow:** hints, the weapons' panel, the co-pilot and the instructions show the button that is set. The missile warning named `Q` for flares whatever the key was; it names the real key or button now.
+- **Settings by gamepad:** with a pad in use its section comes before the keyboard's; up / down goes from row to row, left / right between the two fields.
+- Tests: `padOwnButtons` in `tests/controls.mjs`, the browser probe `padButtons`.
+
+### Recordings of how you play
+- **Every single-player flight can be recorded** for tuning the game: keys, sticks, aim, goals, blows, damage and stage times. The local server keeps them in `playlog/` by itself; elsewhere Settings → Game → *Record how I play* keeps them in the browser and saves them as a file. Nothing is sent anywhere.
+- `npm run playlog` turns them into numbers: presses a minute, reaction to a flash, time to find the goal, hits and crashes.
+- Tests: `tests/playlog.mjs`, `npm run test:playlog`.
+
+### Steam Deck: the sticks changed places
+- On a Deck's own controls the **left stick does what W A S D do** and the **right stick what the arrows do**, in the jet and in every vehicle. Settings → Controls → Gamepad → Swap sticks exchanges them. Other controllers are as they were.
+
+### Hardmode: bosses as duels
+- **A second way to fight a boss**, chosen in the start menu beside the mission (**Boss fights: Normal / Hardmode**). Normal stays the default. Hardmode is for single-player, and is off with "For kids" or the co-pilot.
+- **Every blow is announced:** a lance, a fan, marks, a wave or a nova, each with its colour and its answer. It follows you, flashes, stands still, and then strikes.
+- **Poise:** quick shots crack his guard and a heavy hit breaks along the cracks. A staggered boss stands open and takes 220% damage. A heavy hit on good cracks while a blow stands still is a parry.
+- **Where:** the bosses of the Toybox, except in the 12 machine missions and the cat on Christmas Eve, and the giants of the Plot.
+- **Longer fights with more in them:** in Hardmode a boss has up to four times his usual strength, and the number on his bar is the real one.
+- **The place takes part:** each Toybox boss does two things with his room, and each giant two things with its island, of nine kinds (cover, sweep, pull, floor, wires, jets, feed, helpers, lure). The first is learnt in the first phase, the second in the next, then they take turns.
+- **Records of its own** for every Toybox place. A crash gives a Toybox boss back what he lost in the phase.
+- Rules in `src/sim/duel.js`, the fight in `src/combat/duel.js`, the scripts in `src/toybox/duels.js` and `src/entities/bossDuels.js`. Tests: `node tests/duel.mjs`, `npm run test:hardmode`.
+
+### The field at noon: protecting the wheat from fire
+- **A new place** (`?toybox=wheat`): the neighbour's wheat is on fire at noon. Four machines and no guns: a combine and a tractor mow and plough a belt across the field, an excavator digs an old ditch free so that pond water stops the fire in the stony meadow, and a fire engine saves the wheat and the thatched barn from burning straw.
+- **Fire that has to be starved, not shot:** it goes where there is something to burn. Bare earth, water in the ditch and wet straw stop it. Quails sit in the wheat, and the combine's horn sends them off.
+- **The first three stages can be lost** and begin again by themselves; what you have mown, ploughed and dug stays so.
+- **Lady Midday** (the Południca of Polish folklore) is the boss: push the whirlwind into the ditch with water, find the real one among four by her shadow, then mow round the last sheaf and leave it standing. Then it rains.
+- **In the story** it is a side chapter off Grandpa's field, "Nobody rested at noon", through an old cellar pit; it leads on to the kitchen. An oberek plays.
+- Reusable code: `src/toybox/rooms/wheat*.js`; a horn of its own for the farm machines (`horn`), an excavator without one (`quiet`), a fire engine that fills at a ditch (`ditch`), and a height `y` for the rings of `warn()` in `src/toybox/rooms/lobs.js`.
+
+### The best result on every map
+- **Toybox:** a place that has been finished shows its best points and time in the corner of its card in the menu. The results after a flight name the record to beat, or the one just beaten. In flight the record stands under the clock (with the stars and the clock switched on in Settings).
+- **Islands:** every map (seed) keeps a best score of its own, one for Conquest and one for the Plot, for the 200 maps flown last (`src/game/islandBests.js`). It shows in the brief, on the game-over screen and beside the score in flight (with the score switched on in Settings). The old best score lives on as the best of all maps.
+- **Back to a good map:** the map chooser has buttons for the three maps with the highest scores.
+
+### The Garage: looks for everything that is flown or driven
+- **The Hangar's first page is now a garage** with the jet and all 23 vehicles of the Toybox, each on a turntable. It opens at the machine of the mission chosen in the menu (`src/ui/garage.js`).
+- **Every machine takes a paint, a decal and an extra of its own:** a cat on the tank, a duck on the submarine, a snowman on the plough, three for each (`src/career/garage.js`, models in `src/player/props.js`, put on by `src/player/dress.js`). Four paints (Mint, Bubblegum, Tangerine, Tin Soldier) and three decals (Paw, Heart, Smile) are new.
+- **The Toybox opens looks as the Islands do:** a paint, decal, title or trail opens by rank or by Toybox stars, five for a rank. Extras are earned in the machine that wears them.
+- Looks only: nothing changes how a machine fights. The career record has a new section, `garage`; the export code carries it.
+- Test: `npm run test:garage`.
+
+### Remarks from playing the story
+- **Barn: the hatches in the granary's roof can be seen and hit.** Near them the camera rises over the eaves, the mortar's ring catches on a hatch and turns green, and the bomb goes off on the roof instead of under it. A turret that aims by itself (left alone, on a phone, with the co-pilot) goes for a hatch while there is a round in the mortar, and for the weathercock while it is loaded. A unit marked `lobOnly` gets all this (`src/player/vehicles/tank.js`).
+- **The cymbal monkey winds himself up.** Without his key he leaps across the attic bedroom to the toy drum, takes the sticks that have lain on it from the start, and every beat goes from the drum into him. Burst the drum and he drops them. It used to mend him from the other side of the room, with nobody playing it.
+- **The toy drum and the bookshelf no longer flicker:** two surfaces lay at the same height.
+- **What is shot down is there once.** Cups, tins and skittles fell while their wrecks blinked on beside them; so did jam jars, beavers, kegs, paper boats, Mr Pleco, Madame Lantern and Professor Glove (`clearWreck` in `src/entities/airUnits.js`; `npm run test:toybox-wreck`).
+
+- **Attic bedroom:** three stars are 20 seconds easier.
+- **The road rug:** where the music box stood there is room for the tank once it is shot (it used to leave a wall nobody could see), and the flattened box stays on the rug. The Crusher looks as hard as he is: riveted plates, steel lids on his wheels, a ram with teeth.
+- **The stream:** the boat's gun shoots a jet of water that breaks into drops (`src/effects/waterJet.js`), and instead of firework rockets it has a slingshot whose acorns find their target. A vehicle can give its weapons looks of their own with `arms` (`src/player/vehicle.js`).
+- **The tree house:** the ants rear up at the winch and bite, with jaws that open and shut. The Magpie's part is told: she hoards what shines, so she cannot look away from a torch, and it stays in her nest as a night lamp. When she is beaten the hatch swings open slowly.
+- **The farm sandbox:** the castle has a reason. Its flagpole is the aerial that calls your plane, a bar shows how far the call has got, and it stops while the soldiers pull at the flag. When it is through, the plane flies over the castle, the soldiers run, and then the wall falls and the boss is there.
+- **Grandpa's workshop has five tasks instead of three**, about seven minutes for a scripted pilot. New: carry three fuses to the fuse box, past the screw drones that sit on it; and clear the Driller's barricade with the crane, whose magnet follows the plane. The battery takes longer to charge and is attacked twice; the Driller has 60 to 70 percent more health.
+
 ### Toybox bosses leave time to answer
 - **The Sack (garbage truck) attacks less often.** Untied, he now rests 5 seconds instead of 2 between two breaths, and rests once before the first, so there is time to fetch a yellow cube and bring it to the front. He takes his breath a little longer before he draws. Tied up, he throws about every 3.5 seconds instead of 2, and the ring on the ground warns for 1.5 seconds. The time for the stars of this fight is 15 seconds longer.
 - **All other bosses that fired more often than about every 2.7 seconds are slower**, the fastest the most: what came every second now comes every 2 seconds. Damage, health, the shots in a volley and their speed are unchanged. One curve does it (`src/sim/bossPace.js`); the original numbers stay in the bosses' files for a later hard mode. The Islands' bosses are as they were.

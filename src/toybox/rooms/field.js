@@ -12,7 +12,8 @@ import { groundLevel } from '../../config.js';
 import { tr } from '../../core/i18n.js';
 import { scene } from '../../core/scene.js';
 import { SPARK, emit } from '../../effects/particles.js';
-import { rig } from '../../player/vehicles/farm.js';
+import { dress, lookOf } from '../../player/dress.js';
+import { RIDE, rig } from '../../player/vehicles/farm.js';
 import { banner } from '../hud.js';
 import { bison, ciapek } from './barnModels.js';
 import { buildField } from './fieldLook.js';
@@ -28,7 +29,7 @@ export const ENOUGH = 0.7, TANK = 620, POUR = 5, BESIDE = 135;
 let current = null, ride = null;
 const fieldOf = run => {
     if (run.room.field) return run.room.field;
-    const field = run.room.field = current = createField(), put = (id, model, size) => { model.root.scale.setScalar(size); model.root.position.set(PARKED[id][0], F, PARKED[id][1]); scene.add(model.root); return [id, model.root]; };
+    const field = run.room.field = current = createField(), put = (id, model, size) => { model.root.scale.setScalar(size); model.root.position.set(0, -RIDE, 0); dress(model.root, id, lookOf(id)); model.root.position.set(PARKED[id][0], F, PARKED[id][1]); scene.add(model.root); return [id, model.root]; };
     const t = ciapek(), p = M.plough(), l = M.loader(); p.root.position.set(0, 20, -52); p.root.rotation.x = 0.22; t.root.add(p.root); l.act(0); field.parked = [put('tractor', t, 0.62), put('combine', bison(), 0.34), put('loader', l, 0.6)];
     return field;
 };

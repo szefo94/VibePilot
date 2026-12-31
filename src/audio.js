@@ -127,6 +127,8 @@ const TOY_GUN = {
     acid(t, k) { burst(t, 'bandpass', 620 * k, 1500 * k, 1.1, 0.26, 0.09); burst(t + 0.03, 'highpass', 3400 * k, 5200, 0.7, 0.05, 0.2); sweep(t + 0.05, 'sine', 210 * k, 520 * k, 0.05, 0.09, 0.07); return sweep(t + 0.1, 'sine', 260 * k, 700 * k, 0.045, 0.06, 0.13); },
     /** A crossbow: the string slaps, the stock knocks, the bolt is gone. */
     bolt(t, k) { sweep(t, 'triangle', 196 * k, 138 * k, 0.05, 0.2, 0.13); sweep(t + 0.004, 'sawtooth', 392 * k, 290 * k, 0.03, 0.045, 0.07); burst(t, 'bandpass', 1500 * k, 800, 2.4, 0.3, 0.035); return burst(t + 0.02, 'bandpass', 2600 * k, 5200, 2, 0.07, 0.12); },
+    /** A water cannon: a short hiss, for they follow one another closely. */
+    water(t, k) { burst(t, 'bandpass', 2300 * k, 1500 * k, 0.8, 0.075, 0.12); return burst(t, 'lowpass', 640 * k, 420, 0.9, 0.07, 0.1); },
     glass(t, k) { sweep(t, 'sine', 1320 * k, 880 * k, 0.07, 0.13, 0.1); return sweep(t + 0.028, 'triangle', 1980 * k, 990 * k, 0.07, 0.07, 0.1); },
 };
 export function _playToyGun(kind) { play(t => TOY_GUN[kind](t, fxRange(0.93, 1.07))); }
@@ -285,6 +287,29 @@ const CAMP = {
     cheer: t => { let last; for (let i = 0; i < 9; i++) last = sweep(t + i * 0.07, 'triangle', 480 + (i * 197) % 420, 700 + (i * 131) % 460, 0.16, 0.07, 0.24); return last; },
 };
 export function _playCamp(kind) { counted(`camp.${kind}`); play(t => CAMP[kind](t, fxRange(0.93, 1.07))); }
+
+/** The plush clinic (player/vehicles/ambulance.js, toybox/rooms/clinic*.js): Pola's siren, care pulse, medical aid stations and Baron Fever's chimes. */
+const CLINIC_SFX = {
+    care: (t, k) => { sweep(t, 'triangle', 520 * k, 780 * k, 0.09, 0.14, 0.18); return sweep(t + 0.08, 'sine', 780 * k, 1040 * k, 0.12, 0.11, 0.22); },
+    pulse: (t, k) => { sweep(t, 'sine', 660 * k, 660 * k, 0.06, 0.14, 0.1); return sweep(t + 0.12, 'sine', 880 * k, 880 * k, 0.08, 0.14, 0.16); },
+    siren: t => { sweep(t, 'triangle', 587, 587, 0.18, 0.08, 0.22); return sweep(t + 0.22, 'triangle', 784, 784, 0.22, 0.08, 0.26); },
+    pickup: (t, k) => { let last; for (const [i, f] of [523, 659, 784].entries()) last = sweep(t + i * 0.07, 'triangle', f * k, f * k, 0.09, 0.13, 0.16); return last; },
+    build: (t, k) => { sweep(t, 'sine', 240 * k, 420 * k, 0.09, 0.18, 0.14); return sweep(t + 0.09, 'triangle', 660 * k, 880 * k, 0.12, 0.14, 0.22); },
+    calm: (t, k) => sweep(t, 'sine', 440 * k, 880 * k, 0.12, 0.1, 0.16),
+    puff: (t, k) => burst(t, 'bandpass', 2200 * k, 1200, 1.4, 0.1, 0.12),
+    chime: (t, k) => sweep(t, 'triangle', 988 * k, 988 * k, 0.12, 0.1, 0.28),
+    cough: (t, k) => { sweep(t, 'sawtooth', 190 * k, 110 * k, 0.12, 0.12, 0.16); return burst(t + 0.04, 'bandpass', 900 * k, 450, 1.5, 0.18, 0.14); },
+    shiver: (t, k) => { let last; for (let i = 0; i < 4; i++) last = sweep(t + i * 0.07, 'triangle', (260 + (i % 2) * 50) * k, (240 + (i % 2) * 50) * k, 0.05, 0.09, 0.08); return last; },
+    note: (t, k, hz = 523.25) => { sweep(t, 'triangle', hz, hz, 0.18, 0.16, 0.34); return sweep(t, 'sine', hz * 2, hz * 2, 0.1, 0.07, 0.22); },
+    wrong: t => { sweep(t, 'square', 220, 185, 0.14, 0.07, 0.18); return sweep(t + 0.16, 'square', 175, 145, 0.18, 0.07, 0.22); },
+    pop: (t, k) => { sweep(t, 'sine', 420 * k, 1500 * k, 0.05, 0.2, 0.07); return burst(t, 'highpass', 3400 * k, 2600, 1, 0.12, 0.05); },
+    rip: (t, k) => burst(t, 'bandpass', 1500 * k, 3600 * k, 1.4, 0.16, 0.16),
+    gate: (t, k) => { sweep(t, 'triangle', 330 * k, 494 * k, 0.1, 0.16, 0.14); return burst(t + 0.13, 'bandpass', 1500 * k, 700, 3, 0.26, 0.05); },
+    wave: t => { let last; for (const [i, f] of [392, 330, 262].entries()) last = sweep(t + i * 0.16, 'triangle', f, f * 0.97, 0.16, 0.16, 0.26); return last; },
+    sneeze: (t, k) => { sweep(t, 'sine', 300 * k, 620 * k, 0.3, 0.12, 0.34); burst(t + 0.36, 'bandpass', 2400 * k, 700, 1, 0.36, 0.22); return sweep(t + 0.36, 'sawtooth', 320 * k, 120 * k, 0.12, 0.12, 0.18); },
+    cured: t => { let last; for (const [i, f] of [523, 659, 784, 1046].entries()) last = sweep(t + i * 0.11, 'triangle', f, f, 0.2, 0.15, 0.45); return last; },
+};
+export function _playClinic(kind, hz) { counted(`clinic.${kind}`); play(t => CLINIC_SFX[kind](t, fxRange(0.95, 1.05), hz)); }
 
 /** The scrapyard (player/vehicles/crane.js, toybox/rooms/scrap*.js): a magnet, what sticks to it, a press, and a heap of odd parts that walks. */
 const SCRAP = {
@@ -810,6 +835,8 @@ export function playThud(vol = 1) {
 }
 
 /** One toy turns into another: a cork, and a cloud. */
+/** A child's tin drum: `strong` with both sticks. */
+export function playToyDrum(strong = false) { counted('toyDrum'); play(t => { const k = strong ? 0.85 : fxRange(0.96, 1.08); sweep(t, 'sine', 230 * k, 118 * k, 0.09, strong ? 0.4 : 0.26, 0.2); return burst(t, 'bandpass', 1500 * k, 700, 1.2, strong ? 0.2 : 0.12, 0.09); }); }
 export function playPoof(vol = 1) { counted('poof'); play(t => { sweep(t, 'sine', 210, 720, 0.07, 0.3 * vol, 0.1); burst(t, 'bandpass', 900, 2600, 1.4, 0.2 * vol, 0.12); return burst(t + 0.03, 'lowpass', 2400, 260, 0.6, 0.42 * vol, 0.5); }); }
 /** Something falls into the water. */
 export function playSplash(vol = 1) { counted('splash'); play(t => { sweep(t, 'sine', 190, 52, 0.16, 0.4 * vol, 0.22); burst(t, 'lowpass', 1500, 300, 0.6, 0.5 * vol, 0.35); return burst(t + 0.08, 'bandpass', 3200, 1100, 0.8, 0.2 * vol, 0.8); }); }

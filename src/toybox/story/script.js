@@ -60,7 +60,7 @@ export const CHAPTERS = Object.freeze({
     // --- II. Seven teeth ---------------------------------------------------------------------------------------------
     sandbox: {
         draw: ['digger'],
-        why: { convoy: 'The Crusher\'s last trucks are carrying off a tooth of the comb, and the digger\'s fuel. Follow them by tank and destroy them all.', siege: 'They followed us from the bedroom, and now they want the tooth back. If your flag comes down, it is lost. Shoot the tin soldiers, and build turrets for seashells.', digger: 'It has dug all night because it cannot stop. Now it has broken through the wall and taken the tooth. Fly up to it and shoot its tracks off.' },
+        why: { convoy: 'The Crusher\'s last trucks are carrying off a tooth of the comb, and the digger\'s fuel. Follow them by tank and destroy them all.', siege: 'The tooth is safe in the castle, but something big is digging out there, and a tank is no match for it. I am calling your plane over the flagpole. The tin soldiers want to cut us off: hold the castle until the plane is here.', digger: 'It has dug all night because it cannot stop. Now it has broken into the castle and taken the tooth. Good that your plane is here: fly up to it and shoot its tracks off.' },
         intro: [['teddy', 'calm', 'Grandpa\'s farm! We drove further than I thought. Under a door, everything is a little nearer than it is by car.'], ['teddy', 'worried', 'Stop those trucks. A comb without teeth cannot play.']],
         before: { digger: [['digger', 'angry', 'She said: bury it so deep that nobody finds it. How deep is that? I shall just keep going!']] },
         outro: [['digger', 'sad', 'Out of fuel. Oh. Is it always this quiet?'], ['teddy', 'glad', 'The first tooth: G! Listen, the lullaby has one note again. The comb had seven, and grandpa will know where to look.']],
@@ -74,7 +74,7 @@ export const CHAPTERS = Object.freeze({
         clues: { workshop: 'Grandpa\'s overalls are in the wash. Sawdust in the drum: it all goes back to where it came from' },
     },
     workshop: {
-        why: { charge: 'The drawing of the box is up on the crane, and the crane is dead. Shoot the big switch to charge its battery', convoy: 'The train brings the drawing round. All three points are set wrong: shoot each signal before it gets there', boss: 'That is not a bit in his chuck, it is a tooth of our comb. The battery at his foot is his weak spot. Shoot at it.' },
+        why: { fuses: 'Grandpa\'s drawing of the box hangs on the crane, and there is no power. Pick up the three fuses one by one, and take each to the fuse box beside the big switch', charge: 'The fuses are in, but the crane\'s battery is flat. Shoot the big switch to charge it, and shoot whatever comes for the leads', convoy: 'The train takes the battery to the crane. All three points are set wrong: shoot each signal before it gets there', hoist: 'The drawing says who has the second tooth: the Driller, behind his weights and his steel plate. The magnet follows you, so lift them off the bench and drop them into the blue barrel', boss: 'That is not a bit in his chuck, it is a tooth of our comb. The battery at his foot is his weak spot. Shoot at it.' },
         intro: [['grandpa', 'calm', '"Music box, for Helena. Spring, cylinder, comb of seven teeth, key. And the little dancer." That is my writing. Look after it.'], ['teddy', 'calm', 'He is on the road, and home on Christmas Eve. By then it has to play, pilot.']],
         before: { boss: [['driller', 'angry', 'Finest steel I ever held! Sings when it turns! And as long as it sings, I do not nod off!']] },
         outro: [['driller', 'sad', 'Pull the plug. Please. My ears are ringing.'], ['teddy', 'glad', 'Tooth two: D! And there is flour on the floor, with small round dots in it. The tips of one shoe. Always one.']],
@@ -100,7 +100,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'glad', 'Grandpa\'s field! Put the guns away, pilot. Nobody shoots here. Here we plough.']],
         before: { boss: [['teddy', 'worried', 'Shh. The Turnip. She has slept since the spring, and now we have to get her out of bed. I am ashamed of myself.']] },
         outro: [['grandpa', 'calm', '"If you cannot do it alone, call the others. It worked for the turnip, too." That is on the back of the drawing.'], ['teddy', 'glad', 'She is not coming to supper as a guest, she says. She is coming as a turnip, and she will be in every dish.']],
-        clues: { kitchen: 'The cart with the Turnip stops in front of the cottage. Whoever is at home there is making soup' },
+        clues: { kitchen: 'The cart with the Turnip stops in front of the cottage. Whoever is at home there is making soup', wheat: 'Smoke stands over the neighbour\'s wheat, and a warm draught comes out of the old cellar in the field.' },
+    },
+    wheat: {
+        why: { belt: 'It is so hot because it has been noon for days, just as it has been evening in the barn. Now the wheat is burning. Mow a belt across it, and then plough that belt with the tractor.', ditch: 'Grandpa\'s father dug that ditch, for a day like this one. Dig out with [fire] what has silted up, and the pond will do the rest.', barn: 'All the hay for Christmas Eve lies in that barn. Fill the tank at the ditch, and pour water with [fire] wherever burning straw comes down.', boss: 'I know who that is. She walks through the corn at noon and sends everybody into the shade to sleep. And this year nobody can sleep. Cool her down first, then we shall talk to her.' },
+        intro: [['teddy', 'worried', 'Smoke, pilot! Grandpa\'s neighbour has the ripest wheat far and wide, and it is on fire.']],
+        before: { boss: [['midday', 'angry', 'NOON is for RESTING! I walk and I walk, and nobody lies down! And who has kept a sheaf for me? NOBODY!']] },
+        outro: [['midday', 'calm', 'A sheaf. With the quails still in it. So you have not forgotten me after all. I shall close my eyes, only for a moment…'], ['teddy', 'glad', 'It is raining! And that sheaf goes into the corner of the room on Christmas Eve, just as it did when Grandpa was small.']],
+        clues: { kitchen: 'They have set the table in the cottage for everybody who helped, and there is fresh bread. The door stands open' },
     },
     kitchen: {
         draw: ['mixer'],
@@ -115,7 +122,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'glad', 'Grandma\'s board! I once fell asleep on it and was nearly baked. Drive slowly, the dough likes that. It does not like haste.']],
         before: { boss: [['zakwas', 'angry', 'Three days by the stove! Everybody says: how nicely he RISES. And then they put me into somebody ELSE!']] },
         outro: [['zakwas', 'glad', 'I have arms. I have BUTTONS! Look, everybody, I have become something!'], ['teddy', 'calm', 'The biggest at the whole table. If anything ever happens to your little ones, up there in the tree, somebody will come for them. I promise.']],
-        clues: { treehouse: 'You have opened the window yourself. Out there, in the tree across the garden, somebody has left a light on' },
+        clues: { treehouse: 'You have opened the window yourself. Out there, in the tree across the garden, somebody has left a light on', clinic: 'Somebody left the window open too long, and now the nursery smells of raspberry tea and eucalyptus' },
+    },
+    clinic: {
+        why: { triage: 'Four plushies caught a chill from the open window. Pick them up with [fire] and bring them to the clinic tent.', ward: 'The germs are coming for the clinic along the bandages! Drive onto the price tags on the quilt to put up aid stations, and fill them up with [missile] when they run dry.', boss: 'Baron Fever is shivering at 41 degrees. Do not fight him: drive onto the care pads in the right order, and use each of them with its own key until he is down to 36.6.' },
+        intro: [['teddy', 'worried', 'Achoo! That open kitchen window let a draught into the whole house. Good thing Pola the ambulance is on duty.']],
+        before: { boss: [['fever', 'angry', 'Brrr! Forty-one degrees and THREE blankets! Do not come near me with cannons — bring me tea, ice, and some peace!']] },
+        outro: [['fever', 'glad', 'Thirty-six point six... oh, that is lovely. Thank you, little ambulance. I think I can finally sleep now.'], ['teddy', 'calm', 'No cannons, no bruised noses — just warm tea and the right order. Up in the tree house, somebody is still waiting.']],
+        clues: { treehouse: 'The nursery window opens onto the garden. Up in the branches, a lantern still burns in the tree house' },
     },
     playground: {
         draw: ['rings', 'wasps', 'queen'],
@@ -133,10 +147,10 @@ export const CHAPTERS = Object.freeze({
         clues: { treehouse: 'A ladder leans on the old apple tree. Up there somebody has built a house' },
     },
     treehouse: {
-        why: { ladder: 'The ants smell the gingerbread on you. Pull the ladder up: three turns of the crank. Shoot the crank or fly through it.', waves: 'She is hiding behind her lodgers. Ring the bell: a shutter opens, and what is behind it comes in. Shoot down everything that flies in.', boss: 'Our tooth is in her nest, among everything else that shines. Shoot at her until she drops something, and take it to the shelf.' },
+        why: { ladder: 'The ants smell the gingerbread on you. Pull the ladder up: three turns of the crank. Shoot the crank or fly through it.', waves: 'She is hiding behind her lodgers. Ring the bell: a shutter opens, and what is behind it comes in. Shoot down everything that flies in.', boss: 'She is afraid of the dark, and what shines keeps her company: your torch, your alarm clock, our tooth. Shoot at her until she drops something, and take it to the shelf. If you shine the torch at her, she will stop and stare.' },
         intro: [['teddy', 'worried', 'There is her nest, up in the corner. Do not be cross with her. She collects bright things because she is afraid of the dark.']],
         before: { boss: [['magpie', 'angry', 'Mine! What shines is mine! I swapped with the lady too: a tooth for a feather, a tooth for a feather!']] },
-        outro: [['magpie', 'sad', 'Take it. The other one I dropped in the stream, in the storm. The beaver has it. He says it makes a splendid nail.'], ['teddy', 'glad', 'Tooth three: B! Now it nearly sounds like something. And down to the stream.']],
+        outro: [['magpie', 'sad', 'Take it. The other one I dropped in the stream, in the storm. The beaver has it. He says it makes a splendid nail.'], ['teddy', 'glad', 'Tooth three: B! We will leave her the torch. With a light on, she need not steal any more. And look, the hatch is opening: down to the stream.']],
         clues: { stream: 'We pulled the ladder up. But the hole the ladder came through is still there', garden: 'Somebody has left the telescope pointing at the garden. In the garden it is already night. How can that be?' },
     },
     garden: {

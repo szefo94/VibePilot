@@ -39,6 +39,7 @@ import { MISSILE_CLOSE, THREAT, reportThreat } from '../ui/threatTone.js';
 import { clearMinions, spawnMinions, updateMinions } from './minions.js';
 import { buildAlien, buildGolem, buildKaiju, buildKraken, buildRobot, buildZombot } from './bossModels.js';
 import { buildDragon, buildHydra, buildPhoenix, buildSerpent } from './mythModels.js';
+import { giantDuel } from './bossDuels.js';
 import { createPhases } from './bossPhases.js';
 import { updateUnitLabel } from '../ui/labels.js';
 import { bossVolume, playBeamHum, playFireBreath, playNova, playWaterJet } from '../audio.js';
@@ -207,6 +208,7 @@ export function spawnBoss(kind = null, { near = null, hpMul = 1, hp = null, maxH
     };
     b.rewardXp = au.xpValue; b.reborn = reborn;
     b.phases = createPhases(au, model, { reborn, on: (event, text) => phaseEvent(au, event, text) });
+    b.duel = giantDuel(k, { mouth: out => mouthPos(b, out), phase: () => b.phases.index, idle: () => b.phase === 'fight' && !b.attack }); // hardmode
     if (def.rebirth) au.cheatDeath = () => rebirth(au); // the phoenix: shot down once, it rises again (combat/hits.js)
     if (sharedReward) au.xpValue = 0; // multiplayer: paid to everyone instead
     airUnits.push(au);
@@ -230,9 +232,11 @@ export function bossStatus() {
     if (!active) return null;
     const b = active.boss;
     return { kind: b.kind, name: b.def.name, title: b.def.title, color: b.def.color, hp: Math.max(0, active.hp), maxHp: active.maxHp, enraged: b.enraged, phase: b.phase, position: active.group.position,
-        note: b.phases.note(), guarded: b.phases.guarded, marks: b.phases.marks() };
+        note: b.phases.note(), guarded: b.phases.guarded, marks: b.phases.marks(), duel: b.duel && b.phase === 'fight' ? { ...b.duel.status(), guard: true } : null };
 }
 export const bossShots = () => shots;
+/** The giant that is there now, for a recording (playlog/record.js): { kind, phase, duel }, or null. */
+export const bossNow = () => (active ? { kind: active.boss.kind, phase: active.boss.phases?.index ?? 0, duel: active.boss.duel ?? null } : null);
 /**
  * The boss in the air leaves now — it sinks back or flies off as at the end of its life, and is gone a few seconds later
  * (an 'escape'). Multiplayer's host: the run its boss closed is over. → whether a boss was there to send away.
@@ -254,6 +258,8 @@ export function updateBossSystem(dt) {
     for (let i = effects.length - 1; i >= 0; i--) if (!effects[i].update(dt)) { scene.remove(effects[i].mesh); effects.splice(i, 1); }
     if (active && !airUnits.includes(active)) finish(active);
     active?.boss.phases.step(dt);
+    const duel = active?.boss.duel;
+    if (duel && active.boss.phase === 'fight') { for (const u of airUnits) if (u.isBoss || u.isBossPart) u.blow = duel.blow; duel.step(dt); }
     // Homing boss missiles sound the warning tone like an ace's
     let near = Infinity, homing = false;
     for (const s of shots) if (s.homing && !s.decoyed && s.target?.local) { homing = true; near = Math.min(near, s.mesh.position.distanceTo(plane.position)); }
@@ -267,6 +273,7 @@ function finish(au) {
         runHooks('bossEvent', 'defeat', au);
     } else runHooks('bossEvent', 'escape', au);
     clearAttack(b);
+    b.duel?.stop();
     b.phases.clear();
     clearMinions();
     for (const e of effects) scene.remove(e.mesh);
@@ -277,6 +284,7 @@ function finish(au) {
 /** One boss's behaviour, every step (ai.js). */
 export function updateBoss(au, dt) {
     const b = au.boss, g = au.group, def = b.def;
+    if (b.duel && b.phase === 'fight') dt *= b.duel.tempo; // (nearly still while he is open)
     b.t += dt / 60; b.frames += dt;
     T = nearestPilot(g.position) ?? localPilot;
     turnToPilot(b, g, dt);
@@ -292,7 +300,7 @@ export function updateBoss(au, dt) {
     } else if (b.phase === 'fight') {
         move(au, dt);
         if (!b.enraged && au.hp < au.maxHp / 2) { b.enraged = true; runHooks('bossEvent', 'enrage', au); }
-        if (!b.noEscape && b.frames > BOSS.life) { b.phase = 'leave'; b.leaveAt = b.frames; clearAttack(b); runHooks('bossEvent', 'leaving', au); }
+        if (!b.noEscape && b.frames > BOSS.life * (b.duel ? 3 : 1)) { b.duel?.stop(); b.phase = 'leave'; b.leaveAt = b.frames; clearAttack(b); runHooks('bossEvent', 'leaving', au); }
         else attack(au, dt);
     } else { // leave: sink back / fly off, then vanish (an escape)
         g.position.y += (def.flies ? 1.2 : -0.5) * dt;
@@ -390,9 +398,9 @@ function attack(au, dt) {
     if (!T.alive) { clearAttack(b); return; }
     if (!b.attack) {
         const far = T.position.distanceTo(au.group.position) > BOSS.range;
-        if (far || (b.attackIn -= dt) > 0 || b.facing > BOSS.faceCone) return; // turns to the pilot first
+        if (far || b.duel?.busy || (b.attackIn -= dt) > 0 || b.facing > BOSS.faceCone) return; // turns to the pilot first
         const list = b.phases.attacks(b.def.attacks);
-        b.attack = list[Math.floor(Math.random() * list.length)]; b.attackT = 0;
+        b.attack = list[b.duel ? (b.nth = (b.nth ?? -1) + 1) % list.length : Math.floor(Math.random() * list.length)]; b.attackT = 0; // (a duel can be learnt)
         b.attackIn = BOSS.attackEvery * difficulty().enemyFireInterval * (b.enraged ? BOSS.enragedFactor : 1);
         if (b.kind === 'hydra') b.attackIn *= 1 - 0.12 * b.phases.lostOf(0); // the heads left are angrier
     }
@@ -409,6 +417,8 @@ function emitterPos(b, out) {
     const mouths = b.model.emitters?.filter((_, i) => b.model.heads[i].visible && attached(b.model.heads[i])); // a head cut off spits no more
     return (mouths?.length ? mouths[(b.shotN = (b.shotN ?? -1) + 1) % mouths.length] : b.model.emitter).getWorldPosition(out);
 }
+/** The same place all the time: of several mouths the first that is left. */
+const mouthPos = (b, out) => (b.model.emitters?.find((_, i) => b.model.heads[i].visible && attached(b.model.heads[i])) ?? b.model.emitter).getWorldPosition(out);
 /** Is no node above `o` hidden (broken off)? */
 function attached(o) { for (; o; o = o.parent) if (!o.visible) return false; return true; }
 /** The phoenix's rebirth: at 0 HP the first time, it bursts into flame and rises again, enraged. */

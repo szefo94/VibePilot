@@ -7,7 +7,7 @@
  *           and this map preselected. The Plot is never a room mode: the quest story stays single-player (D-18). Toybox: its
  *           story (toybox/story, ?story), a road through all the places, and the places.
  *   brief   What is chosen: what it is, the goal, against whom, in what, the best result, and its own choices (a story's
- *           chapter, any one reached so far; the camp a raid begins at, ?from=; the difficulty), then Start.
+ *           chapter, any one reached so far; the camp a raid begins at, ?from=; the difficulty; how the bosses fight), then Start.
  *
  * The brief shows the entry under the mouse or the focus, and otherwise the chosen one. A click or a tap chooses, another one on
  * the same entry flies; Enter and a gamepad's confirm fly at once, for the focus has shown the brief already. Start (also
@@ -21,16 +21,18 @@
  * imported only when an online mode is flown.
  */
 import { onLanguage, tr } from '../core/i18n.js';
-import { onSettingChange, setSetting, settings } from '../core/settings.js';
+import { onSettingChange, savedSetting, setSetting, settings } from '../core/settings.js';
 import { storageGet, storageSet } from '../core/storage.js';
 import { onHook } from '../game/hooks.js';
 import { offBackGuard, setStartMenu, startGame } from '../game/session.js';
+import { canBeHard, flight, hardMode, held } from '../game/hardmode.js';
 import { kids } from '../game/kids.js';
 import { BRIEFS, byLevel, levelOf } from '../toybox/briefs.js';
 import { PLACES, baseOf, bestOf, placeOf, planOf, resultId, totalStars } from '../toybox/catalog.js';
 import { MAIN, PARTS as TALE_PARTS, PIECES, ROUTE } from '../toybox/story/route.js';
 import { go, guestsOf, pieces, reached, saga } from '../toybox/story/save.js';
 import { ARCS, PARTS } from '../game/questData.js';
+import { islandBest } from '../game/islandBests.js';
 import { loadStory, pickChapter } from '../game/storySave.js';
 import { state } from '../state.js';
 import { craftIcon, craftName } from './craftIcons.js';
@@ -45,8 +47,10 @@ const PLACE = placeOf(params.get('toybox')), BASE = MAP === 'toybox' ? baseOf(PL
 const begin = { [PLACE.id]: BASE }, beginAt = p => begin[p.id] ?? 0;
 /** The chapter of the Toybox's story that Start flies. */
 let turned = TALE ? PLACE.id : saga().at;
-/** Is this entry of the Toybox what the page has loaded? */
-const onPage = e => (e.id === 'tale' ? TALE && turned === PLACE.id : MAP === 'toybox' && !TALE && e.id === PLACE.id && beginAt(PLACE) === BASE);
+/** Does the flight of that place go to its hardmode record? */
+const hardAt = p => hardMode() && canBeHard(p.id);
+/** Is this entry of the Toybox what the page has loaded? Not if its mission has been drawn for the other mode. */
+const onPage = e => (flight.hard === null || flight.hard === hardAt(PLACE)) && (e.id === 'tale' ? TALE && turned === PLACE.id : MAP === 'toybox' && !TALE && e.id === PLACE.id && beginAt(PLACE) === BASE);
 
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const HINT = {
@@ -54,18 +58,22 @@ const HINT = {
     bedroom: () => tr('The empty Bedroom · a developer page'),
     toybox: () => tr`A mission of a few minutes in each place · tasks and bosses change from flight to flight · ★ ${totalStars()} / ${PLACES.length * 3}`,
 };
-const islandsBest = () => (state._highScore ? tr`${state._highScore} points · Conquest and Plot share it` : null);
+/** The best on this map in that mode, and on all maps. */
+const islandsBest = id => () => {
+    const here = islandBest(window.__vpSeed, id), all = state._highScore;
+    return here ? tr`${here} points on this map · ${Math.max(here, all)} on all maps` : all ? tr`None on this map yet · ${all} on all maps` : null;
+};
 /**
  * What the list holds. An entry: { id, name, hint, about, foe, goal(): its text, rides: ids of ui/craftIcons.js } and, where it has them, icon,
- * stars(), best(): the best result as a text, null before the first (no best(): no such line), tag, online, difficulty: it can be
+ * stars(), top(): the best flight, for the card's corner, best(): the best result as a text, null before the first (no best(): no such line), tag, online, difficulty: it can be
  * chosen. An online mode's id is its MODES key in src/net/protocol.js (the names are that table's).
  */
 const mode = (id, name, hint, about, goal, foe, more) => ({ id, name, hint, about, foe, goal: () => tr(goal), rides: ['jet'], ...more });
 const online = (...entry) => mode(...entry, { online: true });
 const ENTRIES = {
     islands: [
-        mode('conquest', 'Conquest', 'Take the hostile bases one by one', 'War over a chain of islands: hunt the bases down one after another, with enemy fighters and aces in the air.', 'Conquer every hostile base on the map', 'Bases with flak, fighters and enemy aces', { best: islandsBest, difficulty: true }),
-        mode('plot', 'Plot', 'A story in ten chapters · each one ends with a giant boss', 'The islands with a story: characters, quests and a giant monster at the end of every chapter.', 'Play through ten chapters, quest by quest', 'Enemy bases and fighters, then a giant boss', { best: islandsBest, difficulty: true, tag: 'Freaky mode' }),
+        mode('conquest', 'Conquest', 'Take the hostile bases one by one', 'War over a chain of islands: hunt the bases down one after another, with enemy fighters and aces in the air.', 'Conquer every hostile base on the map', 'Bases with flak, fighters and enemy aces', { best: islandsBest('conquest'), difficulty: true }),
+        mode('plot', 'Plot', 'A story in ten chapters · each one ends with a giant boss', 'The islands with a story: characters, quests and a giant monster at the end of every chapter.', 'Play through ten chapters, quest by quest', 'Enemy bases and fighters, then a giant boss', { best: islandsBest('plot'), difficulty: true, tag: 'Freaky mode' }),
         online('tdm', 'Team deathmatch', 'Red vs Blue · bots fill the teams', 'Two teams over the islands. Bots take the empty seats, so there is always a full match.', 'Shoot down more than the other team', 'The other team: players and bots'),
         online('ctf', 'Capture the flag', 'Bring the enemy flag home · bots fill the teams', 'Fetch the flag from the enemy base and bring it home before they get yours.', 'Bring the enemy flag home more often than they do', 'The other team: players and bots'),
         online('coop', 'Co-op', 'Waves of bots · a shared pool · a boss at the end', 'All players on one side, against wave after wave, with one pool of lives for everybody.', 'Survive the waves and beat the boss', 'Waves of bots and a boss'),
@@ -81,8 +89,8 @@ const ENTRIES = {
     }, ...PLACES.map(p => ({ // (a place without a brief of its own has its hint)
         rides: [], about: p.hint, ...BRIEFS[p.id], id: p.id, icon: p.icon, name: p.name, hint: p.hint, place: p,
         goal: () => (onPage(p) ? planOf(p) : p.steps).map(step => tr(step)).join(' → '),
-        stars: () => bestOf(p.id)?.stars ?? 0,
-        best() { const b = bestOf(resultId(p, beginAt(p))); return b && tr`${b.points} points · ${clock(b.seconds)} · toys ${b.toys}/3`; },
+        hard: () => hardAt(p), stars: () => bestOf(resultId(p, 0, hardAt(p)))?.stars ?? 0, top: () => bestOf(resultId(p, 0, hardAt(p))),
+        best() { const b = bestOf(resultId(p, beginAt(p), hardAt(p))); return b && tr`${b.points} points · ${clock(b.seconds)} · toys ${b.toys}/3`; },
     }))],
 };
 const localMode = () => (settings.freakyMode ? 'plot' : 'conquest');
@@ -108,10 +116,15 @@ function setStars(el, stars) {
 function card(e) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = e.icon ? 'place-card' : `mode-card${e.online ? ' online' : ''}`;
-    b.dataset.action = 'entry'; b.dataset.value = e.id;
+    b.dataset.action = 'entry'; b.dataset.value = e.id; b.classList.toggle('hard', !!e.hard?.());
     b.innerHTML = e.icon ? `<span class="place-icon" aria-hidden="true">${e.icon}</span><span class="place-rides">${e.rides.map(craftIcon).join('')}</span><span class="mode-title"></span><span class="place-stars" role="img"></span>` : '<span class="mode-title"></span><span class="mode-hint"></span>';
     b.querySelector('.mode-title').textContent = tr(e.name);
     if (e.stars) setStars(b.querySelector('.place-stars'), e.stars()); else b.querySelector('.place-stars')?.remove();
+    const top = e.top?.();
+    if (top) {
+        const el = Object.assign(document.createElement('span'), { className: 'place-best', title: tr`Best: ${top.points} points · ${clock(top.seconds)}` });
+        el.append(Object.assign(document.createElement('b'), { textContent: top.points }), clock(top.seconds)); b.append(el);
+    }
     if (!e.icon) b.querySelector('.mode-hint').textContent = tr(e.hint);
     if ((e.tag && !e.icon) || e.online) b.querySelector('.mode-title').append(Object.assign(document.createElement('span'), { className: 'mode-tag', textContent: tr(e.tag ?? 'online') }));
     return b;
@@ -134,6 +147,7 @@ function renderPick() {
 function renderBrief() {
     if (locked) return;
     const e = shown(), stars = $('.start-brief .place-stars');
+    menu.dataset.ride = e.rides[0] ?? 'jet'; // the Hangar opens at it (ui/hangar.js)
     $('.brief-icon').textContent = e.icon ?? '';
     $('.brief-name').textContent = e.id === 'tale' ? tr(e.tag) : tr(e.name);
     stars.hidden = !e.stars;
@@ -149,9 +163,17 @@ function renderBrief() {
         return [dt, dd];
     }));
     $('.difficulty-toggle').hidden = !e.difficulty;
-    renderBases(e.place);
+    renderBases(e.place); renderBossMode(e);
     startButton.textContent = tr(loading ? 'Loading…' : e.online ? 'Rooms ▶' : 'Start');
     renderChapter(e);
+}
+const HELD = { kids: 'Hardmode is off while the game is set for kids.', copilot: 'In hardmode you steer by yourself: switch the co-pilot off first.' };
+/** How the bosses fight: where there is one, and whether he knows hardmode. */
+function renderBossMode(e) {
+    const box = $('.boss-mode'), can = !e.place || canBeHard(e.place.id), why = held(), hard = savedSetting('bossMode') === 'hard';
+    box.hidden = !(e.place || e.id === 'tale' || e.id === 'plot'); if (box.hidden) return;
+    for (const b of box.querySelectorAll('button')) { const its = b.dataset.value === 'hard'; b.disabled = its && !can; b.setAttribute('aria-pressed', String(its === (hard && can && !why))); }
+    box.querySelector('.boss-mode-note').textContent = tr(!can ? 'No hardmode here: nobody shoots on this mission.' : hard && why ? HELD[why] : hard ? 'Bosses announce every blow. Dodge on the flash, crack the guard with quick shots, break it with a heavy hit, then strike.' : 'Easier fights, without the duel.');
 }
 /** Where to begin, in a place with bases: each with the stars earned from there. */
 function renderBases(place) {
@@ -166,7 +188,7 @@ function renderBases(place) {
         b.setAttribute('aria-pressed', String(i === beginAt(place)));
         b.innerHTML = '<span class="mode-title"></span><span class="place-stars" role="img"></span><span class="mode-hint"></span>';
         b.querySelector('.mode-title').textContent = tr(o.name); b.querySelector('.mode-hint').textContent = tr(o.hint);
-        setStars(b.querySelector('.place-stars'), bestOf(resultId(place, i))?.stars ?? 0);
+        setStars(b.querySelector('.place-stars'), bestOf(resultId(place, i, hardAt(place)))?.stars ?? 0);
         return b;
     }));
     if (had) box.querySelector(`[data-value="${had}"]`).focus({ preventScroll: true });
@@ -260,7 +282,7 @@ export function lockStartFlow(summary) {
     locked = true;
     menu.classList.add('start-locked');
     $('.start-summary').textContent = summary; $('.start-summary').hidden = false;
-    $('.story-chapter').hidden = $('.base-choice').hidden = true; $('.difficulty-toggle').hidden = false;
+    $('.story-chapter').hidden = $('.base-choice').hidden = $('.boss-mode').hidden = true; $('.difficulty-toggle').hidden = false;
     startButton.textContent = tr('Start');
     if (!menu.hidden) startButton.focus({ preventScroll: true });
 }
@@ -271,11 +293,12 @@ menu.addEventListener('click', e => {
     const { action, value } = b.dataset;
     if (action === 'chapter') leaf(Number(value));
     else if (action === 'map-kind') showMap(value);
+    else if (action === 'boss-mode') { pick(shown().id); setSetting('bossMode', value); }
     else if (action === 'base') { const e = shown(); pick(e.id); begin[e.id] = baseOf(e.place, value); renderBrief(); }
     else if (action === 'entry') { if (!e.detail || picked[kind] === value) { hovered = value; startGame(); } else pick(value); } // (no detail: a key or a gamepad)
 });
 
-onSettingChange(key => { if (key === 'kids' && !locked) renderList(); });
+onSettingChange(key => { if (['kids', 'bossMode', 'copilot'].includes(key) && !locked) renderList(); });
 
 // --- Looking: the mouse over an entry, the focus on it ---
 const entryAt = target => target.closest?.('[data-action="entry"]')?.dataset.value ?? null;

@@ -11,7 +11,7 @@
  *     tool      is its tool down (out)?          lock   true: the tool stays as it is
  *     load      0 … 1, what slows it down; mud: frames for which its wheels are clogged
  *     blocks    [{ x, z, r }] what it cannot drive through besides the solids
- *     onHorn(t), onTool(down)       told of it
+ *     onHorn(t), onTool(down)       told of it · horn: { does, says }, what the horn is for in another place than Grandpa's field
  *     spot(ahead, out)              the point on the ground so far ahead of its middle (behind: negative)
  *     shove(dx, dz, mud)            somebody pushes it, and leaves mud on it
  */
@@ -25,18 +25,23 @@ import { bison, ciapek } from '../../toybox/rooms/barnModels.js';
 import { loader as loaderModel, plough as ploughModel } from '../../toybox/rooms/fieldModels.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { plane } from '../plane.js';
-import { GEAR, keepOut, newRide, roll } from './farmDrive.js';
+import { GEAR, keepOut, newRide, roll, steerWheels } from './farmDrive.js';
 
-const RIDE = 12, F = groundLevel, HONK = 40, TURBO_FOR = 2 * TARGET_FPS, REACH = { close: 0.8, normal: 1, far: 1.3 };
+/** How far the plane flies over the ground its machine stands on. */
+export const RIDE = 12;
+const F = groundLevel, HONK = 40, TURBO_FOR = 2 * TARGET_FPS, REACH = { close: 0.8, normal: 1, far: 1.3 };
 const SMOKE = [0.22, 0.22, 0.24], DUST = [0.72, 0.62, 0.46], MUD = [0.34, 0.24, 0.15];
 const near = (a, b, k, dt) => a + (b - a) * (1 - Math.pow(1 - k, dt)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export const rig = {
-    t: newRide(), id: null, tool: false, lock: false, load: 0, mud: 0, blocks: [], onHorn: null, onTool: null,
+    t: newRide(), id: null, tool: false, lock: false, load: 0, mud: 0, blocks: [], onHorn: null, onTool: null, horn: null,
     spot: (ahead, out) => out.set(rig.t.x + Math.sin(rig.t.heading) * ahead, F, rig.t.z + Math.cos(rig.t.heading) * ahead),
     shove(dx, dz, mud = 0) { rig.t.px += dx; rig.t.pz += dz; rig.mud = Math.max(rig.mud, mud); addShake(0.25); },
-    clear() { rig.onHorn = rig.onTool = null; rig.load = rig.mud = 0; rig.lock = false; rig.blocks.length = 0; },
+    clear() { rig.onHorn = rig.onTool = rig.horn = null; rig.load = rig.mud = 0; rig.lock = false; rig.blocks.length = 0; },
 };
+
+/** Which pair of wheels steers, and how far: the tractor's small ones in front, the combine's behind, which go the other way. */
+const STEERED = { tractor: [2, 0.42], combine: [2, -0.42], loader: [0, 0.38] };
 
 /** One machine: its model is `build()` → { root, body, wheels, act(tool 0 … 1, dt, v) }. */
 function machine({ id, name, size, points, eye, exhaust, build, ...more }) {
@@ -44,7 +49,7 @@ function machine({ id, name, size, points, eye, exhaust, build, ...more }) {
     const down = on => { if (rig.tool === on) return; rig.tool = on; _playFarm('tool'); rig.onTool?.(on); };
     const pose = () => { const t = rig.t; plane.position.set(t.x, F + RIDE, t.z); plane.quaternion.setFromEuler(new THREE.Euler(0, t.heading, 0)); plane.updateMatrixWorld(true); };
     const me = {
-        id, name, sticks: 'drive', points: points.map(([x, z, r]) => [x, r - RIDE + 6, z, r]), velocity: null, rev: 0, materials: [], sightAt: 0,
+        id, name, sticks: 'drive', gear, points: points.map(([x, z, r]) => [x, r - RIDE + 6, z, r]), velocity: null, rev: 0, materials: [], sightAt: 0,
         mesh() { m = build(); m.root.position.y = -RIDE; m.root.scale.setScalar(size); return m.root; },
         board() { rig.id = id; rig.tool = false; tool = 0; },
         leave() { if (rig.id === id) rig.id = null; },
@@ -56,6 +61,7 @@ function machine({ id, name, size, points, eye, exhaust, build, ...more }) {
             if (input.mouseX) { look = wrap(look - input.mouseX); idle = 0; } else if ((idle += dt) > 70 && Math.abs(t.v) > 0.2) look = near(look, 0, 0.05, dt);
             const v = Math.abs(t.v) / gear.speed; me.rev = near(me.rev, Math.min(1, Math.max(v, Math.abs(input.forward) * 0.8) + (turbo > 0 ? 0.3 : 0)), 0.08, dt);
             for (const w of m.wheels) w.rotation.x += t.v / (w.r * size) * dt;
+            steerWheels(m.wheels, input.turn, dt, ...STEERED[id]);
             shake += (0.5 + v) * dt; m.body.position.y = Math.sin(shake * 1.7) * 0.5; m.body.rotation.z = Math.sin(shake * 0.31) * 0.008 * (1 + 2 * v) + t.rate * 1.2 * v; m.body.rotation.x = near(m.body.rotation.x, (input.forward > 0 && v < 0.5 ? -0.03 : 0), 0.1, dt);
             tool = near(tool, rig.tool ? 1 : 0, 0.13, dt); m.act?.(tool, dt, t.v);
             const puff = turbo > 0 ? 0.9 : 0.06 + 0.16 * me.rev;
@@ -81,13 +87,13 @@ function machine({ id, name, size, points, eye, exhaust, build, ...more }) {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' }, ...more,
-        get keys() { return rows(...more.does); }, get touchHint() { return ['Stick: drive and turn', ...(rig.lock ? [] : [more.says[0]]), ...(rig.onHorn ? [more.says[1]] : [])]; },
+        get keys() { return rows(...more.does); }, get touchHint() { return ['Stick: drive and turn', ...(rig.lock ? [] : [more.says[0]]), ...(rig.onHorn ? [rig.horn?.says ?? more.says[1]] : [])]; },
     };
     me.velocity = new THREE.Vector3(); _v = new THREE.Vector3(); _w = new THREE.Vector3();
     return me;
 }
 /** Rows of the key list: what the machine's tool does, and who minds its horn. Out of force for now (rig.lock, nobody to hear it): no row. */
-const rows = (tool, horn) => [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ...(rig.lock ? [] : [['missile', tool]]), ...(rig.onHorn ? [['fire', horn]] : []), ['flares', 'Turbo: a short burst of speed'], ['rollLeft rollRight Mouse', 'Look about']];
+const rows = (tool, horn) => [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ...(rig.lock ? [] : [['missile', tool]]), ...(rig.onHorn ? [['fire', rig.horn?.does ?? horn]] : []), ['flares', 'Turbo: a short burst of speed'], ['rollLeft rollRight Mouse', 'Look about']];
 
 export const tractor = machine({
     id: 'tractor', name: 'Ciapek the tractor', size: 0.62, points: [[0, 20, 15], [0, -14, 19]], eye: { back: 128, up: 104, ahead: 46 }, exhaust: [8, 88, 38],

@@ -26,7 +26,7 @@ The best arcade flying games (Ace Combat, Luftrausers, Sky Force, StarFox) conve
 
 ## Where the game is now
 
-The Islands, the Toybox with 38 places and its story, and six online modes are all playable. Open, larger than a table row:
+The Islands, the Toybox with 40 places and its story, and six online modes are all playable. Open, larger than a table row:
 
 - **Real devices:** a pass on phones, Safari, gamepads and the Steam Deck, and on frame rates with a real graphics card. Tests so far ran in Chromium with a software renderer.
 - **Playtests:** difficulty and star times in the Toybox come from scripted pilots and need people.

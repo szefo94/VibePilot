@@ -14,6 +14,7 @@
  * `beginHits(weapon, { shooter })` is damage by someone else in this game (an ace): the unitHit hook runs (so
  * multiplayer syncs it), but no player reward, marker, sound or notification; finish() reports the XP of what
  * died so the shooter can be paid.
+ * `echo`: a hit that was counted already and is passed on, or a kill of the story's: a duel (combat/duel.js, `target.blow`) lets it through whole.
  * Deaths are applied in finish(), after the caller's scans, because removal mutates the arrays being
  * scanned; a target killed twice in one blast dies — and rewards — once.
  */
@@ -30,7 +31,7 @@ import { runHooks } from '../game/hooks.js';
 import { quietly } from '../ui/notifications.js';
 import { onUnitDamaged } from '../effects/fire.js';
 
-export function beginHits(weapon, { remote = false, shooter = null } = {}) {
+export function beginHits(weapon, { remote = false, shooter = null, echo = false } = {}) {
     const dead = new Set();
     let anyHit = false, broke = false; // broke: a boss's part came off
     return {
@@ -46,6 +47,7 @@ export function beginHits(weapon, { remote = false, shooter = null } = {}) {
                 if (target.userData.hp <= 0) dead.add(target);
             } else if (kind === 'air') {
                 if (!(target.hp > 0) || (target.friendly && !remote)) return false; // allies: the player's weapons pass them by
+                if (target.blow && !remote) amount = target.blow(amount, weapon, { shooter, echo }); // hardmode: what his guard leaves of it
                 if (target.absorb && !((amount = target.absorb(amount)) > 0)) return false; // a guarded boss, a part whose turn it isn't
                 if (target.proxy) { target.proxy.damage(amount, weapon); anyHit = true; return true; }
                 if (target.resist && !((amount = target.resist(amount, weapon)) > 0)) return false; // armour: how much of it gets through (src/toybox/bosses.js)

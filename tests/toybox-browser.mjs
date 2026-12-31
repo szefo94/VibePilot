@@ -57,11 +57,16 @@ async function menu() {
     await Promise.all([page.waitForURL(/toybox=playground.*autostart/), page.click('#start-menu [data-action="start"]')]);
     await ready(page);
     check('menu: Start flies it straight away', await page.evaluate(async () => !(await import('/src/state.js')).state.awaitingStart && document.getElementById('start-menu').hidden));
+    await page.evaluate(() => { localStorage.setItem('vibepilot_toybox', JSON.stringify({ gamer: { stars: 2, points: 78, seconds: 171, toys: 1 } })); localStorage.setItem('vibepilot_island_bests', '[[42,1840,900],[77,0,4321]]'); });
     await page.goto(`${BASE}?toybox=playground`);
     await page.waitForSelector('.place-card');
+    check('menu: a place that was finished shows its best points and time, the others nothing', await page.evaluate(() => document.querySelectorAll('.place-best').length === 1 && document.querySelector('[data-value="gamer"] .place-best').textContent === '782:51'));
     await Promise.all([page.waitForURL(u => !u.search.includes('toybox')), page.click('[data-action="map-kind"][data-value="islands"]')]);
     await page.waitForSelector('.map-pick:visible');
     check('menu: back on the islands there are no places and the difficulty returns', await page.evaluate(() => !document.querySelector('.place-card') && !document.querySelector('.difficulty-toggle').hidden && !performance.getEntriesByType('resource').some(r => /toybox\/(index|places|scenery)\.js/.test(r.name))));
+    await Promise.all([page.waitForURL(/seed=42/), page.click('.map-best [data-seed="42"]')]);
+    await page.waitForSelector('.map-best button');
+    check('menu: the islands have a best score for this map, and buttons for the best maps', await page.evaluate(() => document.querySelector('.brief-facts').textContent.includes('1840 points on this map') && [...document.querySelectorAll('.map-best button')].map(b => b.dataset.seed).join() === '77,42' && document.querySelector('.map-best [data-seed="42"]').disabled));
     await page.context().close();
 }
 
@@ -209,7 +214,7 @@ async function crashes() {
 
 /** What is carried and switched on, in the gamer's bedroom: the plane is set down at each spot. */
 async function switches() {
-    const page = await open('toybox=gamer&seed=5&autostart&invulnerable');
+    const page = await open('toybox=gamer&seed=5&rest=3&autostart&invulnerable');
     await page.evaluate(() => { window.__hold = true; });
     const r = await debug(page, `async T => {
         const [{ simulate }, { plane }, { state }, { trigger }, { _gameOverPos }] = await Promise.all(['game/simulation.js', 'player/plane.js', 'state.js', 'toybox/triggers.js', 'player/camera.js'].map(m => import('/src/' + m)));
@@ -219,7 +224,10 @@ async function switches() {
         state._playerDown = true; T.run.down = 0.05; _gameOverPos.copy(plane.position); for (let i = 0; i < 6; i++) simulate(1); // a wreck loses it
         out.lost = note();
         for (const at of items) { go(new V(...at), 2); go(new V(0, 380, 0)); go(new V(...to.at), 2); }
-        out.next = T.run.task;
+        const clocked = T.run.times[0];
+        state.planeHP = 50; go(new V(0, 380, 0), 60); // the breather between two tasks
+        out.rest = { task: T.run.task, left: T.run.rest, counted: T.run.times[0] - clocked, safe: state._graceTimer > 0 };
+        go(new V(0, 380, 0), 180); out.next = T.run.task;
         // A trigger by itself: from outside only, once for each arming, by a flight or not at all
         let n = 0; const at = new V(0, 300, 200), t = trigger({ at, r: 30, onSet: () => n++ }), step = p => { plane.position.copy(p); t.step(1); return n; }, far = new V(0, 300, 300);
         out.trigger = [step(at), (t.arm(), step(at)), step(far), step(at), step(far), step(at), (t.arm(), step(far)), step(at)];
@@ -227,6 +235,7 @@ async function switches() {
         return out;
     }`);
     check('a cartridge is carried, lost in a crash, and three of them start the game', /^You are carrying/.test(r.held) && /^Fly to a/.test(r.lost) && r.next === 1, r);
+    check('between two tasks a breather: the next waits, the clock stands, nothing hurts', r.rest.task === 0 && r.rest.left > 0 && r.rest.counted === 0 && r.rest.safe, r.rest);
     check('a trigger: set off from outside, once for each arming', r.trigger.join() === '0,0,0,1,1,1,1,2', r.trigger);
     const stars = await debug(page, `T => {
         const seen = []; T.run.toys = 0; T.run.crashes = 0;
@@ -258,7 +267,7 @@ const phone = { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile:
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 400)));
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(','); // --only=menu,room   just these parts
 // the machines without guns are driven by their own suites (tests/toybox-<place>-browser.mjs): the pilots here cannot
-const MACHINES = ['railway', 'snow', 'fossil', 'camp', 'scrap', 'yard', 'birthday', 'blocks', 'pastry', 'pond'];
+const MACHINES = ['wheat', 'railway', 'snow', 'fossil', 'camp', 'scrap', 'yard', 'birthday', 'blocks', 'pastry', 'pond', 'clinic'];
 const parts = { menu, crashes, switches, weapons, hose: gardenHose, ...Object.fromEntries(PLACES.filter(({ id }) => !MACHINES.includes(id)).map(({ id }) => [id, () => mission(id)])) };
 // four pages at a time: with every place opened at once each of them took longer than Playwright waits
 const queue = Object.entries(parts).filter(([name]) => !only || only.includes(name));

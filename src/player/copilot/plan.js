@@ -42,10 +42,11 @@ const pointOf = (u, up, out) => { out.copy(entityPosition(u)); out.y += u.aimUp 
 function pick(b, eye, o) {
     let best = null, least = Infinity;
     for (const u of b.units) {
-        if (!isAlive(u) || u.friendly || u.userData?.decoy) continue;
+        if (!isAlive(u) || u.friendly || (u.userData?.decoy && !u.lobOnly)) continue;
+        if (u.lobOnly && !(o.lob && state.missileAmmo > 0)) continue; // (on a roof: something else while the mortar is loaded)
         pointOf(u, b.up, _v); const d = _v.distanceTo(eye); if (o.aside && !b.fight && d > o.reach) continue;
         const ok = seen(eye, _v), turn = _w.subVectors(_v, eye).normalize().angleTo(o.from ?? o.nose);
-        const cost = d + turn * (o.from ? 420 : 90) + (ok ? 0 : o.lob && d < o.lob.far ? 200 : 700) + (u === plan.foe ? -70 : 0) - (u.pulls || u.gnaws ? 500 : 0); // (first whoever is at what has to be guarded)
+        const cost = d + turn * (o.from ? 420 : 90) + (ok ? 0 : o.lob && d < o.lob.far ? 200 : 700) + (u === plan.foe ? -70 : 0) - (u.pulls || u.gnaws || u.lobOnly ? 500 : 0); // (first whoever is at what has to be guarded)
         if (cost < least) { least = cost; best = { u, ok }; }
     }
     return best;
@@ -80,7 +81,7 @@ const PLACE_ = Object.freeze({ hp: 1, userData: {} }); // something to aim at th
 
 // --- The key ---------------------------------------------------------------------------------------------------------------
 // (the buttons on a phone are short; here there is room)
-const WORDS = { SHELL: 'Shoot', GUN: 'Shoot', CORK: 'Shoot', WATER: 'Water', ROCKET: 'Rocket', MORTAR: 'Mortar', TORP: 'Torpedo', SONAR: 'Sonar', DROP: 'Let go', MINE: 'Mine', SPRING: 'Jump', LADDER: 'Ladder', MAGNET: 'Magnet', CUBE: 'Shoot', FLOUR: 'Flour', BLOW: 'Blow', WEIGHT: 'Weight', SWING: 'Swing', PLUNGE: 'Drop', THROW: 'Throw', SQUAD: 'Squad', SHIELDS: 'Shields' };
+const WORDS = { SHELL: 'Shoot', GUN: 'Shoot', CORK: 'Shoot', WATER: 'Water', ROCKET: 'Rocket', ACORN: 'Acorn', MORTAR: 'Mortar', TORP: 'Torpedo', SONAR: 'Sonar', DROP: 'Let go', MINE: 'Mine', SPRING: 'Jump', LADDER: 'Ladder', MAGNET: 'Magnet', CUBE: 'Shoot', FLOUR: 'Flour', BLOW: 'Blow', WEIGHT: 'Weight', SWING: 'Swing', PLUNGE: 'Drop', THROW: 'Throw', SQUAD: 'Squad', SHIELDS: 'Shields', CARE: 'Care', PULSE: 'Pulse', SIREN: 'Siren' };
 const PLANE = { fire: 'Shoot', missile: 'Rocket', bomb: 'Bomb', flares: 'Flares', boost: 'Faster' }, LABEL = { fire: 'shoot', missile: 'missile', bomb: 'bomb', flares: 'flare' };
 /** What an action is called on the big key: by the vehicle's own button, where it has one. */
 export const labelOf = action => { const own = action !== 'boost' && vehicle()?.labels?.[LABEL[action]]; return own ? WORDS[own] ?? own : PLANE[action]; };
@@ -96,7 +97,7 @@ function propose(b, o) {
     const d = plan.foe ? plan.at.distanceTo(o.eye) : Infinity;
     if (plan.foe && o.lob) { // behind a wall, or behind armour a shell rings off: over it
         const armour = plan.foe.sealed?.(_v.subVectors(plan.at, o.eye).normalize());
-        if ((!plan.seen || armour) && d > o.lob.near && d < o.lob.far) return say('missile');
+        if ((!plan.seen || armour || plan.foe.lobOnly) && d > o.lob.near && d < o.lob.far) return say('missile');
     }
     if (plan.foe && plan.seen && d < o.reach) {
         if (!o.lob && cool <= 0 && tough(plan.foe) && state.missileAmmo > 0 && state.missileMaxAmmo > 0 && d > 60) return say('missile');

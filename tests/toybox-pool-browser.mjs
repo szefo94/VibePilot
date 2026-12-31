@@ -64,9 +64,9 @@ async function byLot() {
         const page = await open('toybox=room&autostart', context);
         const r = await page.evaluate(async () => {
             const [{ _toyboxDebug: T }, { simulate }] = await Promise.all(['toybox/index.js', 'game/simulation.js'].map(m => import(`/src/${m}`))); simulate(1);
-            return { ids: T.list.map(s => s.id), steps: T.list.map(s => s.step), kept: JSON.parse(localStorage.getItem('vibepilot_toybox_drawn')).room, plan: (await import('/src/toybox/catalog.js')).planOf(T.place), caps: T.run.caps, points: T.list.reduce((n, s) => n + s.points, 0), list: T.list };
+            return { ids: T.list.map(s => s.id), steps: T.list.map(s => s.step), kept: JSON.parse(localStorage.getItem('vibepilot_toybox_drawn')).room, plan: (await import('/src/toybox/catalog.js')).planOf(T.place), caps: T.run.caps, own: T.map.caps, points: T.list.reduce((n, s) => n + s.points, 0), list: T.list };
         });
-        seen.add(r.ids.join()); if (r.kept.join() !== r.ids.filter(Boolean).join() || r.plan.join() !== r.steps.join() || r.points !== 100 || r.caps.soft !== capsOf(r.list).soft) wrong.push(r);
+        seen.add(r.ids.join()); if (r.kept.join() !== r.ids.filter(Boolean).join() || r.plan.join() !== r.steps.join() || r.points !== 100 || r.caps.soft !== capsOf(r.list, r.own ?? undefined).soft) wrong.push(r);
         await page.close();
     }
     check('five flights in a row are not all the same, and the menu and the memory know what was drawn', seen.size >= 2 && !wrong.length, wrong.length ? wrong : [...seen]);

@@ -27,6 +27,7 @@ export const TOUCH_LAYOUTS = Object.freeze({
     plough: farm,
     excavator: farm,
     firetruck: farm,
+    ambulance: farm,
     crane: farm,
     squad: farm,
     bintruck: farm,

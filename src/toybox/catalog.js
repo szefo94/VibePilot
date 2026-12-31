@@ -8,7 +8,7 @@
  *   placeOf(id)            the place of that id, else the first
  *   baseOf(place, id), resultId(place, i)   a place with `bases` can be begun at any of them: which one it is, and what its results are kept under
  *   bestOf(id)             { stars, points, seconds, toys } of the best flight there, or null
- *   saveResult(id, r)      keep `r` where it beats the best: → { record, starsUp }
+ *   saveResult(id, r)      keep `r` where it beats the best: → { record, starsUp, before: the best until now, or null }
  *   totalStars()           stars earned over all places
  *
  * Results have a storage key of their own, not a section of the career record: an older build drops the sections it does
@@ -23,7 +23,7 @@ export const PLACES = Object.freeze([
     { id: 'gamer', icon: '🎮', name: 'Gamer\'s bedroom', hint: 'The game got out of the screen', steps: ['Load the game console', 'Shoot down the pixel invaders', 'Beat the robot vacuum'] },
     { id: 'bathroom', icon: '🛁', name: 'Bathroom', hint: 'A sea battle in the tub', steps: ['Turn on the taps', 'Sink the tin fleet', 'Beat Admiral Quack'] },
     { id: 'attic', icon: '🦇', name: 'Stormy attic', hint: 'Light is your best weapon', steps: ['Bring the power back', 'Light the three lamps', 'Beat Count Brolly'] },
-    { id: 'workshop', icon: '🔧', name: 'Grandpa\'s workshop', hint: 'One machine starts the next', steps: ['Charge the crane\'s battery', 'See the train home', 'Stop the Driller'] },
+    { id: 'workshop', icon: '🔧', name: 'Grandpa\'s workshop', hint: 'One machine starts the next', steps: ['Put the fuses back', 'Charge the crane\'s battery', 'See the train home', 'Clear the Driller\'s barricade', 'Stop the Driller'] },
     { id: 'kitchen', icon: '🍲', name: 'Grandma\'s kitchen', hint: 'Turn it off before it boils over', steps: ['Clear the steam', 'Save the soups', 'Unplug the Mixer'] },
     { id: 'pastry', icon: '🍪', name: 'Grandma\'s pastry board', hint: 'A road roller against dough that rises', steps: ['Roll out the cake', 'Cut six gingerbread men', 'Flatten Zakwas'] },
     { id: 'treehouse', icon: '🌳', name: 'The tree house', hint: 'Pull up the ladder', steps: ['Pull up the ladder', 'Ring them in', 'Rob the Magpie'] },
@@ -33,10 +33,12 @@ export const PLACES = Object.freeze([
     { id: 'planetarium', icon: '🪐', name: 'The planetarium', hint: 'A school trip to the stars', steps: ['Set the planets going', 'Weather the meteors', 'Put out Professor Nova'] },
     { id: 'rug', icon: '🪖', name: 'The road rug', hint: 'In a wind-up tank, for once', steps: ['Topple the dominoes', 'Take the town back', 'Turn the Crusher over'] },
     { id: 'field', icon: '🚜', name: 'Grandpa\'s field', hint: 'No guns: a plough, a combine and a horn', steps: ['Plough the strip', 'Bring in the wheat', 'Out of the mud', 'Pull up the Turnip'] },
+    { id: 'wheat', icon: '🔥', name: 'The field at noon', hint: 'Fire in the wheat: a combine, an excavator and a fire engine', steps: ['Cut a belt across the wheat', 'Lead water down the old ditch', 'Save the thatched roof', 'Give Lady Midday her due'] },
     { id: 'railway', icon: '🚂', name: 'The cellar railway', hint: 'By train, with one key for the points', steps: ['Put the train together', 'Keep to the timetable', 'Help the Late One stop'] },
     { id: 'snow', icon: '❄️', name: 'The snowed-in estate', hint: 'A plough, and snow that stays where you push it', steps: ['Dig out the gritter', 'Win the snowball fight', 'Help Mister Drift home'] },
     { id: 'pond', icon: '🐟', name: 'The frozen pond', hint: 'A hovercraft that never stops where it should', steps: ['Blow four lanterns free', 'Score three goals', 'Find out what ails the pike'] },
     { id: 'camp', icon: '🚒', name: 'The scout camp', hint: 'A fire engine, and fire that creeps through the grass', steps: ['Put out three campfires', 'Save the tents', 'Calm the Bonfiend'] },
+    { id: 'clinic', icon: '🚑', name: 'The plush clinic', hint: 'An ambulance, a cold going round, and no guns', steps: ['Rescue the four plushies', 'Guard the clinic', 'Cure Baron Fever'] },
     { id: 'scrap', icon: '🧲', name: 'The scrapyard', hint: 'A crane, a magnet, and a load that swings', steps: ['Put two hundred kilos on the scale', 'Press the nail hedgehogs', 'Weigh Klamot'] },
     { id: 'birthday', icon: '🎂', name: 'The birthday table', hint: 'Tin soldiers, a catapult and a cake with a guard', steps: ['Gather the squad', 'Storm the wafer wall', 'Put the Marshal to bed'] },
     { id: 'yard', icon: '🚛', name: 'The tenement yard', hint: 'A garbage truck that shoots what it has collected', steps: ['Empty six bins', 'Shake off the rats', 'Take out the Sack'] },
@@ -60,8 +62,8 @@ export const PLACES = Object.freeze([
 export const placeOf = id => PLACES.find(p => p.id === id) ?? PLACES[0];
 /** Where in the place the flight begins: one of its `bases` (the page's `from`), as a number; 0, the first, is the whole mission. */
 export const baseOf = (place, id) => Math.max(0, (place.bases ?? []).findIndex(b => b.id === id));
-/** The name a result is kept under: a flight from a later base has a record of its own. */
-export const resultId = (place, base = 0) => (base ? `${place.id}.${place.bases[base].id}` : place.id);
+/** The name a result is kept under: a flight from a later base has a record of its own, and so has one in hardmode. */
+export const resultId = (place, base = 0, hard = false) => `${place.id}${base ? `.${place.bases[base].id}` : ''}${hard ? '.hard' : ''}`;
 
 const KEY = 'vibepilot_toybox';
 const whole = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0);
@@ -71,11 +73,11 @@ function load() {
     let raw = null;
     try { raw = JSON.parse(storageGet(KEY) ?? 'null'); } catch { /* damaged: start again */ }
     const out = {};
-    for (const p of PLACES) for (let i = 0; i < (p.bases?.length ?? 1); i++) { const id = resultId(p, i), r = clean(raw?.[id]); if (r?.stars) out[id] = r; }
+    for (const p of PLACES) for (let i = 0; i < (p.bases?.length ?? 1); i++) for (const hard of [false, true]) { const id = resultId(p, i, hard), r = clean(raw?.[id]); if (r?.stars) out[id] = r; }
     return out;
 }
 export const bestOf = id => load()[id] ?? null;
-export const totalStars = () => { const all = load(); return PLACES.reduce((n, { id }) => n + (all[id]?.stars ?? 0), 0); }; // (whole missions only)
+export const totalStars = () => { const all = load(); return PLACES.reduce((n, { id }) => n + (all[id]?.stars ?? 0), 0); }; // (whole missions only; a star of hardmode is one here too, see saveResult)
 
 export function saveResult(id, result) {
     const all = load(), old = all[id], r = clean(result);
@@ -85,7 +87,8 @@ export function saveResult(id, result) {
     const best = record ? { ...r } : { ...old };
     best.stars = Math.max(r.stars, old?.stars ?? 0);
     storageSet(KEY, JSON.stringify({ ...all, [id]: best }));
-    return { record, starsUp };
+    if (id.endsWith('.hard')) saveResult(id.slice(0, -5), result); // whoever got through that has got through the easier one
+    return { record, starsUp, before: old ?? null };
 }
 
 // --- What is drawn for a flight (draw.js) ---

@@ -83,7 +83,7 @@ const DARK_S = 1.6, OPEN_S = 2.4, STEP_S = 2.2; // the sky darkens, the hole is 
 export function entrance(raid, boss, i) {
     const { rift } = raid.portals, { at: [x, z], a } = RIFTS[i], { unit, parts = [] } = boss, g = unit.group, all = [unit, ...parts.map(p => p.unit)], think = unit.think, body = g.scale.x, lift = g.position.y - F - footing(g.position.x, g.position.z), from = new THREE.Vector3(); let t = 0, k = 0;
     const me = { out: false };
-    for (const u of all) { const own = u.resist; u.resist = (n, w) => (me.out ? own(n, w) : 0); u.group.visible = false; }
+    for (const u of all) { const own = u.resist; u.resist = (n, w) => (me.out ? own(n, w) : 0); u.group.visible = false; u.away = true; }
     unit.think = (au, dt) => { if (me.out) think(au, dt); };
     g.rotation.y = a; raid.portals.dusk = 1; playThunder(0.7);
     return Object.assign(me, {
@@ -95,7 +95,7 @@ export function entrance(raid, boss, i) {
             if (was < begins) { playBossRoar(); g.visible = true; burst(rift.at, 40, { color: DUST, v: 150, s0: 8, s1: 30 }); }
             k = clamp01((t - begins) / STEP_S); const q = ease(k), d = 14 + rift.size * 0.62 * q; from.set(x + Math.sin(a) * d, 0, z + Math.cos(a) * d); g.position.set(from.x, F + footing(from.x, from.z) + lift + Math.abs(Math.sin(k * 9)) * 5 * (1 - k), from.z); g.scale.setScalar(body * (0.12 + 0.88 * Math.min(1, q * 1.5)));
             if (k < 1) return;
-            me.out = true; g.scale.setScalar(body); for (const u of all) u.group.visible = true; rift.open(false); raid.portals.dusk = 0.5; playThunder(0.9); emit(RING, g.position.x, g.position.y + 10, g.position.z, { life: 1.2, s0: 20, s1: 420, color: VIOLET, glow: 1 });
+            me.out = true; g.scale.setScalar(body); for (const u of all) { u.group.visible = true; u.away = false; } rift.open(false); raid.portals.dusk = 0.5; playThunder(0.9); emit(RING, g.position.x, g.position.y + 10, g.position.z, { life: 1.2, s0: 20, s1: 420, color: VIOLET, glow: 1 });
         },
         end() { rift.open(false); raid.portals.dusk = 0; },
     });

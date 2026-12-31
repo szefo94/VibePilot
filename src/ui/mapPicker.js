@@ -3,10 +3,11 @@
  * its name and seed, islands, bases and the highest summit, and ways to fly a different one — the previous or next
  * seed, a random new map, or a typed seed. Every map comes from its seed (debug/seed-random.js), so choosing one
  * reloads the page onto it and comes back to this menu. The preview needs the world, so it is made when asked for ("Show map"), and
- * at once for a map chosen here. "Main menu" (pause, game over, debrief) returns here.
+ * at once for a map chosen here. The maps with the best scores are one press away. "Main menu" (pause, game over, debrief) returns here.
  */
-import { tr } from '../core/i18n.js';
+import { onLanguage, tr } from '../core/i18n.js';
 import { onHook } from '../game/hooks.js';
+import { bestMaps } from '../game/islandBests.js';
 import { offBackGuard } from '../game/session.js';
 import { loadWorld } from '../game/worldLoad.js';
 
@@ -46,11 +47,21 @@ box.innerHTML = `
             <button type="button" data-map="next" aria-label="Next map">▶</button>
         </div>
         <form class="map-row map-seed"><input type="number" min="1" max="4294967295" placeholder="Seed" aria-label="Map seed"><button type="submit">Go</button></form>
+        <div class="map-row map-best"></div>
     </div>`;
 const menu = document.getElementById('start-menu');
 menu.querySelector('.map-kind-hint')?.after(box);
 box.querySelector('.map-name').textContent = tr(mapName(seed()));
 box.querySelector('.map-meta').textContent = `#${seed()}`;
+/** Back to a map with a good score on it: most maps are met once, by chance. */
+function renderBest() {
+    box.querySelector('.map-best').replaceChildren(...bestMaps(3).map(({ seed: s, score }) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', textContent: `★ ${tr(mapName(s))} ${score}`, title: tr`Best on this map: ${score} points` });
+        b.dataset.map = 'best'; b.dataset.seed = s; b.disabled = s === seed();
+        return b;
+    }));
+}
+renderBest(); onLanguage(renderBest);
 const lookButton = box.querySelector('[data-map="look"]');
 function look() { lookButton.textContent = tr('Loading…'); loadWorld().catch(() => { lookButton.textContent = tr('Show map'); }); }
 
@@ -58,6 +69,7 @@ box.addEventListener('click', e => {
     const which = e.target.closest('[data-map]')?.dataset.map;
     if (which === 'prev') goToMap(seed() - 1);
     else if (which === 'next') goToMap(seed() + 1);
+    else if (which === 'best') goToMap(Number(e.target.closest('[data-map]').dataset.seed));
     else if (which === 'look') look();
     else if (which === 'new') goToMap(crypto.getRandomValues(new Uint32Array(1))[0]);
 });

@@ -7,6 +7,7 @@
  *   DEFAULT_BINDINGS                                  action → KeyboardEvent.code list (today's keys)
  *   DEFAULT_TOUCH_TUNE · TOUCH_LIMITS                 per-preset phone tuning and its [min, max] limits
  *   DEFAULT_PAD_TUNE · PAD_LIMITS                     per-family gamepad tuning and its [min, max] limits
+ *   PAD_ACTIONS · PAD_BINDABLE                         what a gamepad's button may do, and the buttons that may be given an action
  *   CODE_RE · MAX_CODES                               a storable key code, and how many one action keeps
  *   defaultControls()                                 a fresh controls object with every default
  *   cleanControls(raw)                                untrusted → a fresh controls object, always complete
@@ -14,7 +15,8 @@
  * Shape (always in this key order, so equal controls serialise the same way):
  *   { touch: { preset: 'arcade' | 'tilt' | 'pro' | 'hybrid' | null,      null = not chosen yet (Arcade is flown)
  *              tune: { [preset]: { sensitivity, deadzone, invert, size, opacity } } },
- *     pad:   { [family]: { layout, swapSticks, invertPitch, invertYaw, sensitivity, deadzone } },
+ *     pad:   { [family]: { layout, swapSticks, invertPitch, invertYaw, sensitivity, deadzone, buttons } },
+ *              buttons: null = the layout's own (padLayouts.js PAD_BUTTONS), else { [action]: [button index, …] }
  *     keys:  { [action]: [code, …] } }                                   [] = unbound
  * Pad tuning is kept per controller family only: no device id is stored anywhere. Nothing here throws.
  */
@@ -40,11 +42,16 @@ export const DEFAULT_BINDINGS = Object.freeze({
 export const DEFAULT_TOUCH_TUNE = Object.freeze({ sensitivity: 1, deadzone: 0.12, invert: false, size: 1, opacity: 1 });
 export const TOUCH_LIMITS = Object.freeze({ sensitivity: list(0.5, 2), deadzone: list(0, 0.35), size: list(0.75, 1.5), opacity: list(0.3, 1) });
 // Arcade is the default layout for every brand; 0.15 is the dead zone the gamepad has always had
-export const DEFAULT_PAD_TUNE = Object.freeze({ layout: 'arcade', swapSticks: false, invertPitch: false, invertYaw: false, sensitivity: 1, deadzone: 0.15 });
+export const DEFAULT_PAD_TUNE = Object.freeze({ layout: 'arcade', swapSticks: false, invertPitch: false, invertYaw: false, sensitivity: 1, deadzone: 0.15, buttons: null });
 export const PAD_LIMITS = Object.freeze({ sensitivity: list(0.5, 2), deadzone: list(0.05, 0.35) });
 
+// The guns fire while their button is held, the rest once a press. No remark (it needs a keyboard), no steering (the sticks do that)
+export const PAD_ACTIONS = Object.freeze(['fire', ...TAP_ACTIONS.filter(action => action !== 'feedback')]);
+// Standard mapping, without 9 (Start: pause, so that a menu is always in reach) and 16 (the system's own button)
+export const PAD_BINDABLE = list(0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15);
+
 export const CODE_RE = /^[A-Za-z0-9]{1,24}$/; // KeyW, ArrowUp, Space, Numpad8, ShiftLeft …
-export const MAX_CODES = 2;
+export const MAX_CODES = 2; // … a key's or a pad's
 const READ_CODES = 8; // entries read from a stored list, however long it is
 
 const NO_ENUMS = Object.freeze({});
@@ -62,7 +69,8 @@ function cleanTune(raw, def, limits, enums, base = def) {
     const out = {};
     for (const k of Object.keys(def)) {
         const v = own(raw, k);
-        if (typeof def[k] === 'number') out[k] = typeof v === 'number' && Number.isFinite(v) ? Math.min(limits[k][1], Math.max(limits[k][0], v)) : base[k];
+        if (k === 'buttons') out[k] = v === null ? null : cleanButtons(isObj(v) ? v : base[k]);
+        else if (typeof def[k] === 'number') out[k] = typeof v === 'number' && Number.isFinite(v) ? Math.min(limits[k][1], Math.max(limits[k][0], v)) : base[k];
         else if (typeof def[k] === 'boolean') out[k] = typeof v === 'boolean' ? v : base[k];
         else out[k] = typeof v === 'string' && enums[k].includes(v) ? v : base[k];
     }
@@ -78,6 +86,15 @@ function cleanCodes(v, def) {
         if (typeof c === 'string' && CODE_RE.test(c) && !out.includes(c)) out.push(c);
     }
     return out;
+}
+
+/** A pad's own buttons: every action with a list of bindable buttons (none = unbound); null stays null, the layout's own. */
+function cleanButtons(raw) {
+    if (!isObj(raw)) return null;
+    return Object.fromEntries(PAD_ACTIONS.map(action => {
+        const v = own(raw, action), some = Array.isArray(v) ? v.slice(0, READ_CODES) : [];
+        return [action, some.filter((b, i) => PAD_BINDABLE.includes(b) && some.indexOf(b) === i).slice(0, MAX_CODES)];
+    }));
 }
 
 const cleanPreset = v => (typeof v === 'string' && TOUCH_PRESETS.includes(v) ? v : null);

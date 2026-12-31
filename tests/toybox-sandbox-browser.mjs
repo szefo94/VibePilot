@@ -41,12 +41,16 @@ async function rules() {
     check('convoy: a stopped truck spills its seashells, and the tank picks them up', convoy.tank && convoy.start === 0 && convoy.lie >= 14 && convoy.got > 7, convoy);
     const siege = await page.evaluate(() => {
         B.T.skip(); const S = B.T.run.room.sandbox, had = S.shells, spot = S.shop.spots[0], tag = spot.tags[0].mesh.position, points = B.T.result().points; B.run(0.5); B.put(tag.x, tag.z); B.run(1.2); const bought = [spot.kind, had - S.shells];
-        S.shop.build(0, null); S.shells = 5; B.put(tag.x, tag.z); B.run(1.2); const poor = spot.kind, wall = B.wall(); B.put(-600, -600);
-        const pulled = B.until(() => S.flag.up < 0.9, 60), lost = B.until(() => B.T.run.lost, 60); B.run(4); return { had, bought, poor, wall, pulled, lost, again: [B.T.run.task, S.flag.up, S.shells === had, B.T.run.losses], fewer: points - B.T.result().points };
+        const circle = [spot.ring.radius(), spot.ring.material.color.getHex()]; S.shop.build(0, null); S.shells = 5; B.put(tag.x, tag.z); B.run(1.2); circle.push(spot.ring.radius()); const poor = spot.kind, wall = B.wall(); B.put(-600, -600);
+        const pulled = B.until(() => S.flag.up < 0.9, 60), lost = B.until(() => B.T.run.lost, 60); B.run(4); return { had, bought, circle, poor, wall, pulled, lost, again: [B.T.run.task, S.flag.up, S.shells === had, B.T.run.losses], fewer: points - B.T.result().points };
     });
     check('siege: a turret costs shells; whoever does nothing loses the flag, and begins only this stage again', siege.had >= 70 && siege.bought.join() === 'gun,30' && siege.poor === null && siege.wall && siege.pulled && siege.lost && siege.again.join() === '1,1,true,1' && siege.fewer > 0, siege);
+    check('the turret shows how far it reaches: a dashed circle that goes with it', siege.circle[0] > 200 && siege.circle[1] > 0 && siege.circle[2] === 0, siege.circle);
     const flag = await page.evaluate(() => { const S = B.T.run.room.sandbox; B.put(0, 100); B.until(() => B.T.units().length > 3, 15); S.flag.up = 0.5; B.run(4); const up = S.flag.up, u = B.T.units()[0], g = u.group.position, l = S.lies.left; B.put(-600, -600); B.hit(u, 999); B.run(0.5); return { up, shells: S.lies.left - l, toppled: u.hp <= 0 && !!g }; });
     check('siege: the flag goes up again when nobody pulls, and the fallen leave shells', flag.up > 0.6 && flag.shells >= 3 && flag.toppled, flag); await page.context().close();
+    page = await open();
+    const call = await page.evaluate(() => { B.T.skip(); const st = B.T.stage(); B.run(4); const early = st.call; B.put(-600, -600); B.until(() => B.T.run.room.sandbox.flag.up < 0.95, 60); const at = st.call; B.run(2); return { early, at, held: st.call, text: st.count() }; });
+    check('siege: the call for the plane goes on by itself, and is cut off while they pull at the flag', call.early > 0.03 && call.at > call.early && call.held === call.at && call.text.startsWith('📻'), call); await page.context().close();
     for (const name of ['digger', 'mole']) {
         page = await open(`&draw=${name}`);
         const r = await page.evaluate(() => { const last = B.T.list.length - 1; while (B.T.list[B.T.run.task].kind !== 'siege') B.T.skip(); const st = B.T.stage(); B.until(() => { for (const u of B.T.units()) if (u.hp > 0) B.hit(u, 9999); return !B.wall(); }, 90); const open = !B.wall(), siege = B.T.run.task < last, held = st.done?.(); B.until(() => B.T.run.task === last, 10); B.run(2); const b = B.T.boss(), g = b.unit.group.position; return { open, siege, held, plane: B.vehicle() === null, boss: b.unit.name, at: [Math.round(g.x), Math.round(g.z)] }; });

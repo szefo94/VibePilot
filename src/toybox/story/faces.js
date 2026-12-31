@@ -127,6 +127,13 @@ face('fennec', [210, 0.2, 620, 1700], (c, p) => { // two ears that never rest, a
         eyes(c, p, { x: 14, y: 50, r: 6, lamp: '#ffd23a', brow: '#7a4a20', ring: 0.45 }); mouth(c, p, { y: 73, w: 7 }); oval(c, 50, 66, 4, 3, '#2a1810');
     });
 });
+face('midday', [205, 0.12, 640, 1750], (c, p) => { // hair like ripe corn, a wreath of poppies, and the heat that shimmers round her
+    for (const s of SIDES) blob(c, [[50 + s * 6, 20], [50 + s * 30, 24], [50 + s * 40, 58], [50 + s * 38, 118], [50 + s * 12, 118]], grad(c, 20, 20, 80, 118, '#ffe08a', '#e8b440', '#b87c20')); chest(c, '#fffaf0', '#f0e4cc', '#c8b48c'); line(c, [[30, 96], [50, 108], [70, 96]], '#c8342a', 4);
+    turned(c, p, 0.8, () => {
+        blob(c, [[50, 24], [70, 32], [74, 54], [64, 76], [50, 84], [36, 76], [26, 54], [30, 32]], grad(c, 26, 26, 74, 84, '#ffe8cc', '#f8c89c', '#d89468')); for (const s of SIDES) { c.globalAlpha = 0.45; oval(c, 50 + s * 15, 62, 6, 4, '#ff7a50'); c.globalAlpha = 1; } eyes(c, p, { x: 11, y: 50, r: 5.4, iris: '#c86a10', brow: '#b07a20', thick: 3 }); mouth(c, p, { y: 70, w: 8, lip: '#c84a3a' });
+        for (let i = 0; i < 9; i++) { const a = -1.35 + i * 0.3375, x = 50 + Math.sin(a) * 27, y = 40 - Math.cos(a) * 19; line(c, [[x, y], [x + Math.sin(a) * 13, y - Math.cos(a) * 13 + Math.sin(p.t * 2 + i)]], '#e0b04a', 2.6); oval(c, x, y, i % 2 ? 4.4 : 5.6, i % 2 ? 4.4 : 5, i % 2 ? '#4a72d8' : '#e03a2a'); oval(c, x, y, 1.5, 1.5, '#2a1410'); }
+    });
+});
 face('bison', [58, 0.08, 480, 820], (c, p) => {
     turned(c, p, 0.4, () => {
         plate(c, 14, 12, 72, 60, 8, grad(c, 14, 12, 86, 72, '#e84a34', '#b82a20', '#641410'), '#4a0e0a'); plate(c, 22, 18, 56, 26, 5, '#a8dcf0', '#4a0e0a'); shine(c, [[27, 20], [40, 20], [34, 41], [25, 41]]); eyes(c, p, { x: 14, y: 32, r: 7, iris: '#3a1408', brow: '#4a0e0a', thick: 5 });
@@ -323,3 +330,15 @@ face('zakwas', [92, 0.22, 380, 900], (c, p) => { // dough over the rim of his bo
     });
     blob(c, [[-6, 94], [20, 101], [50, 104], [80, 101], [106, 94], [106, 124], [-6, 124]], grad(c, 0, 94, 100, 122, '#6a98c8', '#4878a8', '#284a70')); for (let i = 0; i < 6; i++) oval(c, 4 + i * 18.4, 111, 3, 3, '#f0f4f8');
 }, 0.14);
+face('fever', [96, 0.25, 420, 1050], (c, p) => { // giant hot-water-bottle face with rosy cheeks, gold knitted scarf, and an ice pack cap
+    const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#dceaf4'); g.addColorStop(1, '#98b8d0'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124);
+    chest(c, '#e24a3c', '#b82e24', '#7a1c16'); plate(c, 12, 88, 76, 18, 8, '#f4b63c', '#b8821c');
+    turned(c, p, 0.85, () => {
+        oval(c, 50, 56, 30, 29, grad(c, 22, 26, 78, 86, '#ffb2a4', '#f68878', '#d0584a'));
+        for (const s of SIDES) { c.globalAlpha = 0.55; oval(c, 50 + s * 18, 63, 7, 5, '#ff4848'); c.globalAlpha = 1; }
+        // Ice pack resting on top of his head
+        oval(c, 50, 26, 22, 10, '#58d4f0', '#2a8ab8'); plate(c, 43, 14, 14, 7, 3, '#ffffff', '#98b8c8');
+        eyes(c, p, { x: 12, y: 51, r: 6.4, iris: '#3a221c', brow: '#6a281e', thick: 4.4 });
+        mouth(c, p, { y: 72, w: 12, dark: '#6a1c18', lip: '#b83c34' });
+    });
+}, 0.12);

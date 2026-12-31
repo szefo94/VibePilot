@@ -158,6 +158,13 @@ const tests = {
         await t.page.evaluate(() => { V.rig.water = 1; }); const [x, y] = await t.middle('.tc-gun'); await t.down(2, x, y); await t.frames(60); await t.allUp(); const left = await t.page.evaluate(() => V.rig.water); check('firetruck: the big button pours for as long as it is held', left < 0.97 && left > 0.5, left);
         const [hx, hy] = await t.middle('[data-tap="missile"]'); await t.down(3, hx, hy); await t.frames(3); await t.allUp(); const up = await t.page.evaluate(() => V.rig.up); check('firetruck: the small one raises the ladder', up === true, up);
     },
+    async ambulance() { // drive on the left; CARE, PULSE and SIREN on the right
+        const t = await open('toybox=clinic&seed=5'); await tidy(t, 'ambulance'); await t.page.evaluate(async () => { window.V = { ...V, ...await import('/src/player/vehicles/ambulance.js') }; });
+        await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); await t.frames(50); const go = await t.page.evaluate(() => V.rig.t.v); check('ambulance: the left stick up drives ahead', go > 0.6, go); await t.allUp();
+        const [x, y] = await t.middle('.tc-gun'); await t.page.evaluate(() => { window.careCalls = 0; V.rig.onCare = () => { window.careCalls++; }; }); await t.down(2, x, y); await t.frames(6); await t.allUp(); const cared = await t.page.evaluate(() => window.careCalls); check('ambulance: the big button applies CARE', cared >= 1, cared);
+        const [px, py] = await t.middle('[data-tap="missile"]'); await t.page.evaluate(() => { window.pulseCalls = 0; V.rig.onPulse = () => { window.pulseCalls++; }; }); await t.down(3, px, py); await t.frames(4); await t.allUp(); const pulsed = await t.page.evaluate(() => window.pulseCalls); check('ambulance: PULSE triggers on the secondary button', pulsed >= 1, pulsed);
+        await t.close();
+    },
     async farm() { // three machines, one overlay: the horn, the machine's tool, the turbo
         const t = await open('toybox=field&seed=5'); await tidy(t, 'tractor'); await t.page.evaluate(async () => { window.V = { ...V, ...await import('/src/player/vehicles/farm.js') }; });
         await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); const go = await t.over(50); check('farm: the left stick up drives ahead', go.ahead > 25 && Math.abs(go.turned) < 0.1, go);

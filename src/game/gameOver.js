@@ -16,6 +16,8 @@ import { _deathGraphEl, _drawDeathGraph, _statHp, _statLvl, _statScore, _statXp,
 import { _gameOverPos } from '../player/camera.js';
 import { onGameOver, mainMenuLabel } from './session.js';
 import { missionProgress } from './mission.js';
+import { saveIslandBest } from './islandBests.js';
+import { showScoreBest } from '../ui/scoreBest.js';
 import { acesShotDown } from '../entities/rival.js';
 import { runHooks } from './hooks.js';
 import { RULES } from './rules.js';
@@ -48,11 +50,12 @@ export function triggerGameOver({ victory = false } = {}) {
     if (victory) { state.score += MISSION_COMPLETE_BONUS; scoreElement.textContent = state.score; }
     if (state.score > state._highScore) { state._highScore = state.score; storageSet('vibepilot_hs', state.score); } // G5 — never throws
     runHooks('gameOver', { victory, aces: acesShotDown() }); // the pilot career: best score, missions, deaths, aces
-    const _isNewBest = state.score >= state._highScore;
+    const { record, before } = RULES.mission ? saveIslandBest(window.__vpSeed, settings.freakyMode ? 'plot' : 'conquest', state.score) : { record: false, before: 0 };
+    showScoreBest();
     const { conquered, total } = missionProgress(), aces = acesShotDown();
     gameOverElement.classList.toggle('victory', victory);
-    gameOverElement.innerHTML = `${tr(victory ? 'MISSION COMPLETE' : 'GAME OVER!')}<br><span style="font-size:24px">${tr`Score: ${state.score}`}${_isNewBest ? `  ${tr('★ NEW BEST')}` : ''}</span>` +
-        `<br><span style="font-size:16px">${tr`Best: ${state._highScore} · Bases ${conquered}/${total}`}${aces ? tr` · Aces ${aces}` : ''}${state.respawns ? tr` · Respawns ${state.respawns}` : ''}${victory ? tr` · +${MISSION_COMPLETE_BONUS} mission bonus` : ''}</span>` +
+    gameOverElement.innerHTML = `${tr(victory ? 'MISSION COMPLETE' : 'GAME OVER!')}<br><span style="font-size:24px">${tr`Score: ${state.score}`}${record ? `  ${tr('★ NEW BEST')}` : ''}</span>` +
+        `<br><span style="font-size:16px">${tr`Best on this map: ${Math.max(before, state.score)}`}<br>${tr`On all maps: ${state._highScore} · Bases ${conquered}/${total}`}${aces ? tr` · Aces ${aces}` : ''}${state.respawns ? tr` · Respawns ${state.respawns}` : ''}${victory ? tr` · +${MISSION_COMPLETE_BONUS} mission bonus` : ''}</span>` +
         `<div class="menu-buttons menu-row">${victory ? '' : '<button type="button" data-action="respawn">Respawn</button>'}<button type="button" data-action="restart">Restart</button><button type="button" data-action="replay">Replay this map</button><button type="button" data-action="menu">${mainMenuLabel}</button></div>` +
         '<div class="menu-hint"></div>';
     localize(gameOverElement);

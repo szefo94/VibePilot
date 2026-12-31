@@ -27,6 +27,7 @@ import { state } from '../state.js';
 import { onHook } from '../game/hooks.js';
 import { HINT_KINDS, onSettingChange, setSetting, settings } from '../core/settings.js';
 import { inputMode, onInputModeChange, promptStyleNow } from '../controls/inputMode.js';
+import { padButtons } from '../controls/padLayouts.js';
 import { hintLines, keyTable } from '../controls/prompts.js';
 import { fitTouchSize } from '../controls/assist.js';
 import { controls, onControlsChange, touchPreset, touchTune } from '../controls/controls.js';
@@ -73,11 +74,12 @@ const flownPreset = () => document.getElementById('touch-controls')?.dataset.pre
 function context() {
     const mode = inputMode(), pads = controls().pad;
     const tune = mode.family !== null && Object.hasOwn(pads, mode.family) ? pads[mode.family] : null;
+    const layout = mode.single ? 'joycon' : tune?.layout ?? 'arcade'; // one Joy-Con flies its own compact layout
     return {
         keys: controls().keys, mouseSteering: settings.mouseSteering, layoutMap, arcade: arcade(), toybox: FLIGHT_SETTING === 'flightToybox', online: ONLINE, vehicle: vehicle(), cry: craft.now?.cry, names: craft.now?.names, does: craft.now?.does, mount: mounted(), radar: partShown('hudRadar'),
         preset: flownPreset(), wheels: settings.touchWheels,
-        layout: mode.single ? 'joycon' : tune?.layout ?? 'arcade', // one Joy-Con flies its own compact layout
-        swapSticks: !mode.single && tune?.swapSticks === true,
+        layout, buttons: padButtons(layout, tune),
+        swapSticks: !mode.single && tune?.swapSticks === true, deck: mode.deck,
         style: promptStyleNow(),
     };
 }

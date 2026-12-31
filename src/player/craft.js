@@ -5,6 +5,7 @@
  * the jet's (player/plane.js), so a craft should keep to its size: about 11 long, 11 wide, from −0.8 to 2.3 high.
  *
  *   flyCraft({                (player/flyCraft.js)
+ *     id,                     as in career/garage.js, for the pilot's own paint and trinkets (player/dress.js)
  *     group,                  the model in the plane's own frame (+Z forward, +Y up, +X the pilot's left), pieces and all
  *     materials,              its materials: they blink with the plane when it is hit
  *     step(dt, s, feel),      per simulated step, to move its parts: feel = { pitch, roll, yaw: −1…1, turn 0…1, wings (of a beast: player/mount.js), speed (1 = top

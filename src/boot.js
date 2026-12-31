@@ -21,6 +21,7 @@ import './ui/promptHints.js'; // hints and button names that follow the input in
 import './ui/touchScreen.js';
 import './ui/kidsSwitch.js';
 import './ui/offline.js'; // a copy of the game for playing without a network
+import './playlog/store.js'; // Settings → Game: the recordings of flights that this browser keeps
 import './ui/phoneGuard.js'; // phone hardening: rotate prompt, back guard, edge guard, low-power notice
 
 const params = new URLSearchParams(location.search);
