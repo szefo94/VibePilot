@@ -33,6 +33,7 @@ import { aimPoint, headingToPlayer, makeUnit, sees, shoot, spawnWasp, turnTo } f
 import { cargo, trigger } from '../triggers.js';
 import * as M from './treehouseModels.js';
 import { HALL, HUT, OPEN, WINDOWS } from './treehouseMap.js';
+import { treehouseThings } from './treehouseThings.js';
 
 const F = groundLevel, V = ([x, y, z]) => new THREE.Vector3(x, F + y, z);
 const DUST = [0.86, 0.74, 0.55], BLACK = [0.12, 0.13, 0.2], WHITE = [1, 1, 0.97], GOLD = [1, 0.84, 0.4];
@@ -42,7 +43,7 @@ const PULLEY = [-250, 596, -400], TOP = [44, 178, 312, 446], LEAN = -1.66; // th
 
 export function createHut(scene) {
     const add = (m, at, ry = 0) => { m.position.copy(V(at)); m.rotation.y = ry; scene.add(m); return m; };
-    const ladder = add(M.ladder(), [-250, TOP[0], -400]), drum = add(M.drum(), [HUT.winch[0], 118, HUT.winch[2]]), lid = add(M.lid(), [HUT.hatch[0], 6, HUT.hatch[2] - 92]), bell = add(M.bell(), HUT.bell), ropes = [M.rope(), M.rope()];
+    const ladder = add(M.ladder(), [-250, TOP[0], -400]), drum = add(M.drum(), [HUT.winch[0], 118, HUT.winch[2]]), lid = add(M.lid(), [HUT.hatch[0], 6, HUT.hatch[2] - 92]), bell = add(M.bell(), HUT.bell), ropes = [M.rope(), M.rope()], things = treehouseThings(scene);
     lid.rotation.x = LEAN; for (const r of ropes) scene.add(r);
     const span = (r, a, b) => { r.position.copy(a); r.scale.set(1, a.distanceTo(b), 1); r.quaternion.setFromUnitVectors(_v.set(0, 1, 0), _w.subVectors(b, a).normalize()); };
     span(ropes[1], V([HUT.winch[0], 130, HUT.winch[2]]), V(PULLEY));
@@ -69,6 +70,7 @@ export function createHut(scene) {
             } else if (hut.level === 3 && y >= TOP[3] && fall < 1) { fall = Math.min(1, fall + s * 1.1); lid.rotation.x = LEAN * (1 - fall * fall * fall); if (fall >= 1) for (let i = 0; i < 30; i++) emit(PUFF, HUT.hatch[0] + rnd(-100, 100), F + 6, HUT.hatch[2] + rnd(-100, 100), { vx: rnd(-50, 50), vy: rnd(5, 40), vz: rnd(-50, 50), drag: 1.4, life: 1.2, s0: 6, s1: 24, color: DUST, a: 0.5 }); }
             swing = Math.max(0, swing - s * 0.4); bell.rotation.x = Math.sin(t * 9) * 0.6 * swing;
             for (const o of shutters) { o.k = near(o.k, o.open ? 1 : 0, s * 0.8); o.m.position.copy(o.base).addScaledVector(o.along, (OPEN.w + 8) * ease(o.k)); }
+            things.step(s, shutters.map(o => o.k));
         },
     };
     hut.step(0); return hut;

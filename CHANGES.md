@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Toybox: the tree house has new looks
+- **Every piece is drawn anew:** boards the children found, some still painted, with the evening shining between them; an oak with ridged bark, moss and a heart cut into it; a chest, a telescope, a patchwork quilt with a bear, a birthday cake, comics, drawings and the rules of the club on the walls.
+- **Windows and hatch are real holes:** hills, a village with its church and the garden far below shift as you fly. Each shutter that opens lets its own light in; through the west one the sun falls in shafts with dust in them.
+- **The Magpie** has real feathers, a dotted headscarf, an ear-ring and a chain of what she stole; the ants wear bottle caps, the paper planes are lined paper. All of them are hit exactly as before.
+- **Things move:** oak leaves sway, an owl in the trunk looks after you and draws back when you come close, the lantern swings, a ladybird walks along the rail.
+- **Nothing to fly round has changed:** the solids, tasks, boss and times are the same. What is new is not solid, and lies flat, hangs on a wall or on something that was solid already.
+- **Textures follow the graphics level:** about 28 MB on high, 16 on medium (as before) and 9 on low.
+- **Code:** `src/toybox/rooms/treehouseLook.js`, `treehouseClutter.js`, `treehouseThings.js`, `treehousePaint.js`; `grainKit.js` gives baked parts a wood grain or a weave.
+
 ### Kitchen: a new look
 - **The room is redone:** hand-made tiles that each have their own shade, a painted border and bouquets on the limewash, patterned floor tiles, a boarded ceiling with hewn beams, a real opening in the wall with an orchard behind it, a lace curtain that stirs and a sunbeam that shows once the steam is gone.
 - **Things reflect the room:** the copper hood, the pots, the taps, the milk churn and the bosses' steel. The picture is taken once, when the room is built; on Low graphics there is none.
