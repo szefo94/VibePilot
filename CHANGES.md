@@ -17,6 +17,13 @@
 - **Only looks have changed.** Hit boxes, times and stars are the same. On low graphics fewer layers are drawn.
 - **Code:** `src/toybox/beyond.js` (the skies, one entry each in `SKIES`), used by `atticModels.js`, `raidPortal.js`, `deepModels.js`, `gardenModels.js` and `whitebellKing.js` in `src/toybox/rooms/`, and by `src/player/skyPaint.js`.
 
+### Toybox: a new place, the chestnut fort
+- **A tower defence in an autumn orchard:** chestnut men hold a round village in the middle of one winding road, and a legion of tin and bottle caps marches along it. Buy towers with acorns at 17 places between the lanes: slinger, husk thrower, wasp hive, stone circle and stag totem, each with three levels, and any of them can be sold.
+- **You drive a ballista:** bolts (it also aims by itself), pots of burning pitch, and a war horn that wakes towers silenced by a catapult stone. Two apple trees drop a net of apples on the road, a smithy improves the ballista, and a horn plate calls the next wave early.
+- **Three stages, about ten minutes:** hold the road, hold it again when the legion breaks in through the eastern fence, and stop Legate Blaszak in the Great Tortoise, whose shell opens when its thread reels are shot off. A lost stage starts again with more acorns and a weaker legion.
+- **In the story** it is a side chapter reached from Harvest in Roztocze, and it leads to Grandma's kitchen. Level: Hard; no hardmode. Opens with `?toybox=hillfort`.
+- **Code:** `src/toybox/rooms/hillfort*.js`, `src/sim/siege.js`, `src/player/vehicles/ballista.js`.
+
 ### Toybox: broken wind-up toys are wound up by staying close
 - **No more passes through the key.** The mouse in the attic bedroom, the racing car in the gamer's bedroom, the tin beetle in the workshop, the car in the toy shop and the pup on the playground are now broken, and you mend them: fly into the dashed circle round the toy and stay there, and its key turns by itself. The nearer you are, the faster it goes, and nothing you have wound is lost when you fly out.
 - **You see and hear what is wrong:** the spring slips with a twang and a puff of smoke. The mouse spins on the spot, the cars buck and roll backwards, the beetle rocks, the pup hiccups. The more a toy is wound, the milder its fits. A blue ring over it fills up, the circle turns green while the key turns, and the ratchet clicks higher and higher.

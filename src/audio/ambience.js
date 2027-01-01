@@ -64,6 +64,7 @@ const PLACES = {
     pond: { beds: ['wind'], mix: () => [0.026], now: [creak] },
     camp: { beds: ['wind', 'crickets', 'surf'], mix: () => [0.012, 0.03, 0.008], now: [creak] },
     clinic: { beds: ['room'], mix: () => [0.032], now: [clock] },
+    hillfort: { beds: ['wind', 'crickets'], mix: () => [0.026, 0.006], now: [birds, creak] },
     pastry: { beds: ['room', 'wind'], mix: () => [0.03, 0.008], now: [clock] },
     birthday: { beds: ['room'], mix: () => [0.05], now: [clock, creak] },
     yard: { beds: ['wind'], mix: () => [0.018], now: [birds, drip] },

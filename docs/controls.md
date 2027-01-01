@@ -302,6 +302,20 @@ It glides on after you let go.
 
 Aid stations have no key: drive onto a price tag and stay for half a second. Driving onto a lever plate turns its barrier.
 
+### Ballista
+
+**Where:** [The chestnut fort](toybox.md#the-chestnut-fort)
+
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
+| `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | Turn the bow, farther and nearer. Left alone, it aims at the nearest enemy by itself |
+| `Space` or left click | RT | **BOLT** | Hold: bolts, also at the red discs in the apple trees |
+| `R` or right click | LT | **TAR** | A pot of burning pitch into the orange ring |
+| `Q` | LB | **CARNYX** | War horn: wakes the towers near you that a stone has put out of work, and hurries them all for a while |
+
+Towers have no key: drive onto a price tag and stay for half a second. The plates of the smithy and the horn work the same way.
+
 ### Magnet crane
 
 **Where:** [The scrapyard](toybox.md#the-scrapyard)

@@ -32,6 +32,7 @@ export const CAST = Object.freeze({
     pike: who('pike', 'THE PIKE', 'The frozen pond', '#b8d480'),
     bonfiend: who('bonfiend', 'THE BONFIEND', 'The scout camp', '#ffb060'),
     fever: who('fever', 'BARON FEVER', 'The plush clinic', '#ff7a6a'),
+    legate: who('legate', 'LEGATE BLASZAK', 'The chestnut fort', '#ff8a70'),
     zakwas: who('zakwas', 'ZAKWAS', 'Grandma\'s pastry board', '#f0d898'),
     marzipan: who('marzipan', 'MARSHAL MARZIPAN', 'The birthday table', '#ff8fa6'),
     sack: who('sack', 'THE SACK', 'The tenement yard', '#9fc0ea'),
