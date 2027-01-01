@@ -11,6 +11,16 @@
 - **Lighter on low graphics:** small things are left out and round ones have fewer corners there: about 93,000 triangles in the opening view instead of 275,000, and 14 MB of textures instead of 33. Medium has 238,000 and 28 MB, high 358,000 and 54 MB.
 - **Code:** `src/toybox/rooms/planetariumShell.js`, `planetariumClutter.js`, `planetariumLooks.js`, `planetariumPaint.js`, `planetariumLight.js`, `planetariumShapes.js`; the furniture stays in `planetariumLook.js`.
 
+### Toybox: the lake at the jetty has new looks
+- **The shore is redone:** birches, pines and bushes with real leaves, grass and flowers, a sandy edge, reeds and bulrushes that sway, a log hut with a lit window, Grandpa's jetty with his fishing things, and a clinker-built rowing boat.
+- **The water shows its depth:** clear over the sand, dark green in the middle, with the shore mirrored in it. From below you see the sky through a bright round window.
+- **The bottom is worth a dive:** rippled sand, waterweed, mussels, mossy stones, and what people have lost there.
+- **The seaplane, its raft, the crayfish, the paper fleet and the Wobbler are drawn finer.** The boats are folded from newspaper, and the Wobbler is a painted lure with an angry face. All of them are hit exactly as before.
+- **Things move:** a heron fishes in the shallows, frogs sit on the lilies, dragonflies and swallows fly about, smoke rises from the hut, mist lies by the reeds, and light falls in shafts under water.
+- **Nothing to fly round has changed:** the solids, tasks, boss and times are the same.
+- **Lighter on slower devices:** on low there are about 145,000 triangles in the first view instead of 485,000. Textures take about 15 MB on high, 10 on medium and 6 on low, instead of 3 on all.
+- **Code:** in `src/toybox/rooms/`: `lakeShore.js`, `lakeBed.js`, `lakeWater.js`, `lakePaint.js`, `lakeLife.js`, and `lakeHulls.js` with the old hit shapes; the jetty and the boat stay in `lakeLook.js`.
+
 ### Toybox: the blanket fort has new looks
 - **The room is redone:** panelled walls with a paper of constellations, a herringbone floor, glowing stars on the ceiling and a window over the town at night. The quilt, sofa, television, bookcase and the cardboard mission control are modelled anew, with snacks and posters about.
 - **The toys are finer:** the rocket's pieces, the tabby cat, the Martians and Titan 3000 with his printed box. All of them are hit exactly as before.

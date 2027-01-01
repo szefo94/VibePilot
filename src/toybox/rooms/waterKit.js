@@ -14,7 +14,7 @@ import { camera, scene } from '../../core/scene.js';
 import { PUFF, emit } from '../../effects/particles.js';
 import { rnd } from './spaceKit.js';
 
-const WAVES = [[0.021, 0.008, 1.1, 1.5], [-0.011, 0.024, 1.5, 1.2], [0.033, -0.027, 2.1, 0.6]]; // x, z, pace, height
+export const WAVES = [[0.021, 0.008, 1.1, 1.5], [-0.011, 0.024, 1.5, 1.2], [0.033, -0.027, 2.1, 0.6]]; // x, z, pace, height
 const LAMPS = 8;
 let uniforms = null, time = 0;
 const make = () => ({

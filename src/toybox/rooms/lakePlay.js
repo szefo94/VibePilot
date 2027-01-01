@@ -35,6 +35,7 @@ import { aimPoint, headingToPlayer, makeUnit, ownShot, sees, shoot, turnTo } fro
 import { trigger } from '../triggers.js';
 import { LAKE } from './lakeMap.js';
 import * as M from './lakeModels.js';
+import { raw } from './lookKit.js';
 import { TAU, V, burst, ease, near, pick, rnd } from './spaceKit.js';
 import { bubbles, dress, level } from './waterKit.js';
 
@@ -60,8 +61,8 @@ export function createLake(scene) {
     /** A rope or line drawn from a to b. */
     const stretch = (m, a, b, r) => { _v.subVectors(b, a); m.position.copy(a); m.scale.set(r, _v.length(), r); m.quaternion.setFromUnitVectors(UP, _v.normalize()); };
     // Perch: they keep together, and out of the submarine's way
-    const fish = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 9), dress(new THREE.Mesh(undefined, new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.25 }))).material, 90), tint = new THREE.Color();
-    const school = Array.from({ length: 45 }, (_, i) => { const k = i % 3; for (const j of [0, 1]) fish.setColorAt(i * 2 + j, tint.set(j ? 0xd8703a : [0x9fb05a, 0xc9cfd2, 0x8aa06a][k])); return { k, a: pick(i) * TAU, r: 130 + 150 * pick(i + 50), y: 70 + 170 * pick(i + 90), p: new THREE.Vector3(), away: 0, s: 4 + 3 * pick(i + 7) }; }); fish.frustumCulled = false; scene.add(fish);
+    const shape = M.perch(), scales = dress(new THREE.Mesh(undefined, new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.25, vertexColors: true, side: THREE.DoubleSide }))).material, fish = new THREE.InstancedMesh(shape.body, scales, 45), fins = new THREE.InstancedMesh(shape.fins, scales, 45);
+    const school = Array.from({ length: 45 }, (_, i) => { const k = i % 3; fish.setColorAt(i, raw([0x8a9a48, 0xb4bec0, 0x7a8e52][k])); fins.setColorAt(i, raw(0xd4683a)); return { k, a: pick(i) * TAU, r: 130 + 150 * pick(i + 50), y: 70 + 170 * pick(i + 90), p: new THREE.Vector3(), away: 0, s: 4 + 3 * pick(i + 7) }; }); fish.frustumCulled = fins.frustumCulled = false; scene.add(fish, fins);
     const shoals = [[-250, 330], [380, 250], [-420, -120]]; let t = 0, rigged = 0, launched = 0, aloft = 0, towed = false, ring = 0, turn = 0; const v = new THREE.Vector3();
     const lake = {
         toy, rodTip: V(LAKE.rod.tip), lineTo: null, buoys, raft: { at: raft.position, get towed() { return towed; }, tow(on) { towed = on; sea.load = on ? 0.38 : 0; rope.visible = on; if (on) playNote(64); } },
@@ -89,7 +90,7 @@ export function createLake(scene) {
             else { aloft = Math.min(60, aloft + s); const a = aloft * 0.32, r = 560 * Math.min(1, aloft / 5), k = Math.min(1, aloft / 4); _w.set(Math.sin(a) * r * 1.1, W + 380 + 40 * Math.sin(aloft * 0.7), Math.cos(a) * r * 0.9); _v.copy(g.position); g.position.lerp(_w, Math.min(1, s * (0.25 + k))); _v.subVectors(g.position, _v); if (_v.lengthSq() > 1e-4) { g.rotation.y = turnBy(g.rotation.y, Math.atan2(_v.x, _v.z), 2.4 * s); g.rotation.x = -0.2 * (1 - k); g.rotation.z = -0.32 * k; } }
             // Fish; dragonflies; rings where something came up for a fly
             const p = plane.position; school.forEach((f, i) => { const [cx, cz] = shoals[f.k]; f.a += s * (0.22 + 0.5 * f.away) * (f.k === 1 ? -1 : 1); f.away = Math.max(0, f.away - s * 0.5); _w.set(cx + Math.sin(f.a) * f.r, F + f.y + 12 * Math.sin(t * 0.6 + i), cz + Math.cos(f.a) * f.r * 0.7); if (_w.distanceToSquared(p) < 90 ** 2) f.away = 1; if (f.away > 0) { _v.subVectors(_w, p).setLength(50 * f.away); _w.add(_v); _w.y = Math.min(W - 12, Math.max(F + 14, _w.y)); }
-                _v.subVectors(_w, f.p); f.p.lerp(_w, Math.min(1, s * 3)); const way = Math.atan2(_v.x, _v.z) + Math.sin(t * 9 + i) * 0.14; _q.setFromEuler(_e.set(0, way, 0)); fish.setMatrixAt(i * 2, _m.compose(f.p, _q, _w.set(f.s * 0.35, f.s * 0.75, f.s * 1.9))); _from.set(0, 0, -f.s * 2).applyQuaternion(_q).add(f.p); _q.setFromEuler(_e.set(0, way + Math.sin(t * 9 + i) * 0.5, 0)); fish.setMatrixAt(i * 2 + 1, _m.compose(_from, _q, _w.set(f.s * 0.12, f.s * 0.7, f.s * 0.6))); }); fish.instanceMatrix.needsUpdate = true;
+                _v.subVectors(_w, f.p); f.p.lerp(_w, Math.min(1, s * 3)); const way = Math.atan2(_v.x, _v.z) + Math.sin(t * 9 + i) * 0.14; _q.setFromEuler(_e.set(0, way, 0)); fish.setMatrixAt(i, _m.compose(f.p, _q, _w.set(f.s * 0.35, f.s * 0.75, f.s * 1.9))); _from.set(0, 0, -f.s * 2).applyQuaternion(_q).add(f.p); _q.setFromEuler(_e.set(0, way + Math.sin(t * 9 + i) * 0.5, 0)); fins.setMatrixAt(i, _m.compose(_from, _q, _w.set(f.s * 0.12, f.s * 0.7, f.s * 0.6))); }); fish.instanceMatrix.needsUpdate = fins.instanceMatrix.needsUpdate = true;
             if (Math.random() < s * 0.7) { const x = rnd(-700, 700), z = rnd(-300, 650); emit(RING, x, level(x, z) + 2, z, { life: 1.6, s0: 3, s1: 44, color: FOAM, a: 0.4 }); }
             if (Math.random() < s * 2) { const x = rnd(-700, 700), z = rnd(-700, 700); emit(GLOW, x, W + rnd(20, 120), z, { vx: rnd(-30, 30), vy: rnd(-6, 12), vz: rnd(-30, 30), life: 2.2, s0: 2, s1: 3, color: [1, 0.98, 0.8], glow: 1, a: 0.7 }); }
             if (Math.random() < s * 1.6) bubbles({ x: rnd(-600, 600), y: F + 6, z: rnd(-600, 600) }, 4, { life: 4 });
