@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+### Toybox: the battle on the rug has new looks
+- **The children's room is redone:** oiled boards, a woven rug whose loops show from up close, papered walls over white panelling, a real window with the neighbours' gardens behind it, curtains, a radiator, a door with pegs beside it, and drawings in frames.
+- **The town is built of wooden blocks:** every house has its own colours, roof, windows, sign and door or shop front. The streets have names, crossings and road signs; cars are parked behind the houses.
+- **The wall is made of books with titles,** and the gate is an atlas of the world. The sofa, drum, toy chest, basket and teddy are modelled piece by piece.
+- **The Crusher and the Nutcracker are drawn finer,** and so are the music box (a little roundabout), skittles, dominoes, foam blocks with letters, flags and the remote control. All that can be shot is hit exactly as before.
+- **Nothing to drive round has changed:** the solids, ramps, tasks, bosses and times are the same. Small new things can be driven over.
+- **Shapes and textures follow the graphics level:** the opening view has about 388,000 triangles on high (403,000 before), 162,000 on medium and 74,000 on low (214,000 before).
+- **Code:** `src/toybox/rooms/rugShell.js`, `rugTown.js`, `rugClutter.js`, `rugPaint.js`, `rugLooks.js`; furniture stays in `rugLook.js`, the hit shapes in `rugModels.js`.
+
+### Toybox: the stream after the storm has new looks
+- **The valley is redone:** weeping willows, birches and a wood with real leaves, grass in flower, reeds and bulrushes that sway, mossy stones, burdock, toadstools, puddles on the meadow and a wet gravel bank. You start under a plank bridge with a brick culvert behind it.
+- **The water shows its depth and its current:** clear at the edge, dark green in the middle, with the trees mirrored in it, white streaks where it runs fast and foam round the stones.
+- **The Master Beaver is a proper foreman:** fur, braces, a tool belt and a ridged helmet with the firm's badge. His lodge has a planked door, a window with a light in it, a brick chimney and a flag; its kegs have staves and hoops. The apprentices wear dotted bandannas.
+- **The frogs, ducklings, snails, dragonflies, logs, webs and posts are drawn finer.** All that can be shot is hit exactly as before.
+- **Things move:** butterflies and damselflies fly about, steam rises from the wet meadow, drops fall from the bridge.
+- **Nothing to steer round has changed:** the solids, the bed, the current, tasks, boss and times are the same.
+- **Lighter on low graphics:** about 171,000 triangles in the first view instead of 681,000. High has 598,000 instead of 705,000, but takes longer to draw than before. Geometry takes 25 MB on high and 10 on low instead of 59; textures 15 and 8 MB instead of 3.
+- **Code:** in `src/toybox/rooms/`: `streamLand.js`, `streamWater.js`, `streamGrowth.js`, `streamShade.js`, `streamPaint.js`, `streamLife.js`, and `streamHulls.js` with the old hit shapes; the bridge and the signs stay in `streamLook.js`.
+
+### Toybox: the living-room aquarium has new looks
+- **The tank is redone:** gravel of single pebbles, a castle of cut stone with shingled towers, bark with moss on it, a hinged treasure chest, a clay jug, a brass diver, and plants whose leaves bend in the current.
+- **The water is redone:** from below its surface is a bright window with the gravel mirrored round it, light falls in shafts under the lamp, specks drift, and the glass mirrors the tank when looked at sideways. Red shrimps pick at the moss and hop away from the submarine.
+- **The living room behind the glass** has papered walls, a parquet floor, a sofa, a bookcase, pictures and a lit lamp. A notice by the door asks nobody to feed the fish pancakes.
+- **The inhabitants are finer:** banded spiral shells, a puffer with brows, a crab in a real thimble, Sir Swordtail with scales and a plume. Mr Pleco has rows of plates, rayed fins and his keys. All of them are hit exactly as before.
+- **Nothing to swim round has changed:** the solids, tasks, boss, times and stars are the same.
+- **Lighter on lower graphics:** in the opening view about 475,000 triangles on high, 336,000 on medium and 195,000 on low, instead of about 472,000 on any of them; textures about 61, 31 and 10 MB instead of 30.
+- **Code:** `src/toybox/rooms/aquariumKit.js`, `aquariumPaint.js`, `aquariumPlants.js`, `aquariumThings.js`, `aquariumWater.js`; the gravel, the hose and the reef stay in `aquariumLook.js`, the room in `aquariumHome.js`.
+
 ### Toybox: the planetarium has new looks
 - **The hall is redone:** rows of velvet seats with oak arms, a carpet with the phases of the Moon and the compass of the sky, walnut panels, a mural of mountains on another world, padded doors and posters. Over the cornice stands the town at dusk, and above it the dome with the Milky Way and the constellations drawn and named; its stars twinkle.
 - **The Sun lights the hall.** Once he burns, the planets, the seats and the professor are lit from him, and each switch of the last task brings up its third of the house lights.

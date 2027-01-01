@@ -5,6 +5,7 @@
  *   buildShore(group, L)  all of it; the hut and the trunks go into the lists of lookKit.js
  *   many(geo, material, list, more)   one mesh for every quarter of the lake that has any of [x, y, z, turn, [sx, sy, sz], colour] in it
  *   lump(geo, k, s)       a shape with bumps: a stone, an islet
+ *   strip(w, steps), foliage(n, wide)   a blade that stands on the ground; a ball of n leaf cards (the stream grows both too)
  *
  * Nothing that stands out here is solid but the islets (lakeMap.js); the woods are further off than the plane can fly. How much grows follows the
  * graphics level: on "low" about a third of it. Every y is measured from the bed of the lake. Nothing three.js is built when this module loads.
@@ -56,7 +57,7 @@ export function many(geo, material, list, { shadow = false, lit = true, split = 
     return out;
 }
 /** A strip that stands on the ground, 1 high and w wide, narrowing to a tip; its colour runs from dark to light. */
-function strip(w, steps, tip = 0.1, dark = 0.42) {
+export function strip(w, steps, tip = 0.1, dark = 0.42) {
     const pos = [], nor = [], col = [], uv = [], index = []; for (let i = 0; i <= steps; i++) { const t = i / steps, q = w * (1 - (1 - tip) * t ** 2.2) / 2, v = dark + (1.15 - dark) * t; for (const s of [-1, 1]) { pos.push(s * q, t, 0); nor.push(s * 0.5, 0.75, 0.45); col.push(v, v, v); uv.push((s + 1) / 2, t); } if (i < steps) { const a = i * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const g = new THREE.BufferGeometry(); for (const [name, a, k] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['uv', uv, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, k)); g.setIndex(index); return g;
 }
@@ -102,7 +103,7 @@ function banks(group) {
 
 // --- The woods ------------------------------------------------------------------------------------------------------------------------------------------
 /** A ball of leaf cards of radius 1, each lit as the ball is. */
-function foliage(n, wide) {
+export function foliage(n, wide) {
     const r = stream(43), pos = [], nor = [], uv = [], v = new THREE.Vector3(), t = new THREE.Vector3(), b = new THREE.Vector3();
     for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5) / n, a = i * 2.39996, q = Math.sqrt(1 - y * y); v.set(Math.cos(a) * q, y, Math.sin(a) * q); t.set(r(-1, 1), r(-1, 1), r(-1, 1)); t.addScaledVector(v, -0.6 * t.dot(v)).normalize(); b.crossVectors(v, t).normalize(); for (const [e, f] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { const p = v.clone().multiplyScalar(0.72).addScaledVector(t, e * wide).addScaledVector(b, f * wide); pos.push(...p); p.normalize().lerp(v, 0.5).normalize(); nor.push(...p); uv.push((e + 1) / 2, (f + 1) / 2); } }
     const g = new THREE.BufferGeometry(); for (const [name, a, k] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, k)); return g;
