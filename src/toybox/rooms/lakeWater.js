@@ -4,7 +4,8 @@
  *
  *   lakeWater(depthAt)        the surface: clear at the edge, green over the deep; it reflects the woods and the sky. From below a bright round window
  *                             with the shore round its rim, and a dark mirror outside of it → a mesh
- *   reflectShore(group)       draw the woods once, from the middle of the lake, for that reflection; on the level "low" a plain line of trees does
+ *   reflectShore(group, o)    draw the woods once, from the middle of the lake, for that reflection; on the level "low" a plain line of trees does.
+ *                             Another place gives its own { light, y }: its sky and the height of the eye over (0, 0). The picture is shore.value
  *   wet(material, key, glsl)  waterKit.js sunk(), and `glsl` run on each vertex first: `transformed` is the vertex, `foot` where its plant stands in
  *                             the world, `wave(p)` how high the water is at a point over its level
  * Nothing three.js is built when this module loads.
@@ -33,16 +34,16 @@ export function wet(material, key, glsl = '', fragment = null) {
 /** A leaf's two faces take the same light: the normal is the one that was given, whichever side is seen. */
 export const soft = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); };
 
-const shore = { value: null };
+export const shore = { value: null };
 let again = null;
-export function reflectShore(group) {
+export function reflectShore(group, { light: sky = light, y = W + EYE } = {}) {
     if (!quality().detail) return;
-    if (!again) { again = () => reflectShore(group); renderer.domElement.addEventListener('webglcontextrestored', () => again()); }
-    const home = group.parent, set = new THREE.Scene(), target = new THREE.WebGLCubeRenderTarget(quality().shadows ? 384 : 256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), sun = new THREE.DirectionalLight(...light.sun);
-    sun.position.set(...light.sunDir).multiplyScalar(100); set.fog = new THREE.FogExp2(light.horizon, light.fogDensity); set.add(new THREE.AmbientLight(0xffffff, light.ambient), new THREE.HemisphereLight(...light.hemi), sun, group);
+    if (!again) { again = () => reflectShore(group, { light: sky, y }); renderer.domElement.addEventListener('webglcontextrestored', () => again()); }
+    const home = group.parent, set = new THREE.Scene(), target = new THREE.WebGLCubeRenderTarget(quality().shadows ? 384 : 256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), sun = new THREE.DirectionalLight(...sky.sun);
+    sun.position.set(...sky.sunDir).multiplyScalar(100); set.fog = new THREE.FogExp2(sky.horizon, sky.fogDensity); set.add(new THREE.AmbientLight(0xffffff, sky.ambient), new THREE.HemisphereLight(...sky.hemi), sun, group);
     const eye = new THREE.CubeCamera(700, 3400, target), was = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), hidden = []; // (near things would stand in the wrong place)
     group.traverse(o => { if (o.visible && o.userData.noMirror) { o.visible = false; hidden.push(o); } });
-    eye.position.set(0, W + EYE, 0); set.add(eye); renderer.setClearColor(0, 0); eye.update(renderer, set); renderer.setClearColor(was, alpha); set.remove(eye, group); for (const o of hidden) o.visible = true;
+    eye.position.set(0, y, 0); set.add(eye); renderer.setClearColor(0, 0); eye.update(renderer, set); renderer.setClearColor(was, alpha); set.remove(eye, group); for (const o of hidden) o.visible = true;
     shore.value?.dispose(); shore.value = target.texture; if (home) home.add(group);
 }
 

@@ -5,14 +5,16 @@
  *   ducklings  below the gate the water is back, whirlpools and all: five ducklings take the boat for their mother
  *   (extra)    streamTasks.js: a canoe slalom, a ferry for snails, dragonflies in cobwebs
  *   boss       the Master Beaver (streamBoss.js), whose dam has been drowning the nest: his posts, his kegs, his fortress
- * streamMap.js has the course of the stream and the sums of its water, streamLook.js the meadow and the surface, streamModels.js what
- * moves, streamPlay.js how it behaves.
+ * streamMap.js has the course of the stream and the sums of its water. streamLook.js draws it (streamLand.js the ground, streamGrowth.js what grows,
+ * streamWater.js the surface, streamPaint.js the textures) and streamLife.js what stirs there by itself; streamModels.js has what moves in the mission
+ * (streamHulls.js: where it is hit), streamPlay.js how it behaves.
  */
 import { tr } from '../../core/i18n.js';
 import { scene } from '../../core/scene.js';
 import { banner } from '../hud.js';
 import { trigger } from '../triggers.js';
 import { spawnChief } from './streamBoss.js';
+import { buildStreamLife } from './streamLife.js';
 import { buildStream } from './streamLook.js';
 import { DAM_S, GATE_S, POOL_S, STREAM, STREAM_MAP as map, startAt } from './streamMap.js';
 import { fortress } from './streamModels.js';
@@ -20,7 +22,7 @@ import { createStream, overboard, spawnApprentices } from './streamPlay.js';
 import { bossStage, clear } from './spaceKit.js';
 import * as TASKS from './streamTasks.js';
 
-let current = null;
+let current = null, life = null;
 const streamOf = run => (current = run.room.stream ??= createStream(scene));
 
 function frogs(stage, { run }) {
@@ -56,8 +58,8 @@ const POOL = [startAt(POOL_S - 330), startAt(DAM_S - 330)];
 const task = make => (stage, { run }) => ({ ...make(streamOf(run)), starts: POOL });
 const boss = bossStage(run => { streamOf(run); });
 export default {
-    map, build: buildStream,
+    map, build: arena => { const out = buildStream(arena); life = buildStreamLife(out.group); return out; },
     stages: { frogs, ducklings, slalom: task(TASKS.slalom), ferry: task(TASKS.ferry), webs: task(TASKS.webs), boss: (stage, tools) => { const fight = boss(stage, tools); return Object.defineProperty(fight, 'starts', { get: () => current.boss.starts }); } },
     bosses: { beaver: { name: 'MASTER BEAVER', title: 'builds without a permit', make: () => spawnChief(current), figure: () => fortress().group } },
-    step(dt, s, run) { streamOf(run).step(s, dt); },
+    step(dt, s, run) { life.step(s); streamOf(run).step(s, dt); },
 };

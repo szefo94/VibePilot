@@ -160,7 +160,7 @@ export const STREAM_MAP = {
         paint(ctx, px, pz, step) { ctx.fillStyle = '#4c6b3c'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.fillStyle = '#5fb0c4'; for (let i = 0; i < X.length; i++) { ctx.beginPath(); ctx.arc(px(X[i]), pz(Z[i]), W[i] / step, 0, 7); ctx.fill(); } },
     },
     vehicle: 'boat',
-    sky: { dome: true, fogDensity: 0.00021, horizon: 0xd9e4e2, background: 0xd9e4e2, light: { fogDensity: 0.00021, zenith: 0x5a8fb8, horizon: 0xd9e4e2, haze: 0xf0dcb4, mountain: 0x5f7f78, cloud: 0xc9d2dc, clouds: 0.75, stars: 0, disc: 0xfff2cc, glow: 0xffd890, ambient: 0.3, hemi: [0xe2eef4, 0x5f7a48, 0.75], sun: [0xffe9bd, 1.2], sunDir: [-0.55, 0.5, -0.42] } },
+    sky: { dome: true, fogDensity: 0.00021, horizon: 0xd3dcd8, background: 0xd3dcd8, light: { fogDensity: 0.00021, zenith: 0x4c7ea6, horizon: 0xd3dcd8, haze: 0xecd9b0, mountain: 0x6f8c86, cloud: 0x9aa4b0, clouds: 0.7, stars: 0, disc: 0xfff2cc, glow: 0xffd890, ambient: 0.2, hemi: [0xdce8f0, 0x74804e, 0.7], sun: [0xffe2ae, 1.05], sunDir: [-0.55, 0.5, -0.42] } },
     starts: [startAt(120), startAt(890), startAt(1530), startAt(GATE_S - 260)],
     stages: [
         { kind: 'frogs', points: 30, target: 65, why: 'The storm has jammed the gate of sticks. Its lever needs weight: collect four frogs with the boat, and take them to the basket on it.' },
