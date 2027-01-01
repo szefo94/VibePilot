@@ -127,7 +127,7 @@ async function everyBoss(each, whole = false) {
 /** Every boss in his own room: armed, sees the player from somewhere, strikes; gun and missile bring him down on his knees; a crash gives him back his phase. */
 async function bosses() {
     const without = PLACES.filter(p => !canBeHard(p.id)), machines = without.filter(p => !p.versus && !p.calm).map(({ id }) => { const dir = new URL('../src/toybox/rooms/', import.meta.url), text = readdirSync(dir).filter(f => f.startsWith(id)).map(f => readFileSync(new URL(f, dir), 'utf8')).join(); return [id, text.match(/boss: \{ kind: '(\w+)'/)?.[1]]; });
-    check('the bosses of the machine missions have no duel', machines.length === 13 && machines.every(([, kind]) => kind && !DUELS[kind]), machines);
+    check('the bosses of the machine missions have no duel', machines.length === 14 && machines.every(([, kind]) => kind && !DUELS[kind]), machines);
     check('a game against a bot has no boss, and so no hardmode', PLACES.filter(p => p.versus).every(p => without.includes(p)));
     const one = async ({ place, id, needs, kind }, page) => {
         page ??= await open(`toybox=${place}&seed=5&autostart&draw=${[needs, id].filter(Boolean).join() || 'classic'}`);
