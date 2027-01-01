@@ -12,6 +12,11 @@
 - **Only looks have changed.** Hit boxes, times and stars are the same. On low graphics fewer layers are drawn.
 - **Code:** `src/toybox/beyond.js` (the skies, one entry each in `SKIES`), used by `atticModels.js`, `raidPortal.js`, `deepModels.js`, `gardenModels.js` and `whitebellKing.js` in `src/toybox/rooms/`, and by `src/player/skyPaint.js`.
 
+### Toybox: the crab with the key is freed by staying close
+- **The castle's key has stuck in the hermit crab's thimble,** instead of him running off with it. It jams again and again: he stands, tugs at it with his claws and nearly falls over. Swim into the dashed circle round him and stay there, and the key turns until it comes out, as with the broken wind-up toys. Nothing is lost when you swim out.
+- **Target time:** 35 seconds instead of 45.
+- **Code:** the circle, the dial and the turning are in `src/toybox/windUp.js`, for the toys (`src/toybox/tasks.js`) and the crab (`src/toybox/rooms/aquarium.js`).
+
 ### Toybox: broken wind-up toys are wound up by staying close
 - **No more passes through the key.** The mouse in the attic bedroom, the racing car in the gamer's bedroom, the tin beetle in the workshop, the car in the toy shop and the pup on the playground are now broken, and you mend them: fly into the dashed circle round the toy and stay there, and its key turns by itself. The nearer you are, the faster it goes, and nothing you have wound is lost when you fly out.
 - **You see and hear what is wrong:** the spring slips with a twang and a puff of smoke. The mouse spins on the spot, the cars buck and roll backwards, the beetle rocks, the pup hiccups. The more a toy is wound, the milder its fits. A blue ring over it fills up, the circle turns green while the key turns, and the ratchet clicks higher and higher.

@@ -31,7 +31,7 @@ export const AQUA = Object.freeze({
 const { chest, cave, diver, jug, root, jet, filter, lamp, castle } = AQUA;
 
 const pearls = { id: 'pearls', kind: 'pearls', points: 25, target: 70, step: 'Find the pearls of the castle', why: 'Sir Swordtail is locked up in the castle. Find three pearls and take them to the gate to open it.' };
-const crab = { id: 'crab', kind: 'crab', points: 25, target: 45, step: 'Catch the crab with the key', why: 'Sir Swordtail is locked up in the castle, and a hermit crab has run off with the key. Catch up with the crab and swim through the key on his back.', path: up(AQUA.crab) };
+const crab = { id: 'crab', kind: 'crab', points: 25, target: 35, step: 'Free the crab from the key', why: 'Sir Swordtail is locked up in the castle, and its key has stuck in the thimble of a hermit crab. Swim close to the crab and stay there until the key comes loose.', path: up(AQUA.crab) };
 const bubbles = { id: 'bubbles', kind: 'bubbles', points: 25, target: 60, step: 'Lift the gate with bubbles', why: 'Sir Swordtail is locked up in the castle, and air lifts his gate. Swim into the big bubbles before they reach the surface.' };
 
 export const AQUARIUM = {
