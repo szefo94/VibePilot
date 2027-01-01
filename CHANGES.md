@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Toybox: the deep has new looks
+- **The bottom is redone:** sand in ripples, rock in beds with sponges and starfish on it, corals that fork like lace, kelp that bends in the current. The diving bell has portholes, rivets and verdigris; the swan has feathers and a crown; the doll's house, the clock, the comb and the tub are drawn anew, and small lost things lie about: a teapot, a key, a toy car, letters.
+- **The lamp shows what things are made of:** wool, rubber, tin, wood. What it lights up close keeps its colour instead of turning white, and brass and wet paint glint.
+- **Madame Lantern** has eyelashes, lace and a hood of cloth; **Professor Glove** a bow tie, a moustache and elbow patches. The morays are knitted. All of them are hit exactly as before.
+- **Things move:** small fish part before the submarine, jellyfish drift high up, bubbles rise, the clock's pendulum swings, a hermit crab in a thimble hides from the lamp.
+- **Fixed:** the three lost toys, the shy fish and the pearl were not lit by the lamp at all; now they are.
+- **Nothing to swim round has changed:** the solids, tasks, bosses, times and the kelp's places are the same.
+- **Lighter on lower graphics:** in the widest view about 590,000 triangles on high, 385,000 on medium and 200,000 on low, instead of about 390,000 on any of them; textures about 20, 10 and 3 MB.
+- **Code:** `src/toybox/rooms/deepKit.js`, `deepPaint.js`, `deepRelics.js`, `deepThings.js`; the bottom, the bell and the swan stay in `deepLook.js`.
+
 ### Toybox: the classroom has new looks
 - **The room is redone:** waxed oak blocks in a herringbone, green oil paint under plaster, a door with panes, lamps, curtains and a radiator with pots on it. The blackboard carries the day's lesson: the Earth cut open, as the Globe will be. A map of the world hangs on the back wall, and the desks, bags, corkboard and cabinet are full of a class's things.
 - **The windows are real holes:** the schoolyard with its pitch and hopscotch lies below, the town behind it, and maples in autumn stand between. The sun falls on the floor in patches.

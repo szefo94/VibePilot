@@ -100,8 +100,8 @@ export function spawnGlove(deep) {
     inked(); const { group, monocle, valve, fingers } = M.glove(), G = M.GLOVE; group.scale.setScalar(1.25); dress(group); shapeOf(group); group.position.set(0, F + 90, -300);
     let t = 0, rise = 0, wait = 160, lash = -1, reach = 0, stun = 0, deaf = 0, path = 0, puff = 0, warned = 0; const v = new THREE.Vector3(), limp = fingers.map(() => 0), dir = new THREE.Vector3(), q = new THREE.Quaternion(), tail = new THREE.Vector3();
     const tips = fingers.map((f, i) => mount({ parent: f[G.joints - 1], mesh: tip(), at: [0, 0, 17], name: 'Fingertip', hp: TIP, color: '#ffe08a', radius: 26, labelY: 30, scale: 1.1, open: () => rise >= 1 && i >= 0 }));
-    function tip() { return M.ink().clone(); }
-    for (const o of tips) { o.unit.group.children.forEach(m => { if (m.isMesh) { m.scale.setScalar(11); m.material = m.material.clone(); m.material.color.set(0xffffff); m.material.emissive.set(0xa03020); } }); }
+    function tip() { return M.tip(); }
+    for (const o of tips) { o.unit.group.children.forEach(m => { if (m.isMesh) { m.scale.setScalar(11); m.material.emissive.set(0xa03020); } }); }
     const seat = () => { group.updateMatrixWorld(true); for (const o of tips) o.seat(); };
     /** Fingers as ropes: out from the palm, waving; the one that lashes goes for the submarine; the limp ones hang. */
     function wave(s) {
