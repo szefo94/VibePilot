@@ -17,6 +17,7 @@
  *   horn(i, onSet)      the horn of camp i: { trigger, dispose }
  * Every height is measured from the valley floor.
  */
+import { quality } from '../../core/quality.js';
 import { playGlass, playGryphonCry, playNova, playThunder, _playKeyClick, _playToyGun } from '../../audio.js';
 import { damagePlayer } from '../../combat/collision.js';
 import { beginHits } from '../../combat/hits.js';
@@ -41,6 +42,7 @@ const F = groundLevel, SMOKE = [0.2, 0.18, 0.2], EMBER = [1, 0.6, 0.25], STUFF =
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _from = new THREE.Vector3(), _m = new THREE.Matrix4();
 export const shots = () => { ownShot('fluff', { r: 3.6, make: M.fluff }); ownShot('needle', { r: 2.8, make: M.needle, straight: true }); ownShot('disc', { r: 5.4, make: M.disc }); ownShot('hook', { r: 5, make: M.hook }); ownShot('icicle', { r: 3.6, make: B.icicle, straight: true }); ownShot('spark', { r: 4, make: B.spark }); ownShot('moonshard', { r: 3.6, make: B.moonshard, straight: true }); };
 /** The gryphon's cry: whoever of the moth-eaten is within REACH stands and shivers for FEAR seconds (coals fall all the same). */
+const SHARP = { high: 420, medium: 320 }[quality().name] ?? 240; // within this a tin soldier is drawn with all he has
 const REACH = 330, FEAR = 4, fear = { left: 0, at: new THREE.Vector3() };
 const named = o => Object.assign(makeUnit({ ...o, think(au, dt) { if (fear.left > 0 && o.name !== 'Coal' && au.group.position.distanceTo(fear.at) < REACH) { au.group.rotation.z = 0.07 * Math.sin(performance.now() / 22 + au.group.position.x); return; } o.think(au, dt); } }), { name: o.name });
 export const flames = (at, k, s, wide = 5) => { if (Math.random() < s * 34 * k) emit(FIRE, at.x + rnd(-wide, wide), at.y + rnd(-2, 3), at.z + rnd(-wide, wide), { vx: rnd(-3, 3), vy: rnd(12, 30) * (0.6 + 0.4 * k), vz: rnd(-3, 3), life: rnd(0.5, 1), s0: wide * 1.2, s1: 1.5, a: 0.9 }); if (Math.random() < s * 4 * k) emit(PUFF, at.x, at.y + 14, at.z, { vx: rnd(2, 8), vy: rnd(12, 22), life: rnd(2, 3.6), s0: wide, s1: wide * 4, color: SMOKE, a: 0.45 }); };
@@ -65,7 +67,7 @@ export function createRaid(scene, first = 0) {
     const gates = GATES.map(three => three.map(g => [-1, 1].map(s => { const m = M.gateLeaf(), [x, y, z] = g.on(s * 21, 0); return add(m, x, y, z, g.a + (s > 0 ? Math.PI : 0)); })));
     // --- The defenders: twelve tin soldiers, four at each gate, who march on from camp to camp; two monkeys and six gnomes join them ---
     const homeOf = (i, c) => { const g = GATES[c][i % 3], k = Math.floor(i / 3), side = (k % 2 ? 1 : -1) * (c === 1 ? 14 + 16 * (k >> 1) : 58 + 24 * (k >> 1)); return { at: g.on(side, c === 1 ? -26 : 12), a: g.a }; };
-    const men = Array.from({ length: 12 }, (_, i) => { const m = soldierModel(), g = new THREE.Group(), homes = [0, 1, 2].map(c => homeOf(i, c)); g.add(m.body); add(g, ...homes[camp].at, homes[camp].a); return { ...m, g, homes, i, wait: 1 + i * 0.3, kick: 0, tip: 0.75, go: null }; });
+    const men = Array.from({ length: 12 }, (_, i) => { const m = soldierModel(), g = new THREE.Group(), homes = [0, 1, 2].map(c => homeOf(i, c)), far = M.farSoldier(); g.add(m.body, far); add(g, ...homes[camp].at, homes[camp].a); return { ...m, g, far, homes, i, wait: 1 + i * 0.3, kick: 0, tip: 0.75, go: null }; });
     const drummers = DRUMS.drummers.map((off, i) => { const m = M.cymbals(), a = off, [cx, cz] = CAMPS[1].at, x = cx + Math.sin(a) * DRUMS.ring, z = cz + Math.cos(a) * DRUMS.ring; add(m.root, x, F + CAMPS[1].top, z, a); const net = M.cocoon(); net.visible = false; m.root.add(net); return { ...m, i, net, wrapped: false, k: 0, at: new THREE.Vector3(x, F + CAMPS[1].top + 34, z) }; });
     const gnomes = [0, 1, 2, 3, 4, 5].map(i => { const m = gnome(i), g = GATES[2][i % 3], [x, y, z] = g.on(i > 2 ? 34 : -34, -34); m.scale.setScalar(0.62); return add(m, x, y, z, g.a); });
     // --- What the camps live by: the banner on its mast, the great drum, the bell, the roots ---
@@ -103,7 +105,7 @@ export function createRaid(scene, first = 0) {
             if (raid.hold < 60 && Math.random() < s * 14 * (1 - raid.hold / 60)) { const [x, y, z] = GATES[camp][shaken].on(rnd(-60, 60), -6); emit(PUFF, x, y + 20, z, { vy: 18, life: 2, s0: 5, s1: 22, color: SMOKE, a: 0.5 }); }
             for (let i = 0; i < 3; i++) { const on = Math.abs(plane.position.z - CAMPS[i].at[1]) < 1500; if (on !== shown[i]) { shown[i] = on; for (const pair of gates[i]) for (const m of pair) m.visible = on; for (const m of [[], drummers.filter(d => !d.go).map(d => d.root), gnomes][i]) m.visible = on; } } // (too small to be seen from the next camp)
             for (const i of burnt) { const { at: [x, z], top, r } = CAMPS[i], close = Math.hypot(plane.position.x - x, plane.position.z - z) < 2600; for (let k = 0; close && k < 7; k++) { _v.set(x + r * 0.62 * Math.sin(k * 2.4), F + top + 24, z + r * 0.62 * Math.cos(k * 2.4)); if (Math.random() < s * 2.4) emit(PUFF, _v.x, _v.y, _v.z, { vx: rnd(4, 14), vy: rnd(34, 52), life: 6, s0: 16, s1: 100, color: SMOKE, a: 0.42 }); if (Math.random() < s * 9) emit(FIRE, _v.x + rnd(-20, 20), _v.y, _v.z + rnd(-20, 20), { vy: rnd(20, 60), life: rnd(0.8, 1.6), s0: 26, s1: 5, a: 0.9 }); } }
-            stepMen(s);
+            stepMen(s); for (const m of men) { const close = m.g.position.distanceTo(plane.position) < SHARP; m.body.visible = close; m.far.visible = !close; } // (far off, a tin soldier of a few corners)
             drummers.forEach((d, i) => { const calm = d.wrapped ? 0 : 1, q = Math.max(0, Math.sin(t * 5.2 + (i % 2) * Math.PI)); d.arms.forEach((a, k) => { a.rotation.y = (k ? -1 : 1) * (0.55 * q) * calm; }); d.head.rotation.y = 0.3 * Math.sin(t * 1.3 + i) * calm; d.net.visible = d.k > 0.02; d.net.scale.setScalar(Math.max(0.02, d.k)); if (d.go && marches(d.root, d.go, s, d.i)) d.go = { over: true }; if (d.go) d.at.copy(d.root.position).y += 34; });
             gnomes.forEach((g, i) => { g.rotation.z = 0.05 * Math.sin(t * 2 + i * 2); });
             if (eatenAt !== Math.ceil(raid.hold / 4) && camp === 0) { eatenAt = Math.ceil(raid.hold / 4); flag.eat(1 - raid.hold / 100); } flag.wave(t);

@@ -26,6 +26,15 @@
 - **Lighter on low graphics:** the first view has about 161,000 triangles instead of 300,000 and is drawn about a fifth faster (software renderer). On high it has 407,000 and takes about a seventh longer. Geometry takes 23 MB on high and 13 on low instead of 29; textures 20 and 7 MB instead of 15.
 - **Code:** in `src/toybox/rooms/`: `whitebellCity.js`, `whitebellLand.js`, `whitebellField.js`, `whitebellPaint.js`, `whitebellKit.js`, `whitebellMen.js`, `whitebellDress.js`, `whitebellKing.js`, and `whitebellHulls.js` with the old hit shapes.
 
+### Toybox: the raid under the World Tree has new looks
+- **The valley is redone:** turf, soil and roads with ruts, ploughed and mown fields, layered rock in the gorge, snow on the ridges, autumn woods, flat-topped trees and firs with real leaves, tall grass and flowers. The river runs, the waterfalls fall, the sails of the mills turn.
+- **The World Tree has bark,** light that runs up between its strands, and a crown of leaves that shine by themselves.
+- **The three camps are built piece by piece:** letter blocks, cotton reels and matchbox houses at the fortress; laced drums, thatch and rope bridges in the gorge; toadstool houses, a dew pond and rune stones in the grove. The books of the first pass have titles.
+- **Enemies, captains and the Archimoth are new,** and so are the things of the tasks: the bugle, the drum, the dew bell, lanterns, lollies, dampers, jars, gates and every thrown shot. All of them are hit exactly as before.
+- **Nothing in play has changed:** the solids, paths, waves, bosses and times are the same.
+- **Lighter on low graphics:** about 259,000 triangles in the first view instead of 503,000. Medium has 465,000 and high 599,000; high takes longer to draw than before.
+- **Code:** in `src/toybox/rooms/`: `raidLand.js` (ground, water, woods), `raidTree.js`, `raidLook.js` (camps), `raidPaint.js`, `raidKit.js`, and `raidHulls.js` with the old hit shapes; the creatures stay in `raidModels.js` and `raidBossModels.js`.
+
 ### Toybox: the battle on the rug has new looks
 - **The children's room is redone:** oiled boards, a woven rug whose loops show from up close, papered walls over white panelling, a real window with the neighbours' gardens behind it, curtains, a radiator, a door with pegs beside it, and drawings in frames.
 - **The town is built of wooden blocks:** every house has its own colours, roof, windows, sign and door or shop front. The streets have names, crossings and road signs; cars are parked behind the houses.

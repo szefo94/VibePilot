@@ -187,5 +187,5 @@ export default {
         stove: { name: 'CINDERBELLY', title: 'the stove from the nursery', make: () => spawnStove(current) },
         archimoth: { name: 'ARCHIMOTH', title: 'lord of the moth-eaten', make: () => spawnArchimoth(current, dark) },
     },
-    step(dt, s, run) { raidOf(run).step(dt, s); lookFrom(plane.position.x, plane.position.z); },
+    step(dt, s, run) { raidOf(run).step(dt, s); lookFrom(plane.position.x, plane.position.z, dt); },
 };
