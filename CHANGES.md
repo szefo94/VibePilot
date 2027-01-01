@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: the toys and things of the tasks have new looks
+- **The wind-up toys are modelled anew:** a plush mouse on a little cart, a rally car with a spoiler and an aerial, a lacquered ladybird and a pull-along wooden dog. Their wheels, legs, tails and heads move with the way they have come, and a toy that is running down shivers and lets its head hang.
+- **So is everything else the tasks are about:** cans, paint tins, syrup bottles, cups, skittles, blocks with pictures, socks, spanners, chalk, ants, the cake, popcorn, apples, stars, buckets, mugs, candles, lanterns, parachutists, ducklings, jigsaw pieces, tickets and the flowers in their pots. They have real labels, wood, wool and enamel.
+- **The six bosses who take turns are drawn finer:** the cymbal monkey (and the drummers of the raid), the mole, the kite, the drone, the toaster and the stapler.
+- **Only looks have changed:** everything is hit exactly as before, and tasks, bosses, times and stars are the same.
+- **Shapes follow the graphics level:** on high a thing has two to five times the triangles it had, on low mostly as many as before or fewer. All of them share one sheet of pictures, and a thing is still one draw call; only the four running toys have a few more for what moves on them.
+- **Code:** `src/toybox/waresLook.js`, `rivalLooks.js`, `wareKit.js`, `warePaint.js`; the hit shapes stay in `wares.js` and `rivalModels.js`.
+
 ### Toybox: the battle on the rug has new looks
 - **The children's room is redone:** oiled boards, a woven rug whose loops show from up close, papered walls over white panelling, a real window with the neighbours' gardens behind it, curtains, a radiator, a door with pegs beside it, and drawings in frames.
 - **The town is built of wooden blocks:** every house has its own colours, roof, windows, sign and door or shop front. The streets have names, crossings and road signs; cars are parked behind the houses.

@@ -1,15 +1,21 @@
 /**
  * The things the additional tasks are about (tasks.js): what stands to be shot down, runs away, falls, is put away or blown out.
  *
- *   ware(what, i)     the i-th of a kind, coloured by turns, standing on its origin → a mesh; how big it is: pools.js SIZES
+ *   ware(what, i)     the i-th of a kind, coloured by turns, standing on its origin → a mesh; how big it is: pools.js SIZES.
+ *                     What runs (mouse, car, beetle, pup) moves by itself as far as it gets along: its parts are in userData.parts, by name, and
+ *                     userData.wear says how run down it is, 0 (as new) … 1: wheels that catch, a hanging head and tail, a shiver
+ *   windKey()         the key in the back of what is wound up
  *   flower(i)         a pot and what grows in it → { pot, plant }: the plant is scaled by its owner as it grows
  *   chute(i)          a parachute over its origin
  *
+ * What is here is what they are hit by, and it stays; what is drawn over it is in waresLook.js, as fine as the graphics level asks for.
  * Baked once per kind and colour (models.js model). Scale as in the maps: 1 m is 330 units. Nothing three.js is built when this
  * module loads.
  */
 import { cushion, tube } from '../world/roomKit.js';
-import { ball, box, cyl, model, p } from './models.js';
+import { ball, box, cyl, p } from './models.js';
+import { worn } from './wareKit.js';
+import { BITS, LOOKS, canopy, key, plant as grown, pot as clayPot } from './waresLook.js';
 
 const TAU = Math.PI * 2, HUES = [0xe2473d, 0x3f86d6, 0xf2b82c, 0x4ea45a], WHITE = 0xf6f1e4, DARK = 0x2b2d33, STEEL = 0xb9c3ca;
 const lathe = (points, n = 24) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
@@ -53,17 +59,33 @@ const WARES = {
 };
 
 export function ware(what, i = 0) {
-    const { build, glow = 0 } = WARES[what], m = model(`ware.${what}${i % 4}`, () => build(i % 4));
-    Object.assign(m.material, { flatShading: false, roughness: 0.42, metalness: 0.05 }); m.material.emissive.set(glow);
+    const { build, glow = 0 } = WARES[what], k = i % 4, m = worn(`ware.${what}${k}`, () => build(k), () => LOOKS[what](k), { emissive: glow });
+    return BITS[what] ? running(m, what, k) : m;
+}
+let _step = null;
+/** What moves on a thing that runs, turned by the way it has come since it was last drawn. */
+function running(m, what, i) {
+    const bits = {}, at = new THREE.Vector3(), ahead = new THREE.Vector3(), was = new THREE.Vector3(NaN, 0, 0); let way = 0;
+    _step ??= new THREE.Vector3(); BITS[what](i).forEach(({ name, at: q, parts }) => { const b = bits[name] = worn(`ware.${what}.${name}`, null, () => parts); b.position.set(...q); m.add(b); });
+    Object.assign(m.userData, { parts: bits, wear: 0 });
+    m.onBeforeRender = () => {
+        at.setFromMatrixPosition(m.matrixWorld); const d = at.distanceTo(was), wear = Math.min(1, Math.max(0, m.userData.wear)), t = performance.now() / 1000, shiver = wear && Math.sin(t * 47) * Math.sin(t * 5.3) * wear; ahead.setFromMatrixColumn(m.matrixWorld, 2).multiplyScalar(d); const back = ahead.dot(_step.subVectors(at, was)) < 0; was.copy(at);
+        if (d < 60) way += (back ? -d : d) * (1 - wear * 0.9 * (Math.sin(t * 9) > -0.2)); // a run-down spring lets the wheels go by fits and starts
+        const { wheels, front, rear, tail, head, aerial, legs0, legs1 } = bits, swing = Math.sin(way * 0.16);
+        if (wheels) wheels.rotation.x = way / 6; if (front) front.rotation.x = rear.rotation.x = way / 8.5;
+        if (tail) tail.rotation.set(what === 'pup' ? -wear * 0.9 : -wear * 0.28, Math.sin(way * 0.22) * 0.45 * (1 - wear), 0);
+        if (head) head.rotation.set(wear * 0.5 + swing * 0.07, 0, Math.sin(way * 0.08) * 0.12 + shiver * 0.16);
+        if (aerial) aerial.rotation.set(-0.1 + swing * 0.05, 0, Math.sin(way * 0.3) * 0.05 + shiver * 0.3);
+        if (legs0) { legs0.rotation.y = swing * 0.3; legs1.rotation.y = -swing * 0.3; }
+        m.rotation.z = shiver * 0.07;
+    };
     return m;
 }
-const smooth = (key, parts) => { const m = model(`ware.${key}`, parts); m.material.flatShading = false; m.material.side = THREE.DoubleSide; return m; };
-/** The big key in the back of what is wound up: turns about z. */
-export const windKey = () => smooth('key', () => [p(cyl(2, 2, 18, 10), STEEL, 0, 0, 9, flat), ...[-1, 1].map(s => p(ring(7.5, 2.6, 18), 0xf2b82c, s * 9, 0, 20))]);
-export const chute = i => smooth(`chute${i % 4}`, () => [...Array.from({ length: 8 }, (_, k) => p(new THREE.SphereGeometry(30, 4, 8, k * TAU / 8, TAU / 8, 0, 1.35), k % 2 ? WHITE : hue(i), 0, 8)), ...Array.from({ length: 8 }, (_, k) => p(tube([[Math.cos(k * TAU / 8) * 29, 14, Math.sin(k * TAU / 8) * 29], [0, -16, 0]], 0.35, 2, 4), WHITE))]);
+export const windKey = () => worn('ware.key', () => [p(cyl(2, 2, 18, 10), STEEL, 0, 0, 9, flat), ...[-1, 1].map(s => p(ring(7.5, 2.6, 18), 0xf2b82c, s * 9, 0, 20))], key);
+export const chute = i => worn(`ware.chute${i % 4}`, () => [...Array.from({ length: 8 }, (_, k) => p(new THREE.SphereGeometry(30, 4, 8, k * TAU / 8, TAU / 8, 0, 1.35), k % 2 ? WHITE : hue(i), 0, 8)), ...Array.from({ length: 8 }, (_, k) => p(tube([[Math.cos(k * TAU / 8) * 29, 14, Math.sin(k * TAU / 8) * 29], [0, -16, 0]], 0.35, 2, 4), WHITE))], () => canopy(i % 4), { side: THREE.DoubleSide });
 export function flower(i) {
-    const pot = smooth('pot', () => [p(lathe([[0, 0], [17, 0], [24, 32], [27, 32], [27, 40], [23, 40], [22, 34], [0, 33]]), 0xc4683c), p(cyl(22.5, 22.5, 2, 24), 0x4a3020, 0, 35)]);
-    const plant = smooth(`plant${i % 4}`, () => { const c = [0xf2b82c, 0xe2473d, 0xd66ab0, 0xf6f1e4][i % 4]; return [p(tube([[0, 0, 0], [2, 24, 1], [-2, 48, 0], [0, 66, 3]], 2.2, 18, 8), 0x4e8f3c), ...[-1, 1].map(s => p(ball(12, 12), 0x5aa046, s * 12, 26 + s * 6, 0, { sy: 0.2, sz: 0.55, rz: s * 0.5 })), ...Array.from({ length: 12 }, (_, k) => p(ball(8, 10), c, Math.cos(k * TAU / 12) * 16, 72 + Math.sin(k * TAU / 12) * 16, 5, { sz: 0.35 })), p(ball(11, 16), 0x5a3418, 0, 72, 6, { sz: 0.5 })]; });
+    const pot = worn('ware.pot', () => [p(lathe([[0, 0], [17, 0], [24, 32], [27, 32], [27, 40], [23, 40], [22, 34], [0, 33]]), 0xc4683c), p(cyl(22.5, 22.5, 2, 24), 0x4a3020, 0, 35)], clayPot);
+    const plant = worn(`ware.plant${i % 4}`, () => { const c = [0xf2b82c, 0xe2473d, 0xd66ab0, 0xf6f1e4][i % 4]; return [p(tube([[0, 0, 0], [2, 24, 1], [-2, 48, 0], [0, 66, 3]], 2.2, 18, 8), 0x4e8f3c), ...[-1, 1].map(s => p(ball(12, 12), 0x5aa046, s * 12, 26 + s * 6, 0, { sy: 0.2, sz: 0.55, rz: s * 0.5 })), ...Array.from({ length: 12 }, (_, k) => p(ball(8, 10), c, Math.cos(k * TAU / 12) * 16, 72 + Math.sin(k * TAU / 12) * 16, 5, { sz: 0.35 })), p(ball(11, 16), 0x5a3418, 0, 72, 6, { sz: 0.5 })]; }, () => grown(i % 4), { side: THREE.DoubleSide });
     plant.position.y = 35; plant.scale.setScalar(0.12); pot.add(plant);
     return { pot, plant };
 }
