@@ -6,7 +6,9 @@
  * like: what it collides with stays the plain model of entities/models.js, bossModels.js … (the "hull").
  *
  *   P(geo, color, finish)      a part. `color` is a hex or a function (centre, normal, k) → hex per face, or per corner when wrapped in smooth()
- *   look(parts, { tile })      bake parts into one geometry; `tile` is how many model units one repeat of the surface detail covers
+ *   look(parts, { tile })      bake parts into one geometry; `tile` is how many model units one repeat of the surface detail covers.
+ *                              With `sheet: [u, v]` it has a uv as well, for a material with a `map`: a part whose geometry says userData.pic
+ *                              keeps its own, the others get that one spot, which should be white (toybox/wareKit.js)
  *   lookMaterial()             the material: vertex colours, surface detail (rivets, scales, rock …), camouflage, sky reflection
  *   lazyLook(fn, opts)         a look built the first time it is asked for, off the seeded stream
  *   mark(name, w, h)           a decal quad (star, number, skull …) facing +Z; markOn(name, fn) one that follows a surface
@@ -133,15 +135,15 @@ export const smooth = fn => Object.assign(fn, { smooth: true });
 // --- Baking ------------------------------------------------------------------------------------------------------------------
 const _c = new THREE.Color();
 /** Parts (nested lists are fine) → one geometry. `dirt: [y0, y1, color]` muddies the parts near the ground: full at y0, none at y1. */
-export function look(parts, { tile = 2, dirt = null } = {}) {
+export function look(parts, { tile = 2, dirt = null, sheet = null } = {}) {
     const list = parts.flat(Infinity), geos = list.map(({ geo }) => { const g = geo.index ? geo.toNonIndexed() : geo; if (!g.attributes.normal) g.computeVertexNormals(); g.userData = geo.userData; if (g !== geo) geo.dispose(); return g; });
     const count = geos.reduce((n, g) => n + g.attributes.position.count, 0);
-    const pos = new Float32Array(count * 3), nor = new Int16Array(count * 4), rgb = new Uint8Array(count * 4), fin = new Uint8Array(count * 4), det = new Int16Array(count * 4);
+    const pos = new Float32Array(count * 3), nor = new Int16Array(count * 4), rgb = new Uint8Array(count * 4), fin = new Uint8Array(count * 4), det = new Int16Array(count * 4), map = sheet && new Float32Array(count * 2);
     const mud = dirt && new THREE.Color(dirt[2]);
     let o = 0;
     list.forEach(({ color, finish }, gi) => {
         const g = geos[gi], p = g.attributes.position.array, q = g.attributes.normal.array, uv = g.attributes.uv?.array, n = g.attributes.position.count;
-        const { around, cell } = g.userData, [shine, rough, glow, layer, strength, pattern] = finish;
+        const { around, cell, pic } = g.userData, [shine, rough, glow, layer, strength, pattern] = finish;
         const paint = typeof color === 'function' ? color : null, blend = paint?.smooth;
         let painted = -1;
         if (!paint) _c.set(color);
@@ -169,6 +171,7 @@ export function look(parts, { tile = 2, dirt = null } = {}) {
                 if (mud) { const f = Math.min(1, Math.max(0, (dirt[1] - y) / (dirt[1] - dirt[0]))) * 0.75 * (1 - glow); r += (mud.r - r) * f; gr += (mud.g - gr) * f; b += (mud.b - b) * f; }
                 rgb[o * 4] = r * 255; rgb[o * 4 + 1] = gr * 255; rgb[o * 4 + 2] = b * 255; rgb[o * 4 + 3] = 255;
                 fin[o * 4] = shine * 255; fin[o * 4 + 1] = rough * 255; fin[o * 4 + 2] = glow * 255; fin[o * 4 + 3] = pattern;
+                if (map) { map[o * 2] = pic ? uv[(v + k) * 2] : sheet[0]; map[o * 2 + 1] = pic ? uv[(v + k) * 2 + 1] : sheet[1]; }
                 let tu, tv;
                 if (cell >= 0) { const a = uv[(v + k) * 2], c = uv[(v + k) * 2 + 1]; tu = ((cell % 4) + 0.02 + a * 0.96) / 4; tv = (Math.floor(cell / 4) + 0.98 - c * 0.96) / 4; }
                 else if (ax >= ay && ax >= az) { tu = z / tile; tv = y / tile; } else if (ay >= az) { tu = x / tile; tv = z / tile; } else { tu = x / tile; tv = y / tile; }
@@ -183,6 +186,7 @@ export function look(parts, { tile = 2, dirt = null } = {}) {
     out.setAttribute('color', new THREE.BufferAttribute(cut(rgb, 4), 4, true));
     out.setAttribute('finish', new THREE.BufferAttribute(cut(fin, 4), 4, true));
     out.setAttribute('detail', new THREE.BufferAttribute(cut(det, 4), 4, false));
+    if (map) out.setAttribute('uv', new THREE.BufferAttribute(cut(map, 2), 2));
     out.computeBoundingBox(); out.computeBoundingSphere();
     return out;
 }
