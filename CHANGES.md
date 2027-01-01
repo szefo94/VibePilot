@@ -2,6 +2,35 @@
 
 ## [Unreleased]
 
+### Toybox: the planetarium has new looks
+- **The hall is redone:** rows of velvet seats with oak arms, a carpet with the phases of the Moon and the compass of the sky, walnut panels, a mural of mountains on another world, padded doors and posters. Over the cornice stands the town at dusk, and above it the dome with the Milky Way and the constellations drawn and named; its stars twinkle.
+- **The Sun lights the hall.** Once he burns, the planets, the seats and the professor are lit from him, and each switch of the last task brings up its third of the house lights.
+- **The orrery is brass:** jointed arms with counterweights, a Sun with a face and gilded rays, planets of painted papier-mâché, among them the Earth with its real continents.
+- **Professor Nova is an old star projector:** lenses in brass all over, a bearing with a circle of degrees, spectacles, a moustache in strands, a bow tie and his hat. The meteors have craters, the comet sits in clear ice, and the Great Bear has a coat of light. All of them are hit exactly as before.
+- **Nothing to fly round has changed:** the solids, tasks, boss and times are the same. What is new is not solid, and lies flat, hangs on a wall or stands where something stood already.
+- **Lighter on low graphics:** small things are left out and round ones have fewer corners there: about 93,000 triangles in the opening view instead of 275,000, and 14 MB of textures instead of 33. Medium has 238,000 and 28 MB, high 358,000 and 54 MB.
+- **Code:** `src/toybox/rooms/planetariumShell.js`, `planetariumClutter.js`, `planetariumLooks.js`, `planetariumPaint.js`, `planetariumLight.js`, `planetariumShapes.js`; the furniture stays in `planetariumLook.js`.
+
+### Toybox: the lake at the jetty has new looks
+- **The shore is redone:** birches, pines and bushes with real leaves, grass and flowers, a sandy edge, reeds and bulrushes that sway, a log hut with a lit window, Grandpa's jetty with his fishing things, and a clinker-built rowing boat.
+- **The water shows its depth:** clear over the sand, dark green in the middle, with the shore mirrored in it. From below you see the sky through a bright round window.
+- **The bottom is worth a dive:** rippled sand, waterweed, mussels, mossy stones, and what people have lost there.
+- **The seaplane, its raft, the crayfish, the paper fleet and the Wobbler are drawn finer.** The boats are folded from newspaper, and the Wobbler is a painted lure with an angry face. All of them are hit exactly as before.
+- **Things move:** a heron fishes in the shallows, frogs sit on the lilies, dragonflies and swallows fly about, smoke rises from the hut, mist lies by the reeds, and light falls in shafts under water.
+- **Nothing to fly round has changed:** the solids, tasks, boss and times are the same.
+- **Lighter on slower devices:** on low there are about 145,000 triangles in the first view instead of 485,000. Textures take about 15 MB on high, 10 on medium and 6 on low, instead of 3 on all.
+- **Code:** in `src/toybox/rooms/`: `lakeShore.js`, `lakeBed.js`, `lakeWater.js`, `lakePaint.js`, `lakeLife.js`, and `lakeHulls.js` with the old hit shapes; the jetty and the boat stay in `lakeLook.js`.
+
+### Toybox: the deep has new looks
+- **The bottom is redone:** sand in ripples, rock in beds with sponges and starfish on it, corals that fork like lace, kelp that bends in the current. The diving bell has portholes, rivets and verdigris; the swan has feathers and a crown; the doll's house, the clock, the comb and the tub are drawn anew, and small lost things lie about: a teapot, a key, a toy car, letters.
+- **The lamp shows what things are made of:** wool, rubber, tin, wood. What it lights up close keeps its colour instead of turning white, and brass and wet paint glint.
+- **Madame Lantern** has eyelashes, lace and a hood of cloth; **Professor Glove** a bow tie, a moustache and elbow patches. The morays are knitted. All of them are hit exactly as before.
+- **Things move:** small fish part before the submarine, jellyfish drift high up, bubbles rise, the clock's pendulum swings, a hermit crab in a thimble hides from the lamp.
+- **Fixed:** the three lost toys, the shy fish and the pearl were not lit by the lamp at all; now they are.
+- **Nothing to swim round has changed:** the solids, tasks, bosses, times and the kelp's places are the same.
+- **Lighter on lower graphics:** in the widest view about 590,000 triangles on high, 385,000 on medium and 200,000 on low, instead of about 390,000 on any of them; textures about 20, 10 and 3 MB.
+- **Code:** `src/toybox/rooms/deepKit.js`, `deepPaint.js`, `deepRelics.js`, `deepThings.js`; the bottom, the bell and the swan stay in `deepLook.js`.
+
 ### Toybox: the blanket fort has new looks
 - **The room is redone:** panelled walls with a paper of constellations, a herringbone floor, glowing stars on the ceiling and a window over the town at night. The quilt, sofa, television, bookcase and the cardboard mission control are modelled anew, with snacks and posters about.
 - **The toys are finer:** the rocket's pieces, the tabby cat, the Martians and Titan 3000 with his printed box. All of them are hit exactly as before.

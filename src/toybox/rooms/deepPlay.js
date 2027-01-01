@@ -14,6 +14,7 @@
 import { playNote, playScreech, _playKeyClick, _playToyGun } from '../../audio.js';
 import { damagePlayer } from '../../combat/collision.js';
 import { groundLevel, TARGET_FPS } from '../../config.js';
+import { camera } from '../../core/scene.js';
 import { GLOW, PUFF, emit, sparkle } from '../../effects/particles.js';
 import { losFrom } from '../../sim/planeContact.js';
 import { lid, sonar, SONAR } from '../../player/vehicles/sub.js';
@@ -22,8 +23,10 @@ import { sight, vehicle } from '../../player/vehicle.js';
 import { state } from '../../state.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { makeUnit } from '../toys.js';
+import { view, wake } from './deepLook.js';
 import { DEEP } from './deepMap.js';
 import * as M from './deepModels.js';
+import { deepThings } from './deepThings.js';
 import { TAU, V, clamp01, near, pick, rnd } from './spaceKit.js';
 import { WATER, bubbles, dive, dress } from './waterKit.js';
 
@@ -54,7 +57,7 @@ export function createDeep(scene) {
         },
         step(s) {
             t += s; const dt = s * TARGET_FPS; light = near(light, want, 0.007 * dt); shade = near(shade, dark, 0.012 * dt); const L = light * (1 - shade);
-            _c.copy(DARK).lerp(DUSK, L * 0.85); under.color = _c; under.density = 0.0042 - 0.0019 * L; dive(under, under); WATER.dark = 0.64 + 0.3 * L;
+            _c.copy(DARK).lerp(DUSK, L * 0.85); under.color = _c; under.density = 0.0042 - 0.0019 * L; dive(under, under); WATER.dark = 0.64 + 0.3 * L; wake(L); view(camera.position, 2.4 / under.density + 60); things.step(s);
             // The lamp on the submarine's nose, its cone, what drifts in it
             const on = !!vehicle() && !state._playerDown; beam.visible = on; if (on) { sight(_p, _d); _p.copy(plane.position); beam.position.copy(_p).addScaledVector(_d, 14); beam.lookAt(_w.copy(beam.position).add(_d)); WATER.torch(beam.position, _d, 1); for (let i = 0; i < 2; i++) if (Math.random() < s * 26) { const k = rnd(24, 200), r = k * 0.4; emit(PUFF, beam.position.x + _d.x * k + rnd(-r, r), beam.position.y + _d.y * k + rnd(-r, r), beam.position.z + _d.z * k + rnd(-r, r), { vx: rnd(-3, 3), vy: rnd(-5, 1), vz: rnd(-3, 3), life: 2.4, s0: 0.5, s1: 0.9, color: COLD, a: 0.7, glow: 0.7 }); } } else WATER.torch(_p, _d.set(0, 0, 1), 0);
             WATER.ping(sonar.at ?? _p, sonar.r, sonar.running ? 1 - sonar.r / SONAR.reach : 0);
@@ -72,7 +75,7 @@ export function createDeep(scene) {
     };
     /** Two eyes at `at`, turned to the submarine. */
     function eyes(at, gap, size, a) { _v.subVectors(plane.position, at).setY(0).normalize(); for (const k of [-1, 1]) emit(GLOW, at.x + _v.z * gap * k + _v.x * 12, at.y, at.z - _v.x * gap * k + _v.z * 12, { life: 0.05, s0: size, s1: size, color: EYE, glow: 1, a }); }
-    deep.eyes = eyes;
+    deep.eyes = eyes; const things = deepThings(scene, deep);
     return deep;
 }
 

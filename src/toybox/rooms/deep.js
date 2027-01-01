@@ -26,18 +26,17 @@ import { DEEP, DEEP_MAP as map } from './deepMap.js';
 import * as M from './deepModels.js';
 import { createDeep, spawnEels } from './deepPlay.js';
 import { V, bossStage, burst, clear, near, nearest } from './spaceKit.js';
-import { bubbles, dress, sunk, tick } from './waterKit.js';
+import { bubbles, dress, tick } from './waterKit.js';
 
 let current = null;
 const deepOf = run => { sonar.means = 'Sonar: finds the lost toys. Try it on the boss, too'; return (current = run.room.deep ??= createDeep(scene)); };
 const PINGED = [0.35, 1, 0.85], SHOWN = 14; // seconds a ping lasts on the pointer
-const own = mesh => { dress(mesh); mesh.material = sunk(mesh.material.clone()); return mesh; };
 /** The one of `list` ({ at }) nearest to the submarine, or null. */
 const closest = list => list.reduce((a, b) => (a && a.at.distanceToSquared(plane.position) <= b.at.distanceToSquared(plane.position) ? a : b), null);
 
 const NAMES = ['The bath duck', 'The tin robot', 'The rag bear'], SOBS = [[79, 76], [67, 64], [59, 56]];
 function home(stage, { run }) {
-    const deep = deepOf(run), lost = DEEP.lost.map((at, i) => ({ i, shown: 0, sob: i, c: cargo(own(M.LOST[i]()), V(at)), get at() { return this.c.at; } })), eels = spawnEels(deep, 3); let n = 0, t = 0, idle = 0, rang = false, faint = 0;
+    const deep = deepOf(run), lost = DEEP.lost.map((at, i) => ({ i, shown: 0, sob: i, c: cargo(dress(M.LOST[i]()), V(at)), get at() { return this.c.at; } })), eels = spawnEels(deep, 3); let n = 0, t = 0, idle = 0, rang = false, faint = 0;
     const held = () => lost.find(o => o.c.held), left = () => lost.filter(o => !o.c.placed), door = trigger({ at: V(DEEP.door), r: 56, label: 'diving bell', onSet() {
         const o = held(); if (!o) return; o.c.place(V([DEEP.bell[0] + (n - 1) * 34, 108, DEEP.bell[1] - 78]), Math.PI); o.c.mesh.scale.setScalar(0.8); deep.on(o.i); deep.more(0.16); n++; idle = 0; banner(tr`${tr(NAMES[o.i])} is safe`, n < 3 ? 'And a lamp has come on out there' : 'All three are home. How bright it is!');
     } });
@@ -56,7 +55,7 @@ function home(stage, { run }) {
 }
 
 function shy(stage, { run }) {
-    const deep = deepOf(run), fish = DEEP.shy.map((at, i) => { const m = own(M.shyFish(i)); m.position.copy(V(at)); m.scale.setScalar(1.3); scene.add(m); return { m, at: m.position, home: V(at), k: 0, on: false, a: i * 2, i }; }), eels = spawnEels(deep, 2); let t = 0;
+    const deep = deepOf(run), fish = DEEP.shy.map((at, i) => { const m = dress(M.shyFish(i)); m.position.copy(V(at)); m.scale.setScalar(1.3); scene.add(m); return { m, at: m.position, home: V(at), k: 0, on: false, a: i * 2, i }; }), eels = spawnEels(deep, 2); let t = 0;
     const left = () => fish.filter(o => !o.on), swim = s => { t += s; for (const o of fish) { o.a += s * (o.on ? 0.7 : 0.35); const r = o.on ? 70 : 30, x = o.home.x + Math.sin(o.a) * r, z = o.home.z + Math.cos(o.a) * r; o.m.rotation.y = Math.atan2(x - o.at.x, z - o.at.z) + Math.sin(t * 9 + o.i) * 0.12; o.at.set(x, o.home.y + Math.sin(t + o.i) * 12, z); o.m.material.emissiveIntensity = o.on ? 1 : 0.05 + o.k * 0.8; if (o.on) emit(GLOW, o.at.x, o.at.y, o.at.z, { life: 0.06, s0: 46, s1: 60, color: o.m.material.emissive.toArray(), glow: 1, a: 0.5 }); } };
     return {
         step(dt, s) { swim(s); for (const o of left()) { const lit = deep.lit(o.at, 290); o.k = Math.max(0, Math.min(1, o.k + (lit ? s / 0.9 : -s / 6))); if (lit && Math.random() < s * 14) sparkle(o.at, o.m.material.emissive.toArray(), 1); if (o.k >= 1) { o.on = true; deep.more(0.04); playNote([67, 71, 74, 79][fish.length - 1 - left().length]); burst(o.at, 18, { color: o.m.material.emissive.toArray(), v: 70, glow: 1 }); } } },
@@ -65,7 +64,7 @@ function shy(stage, { run }) {
 }
 
 function pearl(stage, { run }) {
-    const deep = deepOf(run), { group, lid } = M.clam(); dress(group); group.position.copy(V([DEEP.clam[0], 0, DEEP.clam[1]])); group.rotation.y = 0.4; scene.add(group); const it = cargo(own(M.pearl()), V(DEEP.pearl)), eels = spawnEels(deep, 2), mouth = V([DEEP.clam[0], 54, DEEP.clam[1]]); let t = 0, open = 0, done = 0, told = false;
+    const deep = deepOf(run), { group, lid } = M.clam(); dress(group); group.position.copy(V([DEEP.clam[0], 0, DEEP.clam[1]])); group.rotation.y = 0.4; scene.add(group); const it = cargo(dress(M.pearl()), V(DEEP.pearl)), eels = spawnEels(deep, 2), mouth = V([DEEP.clam[0], 54, DEEP.clam[1]]); let t = 0, open = 0, done = 0, told = false;
     const gape = s => { t += s; const want = done ? 1 : t % 4.4 < 2.6 ? 1 : 0, was = open; open = near(open, want, (want ? 1.6 : 5) * s); lid.rotation.x = -1.05 * open - 0.04; if (was > 0.1 && open <= 0.1) { playGlass(0.25); bubbles(mouth, 8, { spread: 20 }); } if (done) emit(GLOW, mouth.x, mouth.y - 14, mouth.z, { life: 0.06, s0: 40, s1: 60, color: [1, 0.85, 0.95], glow: 1, a: 0.6 }); };
     return {
         step(dt, s) { gape(s); if (done) { done += s; return; } if (it.step(t)) banner('The pearl', 'Now take it to the clam, and slip it in while the clam is open.');

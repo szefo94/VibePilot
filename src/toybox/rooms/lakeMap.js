@@ -35,7 +35,7 @@ export const LAKE_MAP = {
             { k: 'ybox', id: 'log', c: [LAKE.log[0], F + 26, LAKE.log[1]], half: [170, 26, 27], yaw: 0.5, m: HARD, hidden: true }, cyl('stand', LAKE.rod.foot[0], 386, LAKE.rod.foot[2], 9, 60),
         ],
     },
-    sky: { dome: true, fogDensity: 0.00026, horizon: 0xcfe3e6, background: 0xcfe3e6, light: { fogDensity: 0.00026, zenith: 0x4f93c4, horizon: 0xcfe3e6, haze: 0xe9e2c8, mountain: 0x54786a, cloud: 0xffffff, clouds: 0.55, stars: 0, disc: 0xfff4d0, glow: 0xffd9a0, ambient: 0.3, hemi: [0xdff0f6, 0x5a6f52, 0.75], sun: [0xffedc8, 1.15], sunDir: [0.5, 0.42, -0.5] } },
+    sky: { dome: true, fogDensity: 0.00022, horizon: 0xe9dfca, background: 0xe9dfca, light: { fogDensity: 0.00022, zenith: 0x5b9ccb, horizon: 0xe9dfca, haze: 0xf2dfba, mountain: 0x8aa39a, cloud: 0xfff6e6, clouds: 0.5, stars: 0, disc: 0xfff2cc, glow: 0xffd08a, ambient: 0.2, hemi: [0xe4eef0, 0x7f8456, 0.72], sun: [0xffdda6, 1], sunDir: [0.5, 0.42, -0.5] } },
     starts: [[0, 560, 420, Math.PI], [-560, 560, 100, 1.4], [560, 560, 60, -1.4]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { kind: 'salvage', vehicle: 'sub', points: 30, target: 100, starts: [[0, 200, -120, 0], [-120, 200, 330, -1.9], [330, 200, 330, 0.4]].map(([x, y, z, a]) => [x, F + y, z, a]), why: 'Grandpa\'s toy seaplane has lost three parts in the lake. Find them with the sonar, and bring them one by one to the landing net under the jetty.' },
