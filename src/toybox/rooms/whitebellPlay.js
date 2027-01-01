@@ -38,7 +38,7 @@ import { movables } from '../movables.js';
 import { armour, mount, nearest, phases, shaken, sumHp } from '../phases.js';
 import { aimPoint, headingToPlayer, makeUnit, ownShot, pitchTo, sees, shoot, turnTo } from '../toys.js';
 import { trigger } from '../triggers.js';
-import { CITY, FIELD, GATE, KING, RUINS, round } from './whitebellMap.js';
+import { CITY, FIELD, FIRES, GATE, KING, RUINS, round } from './whitebellMap.js';
 import * as M from './whitebellModels.js';
 import { TAU, V, burst, clamp01, ease, near, pick, rnd } from './spaceKit.js';
 
@@ -88,8 +88,8 @@ export function createBattle(scene) {
         swing(k) { cart.log.position.z = -7 * Math.sin(Math.min(1, k * 1.5) * Math.PI / 2) * (k < 0.66 ? 1 : 0) + (k >= 0.66 ? -7 + 14 * ((k - 0.66) / 0.34) ** 2 : 0); }, hurt(n) { ram.hp = Math.max(0, ram.hp - n); burst(ram.at, 10, { color: MUD, v: 50 }); } };
     let stride = 0; const turn = d => { stride += d; for (const w of cart.wheels) w.rotation.x += d / 3.4; };
     const place = () => { const a = way(FIELD.road, ram.s, ram.at); if (ram.pushed) ram.at.z += (FIELD.strike - ram.at.z) * ram.pushed; cart.root.rotation.y = ram.s > 0 && ram.s < long - 2 ? cart.root.rotation.y + Math.atan2(Math.sin(a - cart.root.rotation.y), Math.cos(a - cart.root.rotation.y)) * 0.04 : a; };
-    const runners = M.crowd('dark', Array.from({ length: 150 }, () => [0, -50, 0])); runners.frustumCulled = false; runners.visible = false; scene.add(runners);
-    const flying = [], fires = [[-0.5, 0, 24], [0.75, 0, 40], [-1.0, 1, 30], [0.35, 1, 24], [0.1, 0, 44], [-0.3, 2, 30], [0.9, 2, 28], [-0.75, 0, 40], [0.55, 1, 40], [-0.15, 1, 30]].map(([a, tier, off]) => { const [x, z] = round(a, CITY.tiers[tier].r - off); return V([x, CITY.tiers[tier].top + 12, z]); });
+    const runners = M.band('dark', 150); runners.frustumCulled = false; for (let i = 0; i < 150; i++) runners.setMatrixAt(i, _m.makeTranslation(0, -50, 0)); runners.visible = false; scene.add(runners);
+    const flying = [], fires = FIRES.map(([a, tier, off]) => { const [x, z] = round(a, CITY.tiers[tier].r - off); return V([x, CITY.tiers[tier].top + 12, z]); });
     let t = 0, storm = -1, toll = 0, fear = 0, volley = 3, alarm = 0; const cry = new THREE.Vector3();
     const battle = {
         beacons, drums, banners, slings, wheels, ram, solids, help: 0, front: 0, ruin: 0.12, weary: false, war: 0, get pulled() { return drums.every(d => d.awake) ? 1.35 : 1; }, get bridged() { return down >= 1; }, get open() { return storm >= 0; }, get stormed() { return storm; },
