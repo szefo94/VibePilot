@@ -13,7 +13,7 @@ import { p } from './models.js';
 import { ball, both, cone, cushion, cyl, fine, hoop, lathe, rich, ringOf, rod } from './rooms/planetariumShapes.js';
 import { BRASS, CHROME, DARK, GOLD, LAMP, MATT, METAL, PLAIN, PLASTIC, STEEL, TAU, WHITE, band, card, cut, dome, eye, lie, mixed, parts, plan, side, spun, tinted, wheel } from './wareKit.js';
 
-const HUES = [0xc4402f, 0x3574b0, 0xdba336, 0x4a9150], BIRCH = 0xdcb987, OAK = 0xa87344, LEAF = 0x5c9a46, PINK = 0xe29aa2, CREAM = 0xf5ebd4, TINPLATE = [0.3, 0.3, 0, 1, 0.3, 0], ENAMEL = [0.42, 0.22, 0, 1, 0.1, 0], CHINA = [0.5, 0.14, 0, 1, 0, 0], WAX = [0.2, 0.42, 0, 1, 0, 0];
+const HUES = [0xdc4634, 0x3a86cc, 0xf6bf3c, 0x55a85c], BIRCH = 0xdcb987, OAK = 0xa87344, LEAF = 0x5c9a46, PINK = 0xe29aa2, CREAM = 0xf5ebd4, TINPLATE = [0.3, 0.3, 0, 1, 0.3, 0], ENAMEL = [0.42, 0.22, 0, 1, 0.1, 0], CHINA = [0.5, 0.14, 0, 1, 0, 0], WAX = [0.2, 0.42, 0, 1, 0, 0];
 const hue = i => HUES[i % 4], flat = lie;
 const screw = (x, y, z, t = {}, r = 1.1) => p(ball(r, 7), STEEL, x, y, z, { sy: 0.6, ...t });
 /** A collar of brass where the key goes in, its hole upwards. */
