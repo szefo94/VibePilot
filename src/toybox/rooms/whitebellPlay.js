@@ -196,7 +196,7 @@ export function spawnKing(battle, tower) {
     const lure = trigger({ at: V([KING.tower.at[0] - 52, 214 + 62, KING.tower.at[2]]), r: 40, by: 'fly', label: 'bell tower', onSet() { at = tower.at; blow = 0; struck = false; } });
     const lit = () => lamps.filter(o => o.alive).length, held = () => clasps.filter(o => o.alive).length;
     const unit = named({ group, name: 'The First King', hp: HEART, color: '#ffe6a0', xp: 400, boss: true, radius: 70, resist: armour(() => fight, () => heart, { add(n) { (fight.index === 0 ? share : dent).add(n); } }), think(au, dt) {
-        const s = dt / TARGET_FPS, i = fight.index; t += s; wake = Math.min(1, wake + s * 0.45); lure.step(dt); tower.step(s);
+        const s = dt / TARGET_FPS, i = fight.index; t += s; king.night.t.value = t; wake = Math.min(1, wake + s * 0.45); lure.step(dt); tower.step(s);
         if (wake < 1) { king.eyes.visible = king.seams.visible = true; king.seams.material.emissiveIntensity = wake * (0.6 + 0.4 * Math.sin(t * 30)); if (Math.random() < 0.7) emit(PUFF, group.position.x + rnd(-24, 24), F + 226 + rnd(0, 120), group.position.z + rnd(-14, 18), { vy: -18, life: 1.8, s0: 3, s1: 14, color: STONE, a: 0.6 }); king.head.rotation.x = 0.3 * ease(wake); king.sword.rotation.x = -SPRING + 0.7 * ease(wake); if (wake >= 1) playBossRoar(); seat(); return; }
         king.seams.material.emissiveIntensity = 0.55 + 0.3 * Math.sin(t * 2.4) + (i === 3 ? 0.5 : 0); king.eyes.material.emissiveIntensity = 0.8 + (blow >= 0 ? 1.4 : 0);
         // He turns on his plinth, stone on stone

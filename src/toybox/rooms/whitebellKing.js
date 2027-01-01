@@ -1,11 +1,13 @@
 /**
  * The First King of Whitebell, a statue 122 high with his crown, the sword arm at his right (-x); and what belongs to his fight: clasps, lamps, his bell tower.
  *
- *   king()        { root, hips, torso, head, sword (the arm), shield (the arm), guard, plate, seams, heart, eyes }
+ *   king()        { root, hips, torso, head, sword (the arm), shield (the arm), guard, plate, seams, heart, eyes, night: the sky in his cloak }
  *   clasp(), lamp(), bellTower({ half, high }) → { root, top, bell }
  * Hit by the parts of whitebellHulls.js. Nothing three.js is built when this module loads.
  */
 import { profile } from '../../core/meshkit.js';
+import { offSeed } from '../../core/offSeed.js';
+import { nightUnder } from '../beyond.js';
 import { p } from '../models.js';
 import { taper } from './whitebellCity.js';
 import { dress, drape, roundabout, trim } from './whitebellDress.js';
@@ -33,11 +35,15 @@ export function king() {
     mesh('torso', () => [
         p(lathe([[14.6, -1], [15.2, 5], [16.4, 14], [19.4, 24], [20.6, 32], [17.4, 40], [8, 46], [6, 50]], 34), MARBLE, 0, 0, 0, { sz: 0.66 }), ...(rich() ? times(4, k => [p(hoop(15.4 + k * 0.5, 0.5, 4, 34), SHADE, 0, 7.6 + k * 2.6, 0, { rx: Math.PI / 2, sy: 0.68 })]) : []), ...both(s => [p(orb(7, 12), MARBLE, s * 8.4, 31, 7.4, { sy: 0.85, sz: 0.7 })]),
         p(hoop(15.6, 1.7, 7, 40), GOLD, 0, 3, 0, { rx: Math.PI / 2, sy: 0.69 }), p(slab(8, 6.4, 3), GOLD, 0, 3, 10.8), p(orb(1.9, 10), BLUE, 0, 3, 12.4, { sz: 0.6 }), ...both(s => [p(limb([[s * 3, 1, 11.6], [s * 4, -8, 14.4], [s * 3.4, -19, 17.4]], [0.7, 0.6, 0.6], 8, 6), GOLD), p(cone(1.3, 4, 8), GOLD, s * 3.4, -21, 17.8, { rx: Math.PI })]),
-        // The cloak, from both shoulders to the plinth, with a collar of fur
-        drape(54, 14, (u, v) => { const x = (u - 0.5) * 2, y = 43 - 91 * v, w = 20 + 9 * v, d = -11.5 - 11 * v - 3.4 * (1 - x * x) + (0.5 + 1.6 * v) * Math.sin(u * 40 + 2 * Math.sin(v * 3)); return [x * w, y, d + 7 * Math.abs(x) ** 3]; }, (u, v) => (v > 0.96 ? 0.72 : 0.8 + 0.22 * Math.sin(u * 40 + 2 * Math.sin(v * 3) + 0.9)), PALE),
+        // The collar of his cloak, of fur
         ...times(rich() ? 15 : 7, (i, k = rich() ? 14 : 6) => { const a = (i / k - 0.5) * 4.4; return [p(orb(3.8, 8), i % 2 ? MARBLE : PALE, Math.sin(a) * 14, 42.6 + 1.4 * Math.cos(a * 2), -Math.cos(a) * 9 + 2, { sy: 0.8 })]; }),
         ...both(s => [...times(3, k => [p(new THREE.SphereGeometry(9.2 - k * 0.9, rich() ? 16 : 8, 5, 0, TAU, 0, 1.3), k ? MARBLE : STEEL, s * (20.5 + k * 2), 41 - k * 4, 0, { rz: -s * (0.35 + k * 0.28), sy: 0.9 })]), p(hoop(8.7, 0.7, 5, 24), GOLD, s * 21.6, 41.2, 0, { ry: Math.PI / 2, rx: 0.1, order: 'YXZ' }), ...relief(2.6, GOLD, s * 21, 43, 7.6, { rx: -0.3 }), p(orb(2, 9), GOLD, s * 12, 38, 9.6, { sz: 0.6 })]), p(rod([[-12, 38, 10], [-5, 34, 13.4], [5, 34, 13.4], [12, 38, 10]], 0.7, 12, 5), GOLD),
     ], [0, 0, 0], torso, 'torso');
+    // The cloak, from both shoulders to the plinth: no stone, but a cold sky with hardly a star in it, hemmed with gold (toybox/beyond.js)
+    const night = offSeed(() => {
+        const cloak = dress('king.cloak', 'rock', () => [drape(54, 14, (u, v) => { const x = (u - 0.5) * 2, y = 43 - 91 * v, w = 20 + 9 * v, d = -11.5 - 11 * v - 3.4 * (1 - x * x) + (0.5 + 1.6 * v) * Math.sin(u * 40 + 2 * Math.sin(v * 3)); return [x * w, y, d + 7 * Math.abs(x) ** 3]; }, (u, v) => { const k = 0.8 + 0.3 * Math.sin(u * 40 + 2 * Math.sin(v * 3) + 0.9); return v > 0.93 || u < 0.03 || u > 0.97 ? [0.62 * k, 0.44 * k, 0.18 * k] : [0.3 * k, 0.36 * k, 0.52 * k]; })], { both: true, shine: 0.25 });
+        cloak.userData.noHit = true; torso.add(cloak); return nightUnder(cloak.material, 'king', { both: true, keep: 0.5 });
+    });
     const plate = mesh('plate', () => [p(pad(26, 24, 7, 3.2, 1.4), STEEL), p(hoop(10.4, 0.7, 5, 28), GOLD, 0, 0, 3.6), ...roundabout(12, a => [p(cone(1, 3.6, 4), GOLD, Math.sin(a) * 8.2, Math.cos(a) * 8.2, 3.9, { rz: -a, sz: 0.5 })]), ...relief(4.8, BRIGHT, 0, 0.6, 3.8), ...both(s => [p(slab(1.6, 21, 7.8), GOLD, s * 12, 0, 0), ...times(4, k => [p(orb(0.9, 6), BRIGHT, s * 12, -8 + k * 5.4, 4)])])], [0, H.heart[1] - H.hips, 11.4], torso, 'plate', { shine: 0.7 });
     const heart = mesh('heart', () => [p(new THREE.IcosahedronGeometry(7.2, rich() ? 2 : 1), 0xffc860), ...times(6, i => [p(rod([[0, 0, 7.4], [Math.sin(i) * 4, Math.cos(i) * 4, 6.2], [Math.sin(i + 0.3) * 7, Math.cos(i + 0.3) * 7, 1]], 0.5, 5, 4), 0xfff2c0)]), ...times(9, i => { const a = i / 9 * TAU, k = 0.8 + 0.4 * Math.abs(Math.sin(i * 5)); return [p(cone(2.1, 9 * k, 4), SHADE, Math.sin(a) * 10.4, Math.cos(a) * 9.4, 0, { rz: -a + Math.PI, ry: i })]; })], [0, H.heart[1] - H.hips, 9.6], torso, 'heart', { glow: 0xb05a14, shine: 0 }); heart.visible = false;
     const crack = (...q) => p(rod(q, 0.55, 10, 4), 0xffd27a), seams = mesh('seams', () => [[[-13, 38, 9.8], [-9, 31, 12.6], [-11, 25, 12.4], [-7, 16, 12.8], [-3, 8, 12.4]], [[14, 34, 10.4], [9, 27, 13], [12, 19, 11.6], [9, 11, 12]], [[-6, 2, 12], [-9.6, -9, 15.4], [-6, -18, 16.6], [-9, -30, 18]], [[8, 0, 12], [11, -13, 15.4], [7.6, -24, 17.6], [10, -38, 19]], [[-18.6, 22, 3], [-16, 12, 6], [-16.6, 4, 7]], [[3, 45, 7], [6.6, 39, 11], [2, 31, 14]], [[-9, 31, 12.6], [-4, 27, 14], [-2, 20, 13.4]], [[9, 27, 13], [4, 22, 13.6]]].map(q => crack(...q)), [0, 0, 0], torso, null, { hull: undefined, glow: 0xff9a30, shine: 0 }); seams.visible = false; seams.userData.noHit = true;
@@ -59,7 +65,7 @@ export function king() {
         ...both(q => [p(new THREE.BufferGeometry().setFromPoints([[-3.9, -9, 0], [0, -9, q * 1.1], [0, -64, q * 0.9], [-3.9, -9, 0], [0, -64, q * 0.9], [-3, -60, 0], [3.9, -9, 0], [0, -9, q * 1.1], [0, -64, q * 0.9], [3.9, -9, 0], [0, -64, q * 0.9], [3, -60, 0], [-3, -60, 0], [0, -64, q * 0.9], [0, -71, 0], [3, -60, 0], [0, -64, q * 0.9], [0, -71, 0]].map(v => new THREE.Vector3(...v))), STEEL), p(slab(1.3, 40, 0.5), SHADE, 0, -30, q * 1.1), ...(rich() ? times(8, k => [p(slab(0.7, 2.6, 0.3), BRIGHT, k % 2 ? 0.1 : -0.1, -14 - k * 4.6, q * 1.45, { rz: k % 3 - 1 ? 0.3 : -0.3 })]) : [])])], [0, -41, 3], sword, 'sword', { shine: 1 });
     const guard = new THREE.Group(); guard.position.set(3, -34, 7); shield.add(guard); const edge = [[-19, 25], [0, 29], [19, 25], [18, -4], [10, -23], [0, -33], [-10, -23], [-18, -4]], inner = edge.map(([x, y]) => [x * 0.84, y * 0.84 - 0.4]), along = t => { const q = t * 8, i = Math.floor(q) % 8, a = edge[i], b = edge[(i + 1) % 8], k = q - Math.floor(q); return [(a[0] + (b[0] - a[0]) * k) * 0.93, (a[1] + (b[1] - a[1]) * k) * 0.93]; };
     mesh('shield', () => [p(profile(edge, 3, 1), MARBLE), p(profile(inner, 1.4, 0.5), BLUE, 0, 0, 2.6), ...(rich() ? roundabout(24, (a, i) => { const [x, y] = along(i / 24); return [p(orb(0.9, 6), GOLD, x, y, 2.5)]; }) : []), p(slab(1.2, 46, 0.6), GOLD, 0, -2, 3.4), p(slab(28, 1.2, 0.6), GOLD, 0, 8, 3.4), p(orb(10.5, 18), BLUE, 0, 2, 3, { sz: 0.16 }), p(hoop(10.5, 0.8, 5, 30), GOLD, 0, 2, 3.8), ...relief(7.4, BRIGHT, 0, 2.6, 4.4), ...(rich() ? roundabout(4, (a, i) => [p(cone(1.2, 5, 4), GOLD, Math.sin(a + 0.78) * 13, 2 + Math.cos(a + 0.78) * 13, 3.6, { rz: -a - 0.78 + (i > 9 ? 1 : 0), sz: 0.4 })]) : [])], [0, 0, 0], guard, 'shield', { shine: 0.6 });
-    return { root, hips, torso, head, sword, shield, guard, plate, seams, heart, eyes };
+    return { root, hips, torso, head, sword, shield, guard, plate, seams, heart, eyes, night };
 }
 export const clasp = () => dress('clasp', 'none', () => [p(orb(3.9, 14), 0xf0902e, 0, 0, 1.6, { sz: 0.7 }), p(hoop(4.6, 1.1, 7, 22), GOLD, 0, 0, 0.6), p(hoop(5.9, 0.4, 5, 24), BRIGHT, 0, 0, 0.2), ...roundabout(4, a => [p(limb([[Math.sin(a + 0.8) * 7, Math.cos(a + 0.8) * 7, 0.2], [Math.sin(a + 0.8) * 5, Math.cos(a + 0.8) * 5, 2.4], [Math.sin(a + 0.8) * 2.6, Math.cos(a + 0.8) * 2.6, 3.6]], [1.3, 0.9, 0.5], 6, 6), GOLD)])], { hull: HULL.clasp, glow: 0x6a3a0c, shine: 0.9 });
 export function lamp() {

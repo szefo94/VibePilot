@@ -3206,10 +3206,10 @@ const probes = {
             };
         });
         await clearCareer();
-        const pass = fresh.tab === 'Garage' && fresh.paints.length === 12
-            && fresh.paints.filter(p => p.disabled).length === 11 && fresh.paints.filter(p => p.disabled).every(p => p.text.includes('Rank'))
+        const pass = fresh.tab === 'Garage' && fresh.paints.length === 13
+            && fresh.paints.filter(p => p.disabled).length === 12 && fresh.paints.filter(p => p.disabled).every(p => p.text.includes('Rank'))
             && fresh.paints.find(p => p.id === 'factory')?.pressed === 'true' && previewing.previewing
-            && ranked.length === 12 && ranked.every(p => !p.disabled) && pressed
+            && ranked.length === 13 && ranked.every(p => !p.disabled) && pressed
             && done.look.paint === 'gold_leaf' && done.look.decal === 'skull' && done.look.title === 'top_gun' && done.look.trail === 'gold'
             && done.stored.paint === 'gold_leaf' && done.stored.trail === 'gold' && done.hook?.decal === 'skull'
             && done.painted && done.decal === 1 && done.trails && !done.debug.open && done.debug.contextLost === true && !done.canvasLeft

@@ -15,6 +15,7 @@
  */
 import { profile } from '../../core/meshkit.js';
 import { cushion, noise, tube as rod } from '../../world/roomKit.js';
+import { skyOver } from '../beyond.js';
 import { ball, cyl, model, p } from '../models.js';
 import * as K from './deepKit.js';
 import { bakeGrain } from './grainKit.js';
@@ -86,7 +87,9 @@ export function clam() {
     const lid = new THREE.Group(), top = smooth('clam.top', () => [p(half(1), PLUM2, 0, 0, 38), p(cyl(37, 37, 2, 34), PINK, 0, 0, 38), ...[-1, 1].flatMap(s => [p(ball(6, 16), WHITE, s * 13, 14, 66), p(ball(3, 12), BLACK, s * 13, 14, 71)])], { wear: 'crust', size: 60 }, () => [ruffle(-1, 38), ringOf(14, (a, k) => p(K.taper([[Math.sin(a) * 9, 20, 38 + Math.cos(a) * 9], [Math.sin(a) * 29, 15, 38 + Math.cos(a) * 29], [Math.sin(a) * 41, 2, 38 + Math.cos(a) * 41]], u => 1 + 1.6 * u, 6, 6), k % 2 ? 0x9a70b4 : PLUM)), both(s => [p(K.dome(6.8, 12), PLUM, s * 13, 15, 65.4, { rx: -0.3 }), ...[-1, 0, 1].map(k => p(K.taper([[s * 13 + k * 4, 19, 70], [s * 13 + k * 6.4, 23, 73]], u => 0.8 - 0.4 * u, 2, 4), BLACK)), p(K.ball(1, 6), WHITE, s * 13 + 1, 15.4, 73.4), p(K.ball(3.4, 10), PINK, s * 24, 9, 68, { sz: 0.4, ry: s * 0.5 })])]); lid.add(top); lid.position.set(0, 22, -38); group.add(lid);
     return { group, lid };
 }
-export const pearl = () => smooth('pearl', () => [p(ball(12, 26), 0xfbf4ff)], { roughness: 0.08, gloss: 1.6, emissive: 0x5a4a62 }, () => [p(K.tinted(new THREE.SphereGeometry(12.1, 30, 20), (x, y, z) => new THREE.Color().setHSL(0.5 + 0.16 * Math.sin(x * 0.22 + y * 0.3) + 0.2 * Math.sin(z * 0.2), 0.35, 0.9)), null)]);
+/** In it swirls a little sea of stars (toybox/beyond.js). */
+export function pearl() { const m = bead(); skyOver(m, 'pearl', { size: 1.012, bend: 1.3, rim: 0.3, fog: false }); return m; }
+const bead = () => smooth('pearl', () => [p(ball(12, 26), 0xfbf4ff)], { roughness: 0.08, gloss: 1.6, emissive: 0x5a4a62 }, () => [p(K.tinted(new THREE.SphereGeometry(12.1, 30, 20), (x, y, z) => new THREE.Color().setHSL(0.5 + 0.16 * Math.sin(x * 0.22 + y * 0.3) + 0.2 * Math.sin(z * 0.2), 0.35, 0.9)), null)]);
 
 // --- Madame Lantern ---
 export const LADY = Object.freeze({ r: 88, lamp: [0, 128, 128], heart: [0, -32, 82], mouth: [0, -20, 86] });

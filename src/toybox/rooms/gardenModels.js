@@ -18,6 +18,7 @@ import { cushion, tube as rod } from '../../world/roomKit.js';
 import { ball, cyl, model, p } from '../models.js';
 import { look, newLookMaterial } from '../../core/skins.js';
 import { markShared } from '../../core/utils.js';
+import { skyOver } from '../beyond.js';
 import { beam as light, chinaware, glass as clear, glazed } from './gardenChina.js';
 import { lit } from './gardenLight.js';
 import { CELL, pictures } from './gardenPaint.js';
@@ -64,7 +65,9 @@ export function saucer(i) {
     seen(body, 'saucer.china', () => glazed(V.saucerChina()), chinaware(INKS[i % 3]));
     const alien = worn('saucer.alien', () => little(0.95), V.saucerPilot); alien.position.set(0, 36, 0); return { body, alien };
 }
-export const cover = () => worn('cover', () => [p(lathe([[52, -14], [52, 16], [44, 40], [28, 56], [0, 62]], 36), 0xbfe6ff), p(ball(6, 14), 0xbfe6ff, 0, 66)], V.cover, clear(0xa8dcff, 0.17, 0.9));
+/** Under the glass lies a piece of the sky they come from (toybox/beyond.js): while it is there, nothing hurts them. */
+export function cover() { const m = cheese(); skyOver(m, 'tea', { size: 0.985, clear: 1, rim: 0.6 }); return m; }
+const cheese = () => worn('cover', () => [p(lathe([[52, -14], [52, 16], [44, 40], [28, 56], [0, 62]], 36), 0xbfe6ff), p(ball(6, 14), 0xbfe6ff, 0, 66)], V.cover, clear(0xa8dcff, 0.17, 0.9));
 export const POT = Object.freeze({ spout: [0, 56, 96], flame: [0, -34, 0] });
 export function teapot() {
     const body = worn('teapot', () => [p(lathe([[0, -22], [34, -22], [36, -16], [58, 2], [68, 26], [62, 50], [44, 66], [26, 70], [0, 70]], 44), CHINA), p(lathe([[28, 70], [27, 74], [16, 82], [0, 84]], 32), CHINA), p(ball(8, 16), GOLD, 0, 90), p(rod([[0, 14, 56], [0, 22, 78], [0, 44, 84], [0, 58, 98]], 9.5, 18, 14), CHINA), p(new THREE.TorusGeometry(9.6, 2, 8, 18), GOLD, 0, 58, 97, { rx: -0.6 }), p(rod([[0, 54, -52], [0, 62, -84], [0, 34, -96], [0, 8, -62]], 6.4, 20, 12), CHINA), ...[0, 60].map(y => p(new THREE.TorusGeometry(y ? 53 : 57.6, 1.8, 6, 44), y ? GOLD : COBALT, 0, y + 1, 0, { rx: Math.PI / 2 })),
