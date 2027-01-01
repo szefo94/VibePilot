@@ -21,6 +21,7 @@ import { heal } from '../stages.js';
 import { makeUnit } from '../toys.js';
 import { trigger } from '../triggers.js';
 import { V, asTarget, bossStage, burst, clear, nearest } from './spaceKit.js';
+import { WIND } from './whitebellKit.js';
 import { buildWhitebell } from './whitebellLook.js';
 import { FIELD, GATE, WHITEBELL as map } from './whitebellMap.js';
 import { bellTower, createBattle, spawnBallista, spawnCauldron, spawnKing, spawnRider, spawnSling, statue, wreck } from './whitebellPlay.js';
@@ -94,5 +95,5 @@ function ram(stage, { run, lose }) {
 export default {
     map, craft: wyvern, build: buildWhitebell, stages: { beacons, drums, banners, ram, boss: bossStage(run => { const battle = battleOf(run); battle.front = 1; battle.ruin = Math.max(battle.ruin, 0.6); }) },
     bosses: { king: { name: 'THE FIRST KING', title: 'four hundred years on his feet', figure: statue, make: () => spawnKing(current, tower) } },
-    step(dt, s, run) { battleOf(run).step(dt, s); },
+    step(dt, s, run) { WIND.tick(s); battleOf(run).step(dt, s); },
 };

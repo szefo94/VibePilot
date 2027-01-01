@@ -2,6 +2,39 @@
 
 ## [Unreleased]
 
+### Toybox: broken wind-up toys are wound up by staying close
+- **No more passes through the key.** The mouse in the attic bedroom, the racing car in the gamer's bedroom, the tin beetle in the workshop, the car in the toy shop and the pup on the playground are now broken, and you mend them: fly into the dashed circle round the toy and stay there, and its key turns by itself. The nearer you are, the faster it goes, and nothing you have wound is lost when you fly out.
+- **You see and hear what is wrong:** the spring slips with a twang and a puff of smoke. The mouse spins on the spot, the cars buck and roll backwards, the beetle rocks, the pup hiccups. The more a toy is wound, the milder its fits. A blue ring over it fills up, the circle turns green while the key turns, and the ratchet clicks higher and higher.
+- **A mended toy runs its rounds** for the rest of the mission.
+- **Target times:** 25 seconds instead of 30, for the pup 30 instead of 35.
+- **Code:** `wind` in `src/toybox/tasks.js` (was `chase`), `_playSpring` in `src/audio.js`.
+
+### Toybox: the toys and things of the tasks have new looks
+- **The wind-up toys are modelled anew:** a plush mouse on a little cart, a rally car with a spoiler and an aerial, a lacquered ladybird and a pull-along wooden dog. Their wheels, legs, tails and heads move with the way they have come, and a broken toy shivers and lets its head hang.
+- **So is everything else the tasks are about:** cans, paint tins, syrup bottles, cups, skittles, blocks with pictures, socks, spanners, chalk, ants, the cake, popcorn, apples, stars, buckets, mugs, candles, lanterns, parachutists, ducklings, jigsaw pieces, tickets and the flowers in their pots. They have real labels, wood, wool and enamel.
+- **The six bosses who take turns are drawn finer:** the cymbal monkey (and the drummers of the raid), the mole, the kite, the drone, the toaster and the stapler.
+- **Only looks have changed:** everything is hit exactly as before, and tasks, bosses, times and stars are the same.
+- **Shapes follow the graphics level:** on high a thing has two to five times the triangles it had, on low mostly as many as before or fewer. All of them share one sheet of pictures, and a thing is still one draw call; only the four running toys have a few more for what moves on them.
+- **Code:** `src/toybox/waresLook.js`, `rivalLooks.js`, `wareKit.js`, `warePaint.js`; the hit shapes stay in `wares.js` and `rivalModels.js`.
+
+### Toybox: the siege of Whitebell has new looks
+- **The city is redone:** five terraces of cut stone with battlements, buttresses, pointed windows, statues in niches, ivy and scorched breaches; streets of half-timbered houses under blue tiles, gardens at the top. The moat mirrors the walls.
+- **The plain is a battlefield:** mud, ruts, craters and puddles, a ruined arch and mill, burnt trees, the host's camp behind its palisade, high rocky mountains, columns of smoke, crows and the last light through the clouds.
+- **Both armies are people now:** helmets, limbs, shields and spears from near, plainer figures farther off.
+- **The enemies, the boss and the things in the tasks are finer too:** the trolls and the wolf-headed ram, siege towers, drums with a cracked bell painted on them, trebuchets, ballistas, catapults, cauldrons, beacons, torch-bearers, knights, falcon riders, banners, the gate, the bridge and its chain wheels. The First King has a carved beard, a robe in folds, a crown with stones and a clockwork bell in his breast. All that can be shot is hit exactly as before.
+- **Nothing to fly round has changed:** the solids, tasks, boss, times and stars are the same.
+- **Lighter on low graphics:** the first view has about 161,000 triangles instead of 300,000 and is drawn about a fifth faster (software renderer). On high it has 407,000 and takes about a seventh longer. Geometry takes 23 MB on high and 13 on low instead of 29; textures 20 and 7 MB instead of 15.
+- **Code:** in `src/toybox/rooms/`: `whitebellCity.js`, `whitebellLand.js`, `whitebellField.js`, `whitebellPaint.js`, `whitebellKit.js`, `whitebellMen.js`, `whitebellDress.js`, `whitebellKing.js`, and `whitebellHulls.js` with the old hit shapes.
+
+### Toybox: the raid under the World Tree has new looks
+- **The valley is redone:** turf, soil and roads with ruts, ploughed and mown fields, layered rock in the gorge, snow on the ridges, autumn woods, flat-topped trees and firs with real leaves, tall grass and flowers. The river runs, the waterfalls fall, the sails of the mills turn.
+- **The World Tree has bark,** light that runs up between its strands, and a crown of leaves that shine by themselves.
+- **The three camps are built piece by piece:** letter blocks, cotton reels and matchbox houses at the fortress; laced drums, thatch and rope bridges in the gorge; toadstool houses, a dew pond and rune stones in the grove. The books of the first pass have titles.
+- **Enemies, captains and the Archimoth are new,** and so are the things of the tasks: the bugle, the drum, the dew bell, lanterns, lollies, dampers, jars, gates and every thrown shot. All of them are hit exactly as before.
+- **Nothing in play has changed:** the solids, paths, waves, bosses and times are the same.
+- **Lighter on low graphics:** about 259,000 triangles in the first view instead of 503,000. Medium has 465,000 and high 599,000; high takes longer to draw than before.
+- **Code:** in `src/toybox/rooms/`: `raidLand.js` (ground, water, woods), `raidTree.js`, `raidLook.js` (camps), `raidPaint.js`, `raidKit.js`, and `raidHulls.js` with the old hit shapes; the creatures stay in `raidModels.js` and `raidBossModels.js`.
+
 ### Toybox: the battle on the rug has new looks
 - **The children's room is redone:** oiled boards, a woven rug whose loops show from up close, papered walls over white panelling, a real window with the neighbours' gardens behind it, curtains, a radiator, a door with pegs beside it, and drawings in frames.
 - **The town is built of wooden blocks:** every house has its own colours, roof, windows, sign and door or shop front. The streets have names, crossings and road signs; cars are parked behind the houses.
