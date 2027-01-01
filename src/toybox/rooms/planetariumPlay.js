@@ -65,7 +65,7 @@ export function createHall(scene) {
         },
         drag(p, s) { const h = hall.hole; if (!h) return; const k = h.k * (0.4 + 0.6 * clamp01(1 - flat(p) / 640)), d = Math.max(1, flat(p)); _v.set(p.x / d, 0, p.z / d); p.x += (-_v.x * 20 + _v.z * 24) * k * s; p.z += (-_v.z * 20 - _v.x * 24) * k * s; p.y += (F + HOLE - p.y) * 0.05 * k * s; },
         step(s) {
-            t += s; heat = near(heat, lit ? 1 : 0, s * 0.8); sun.ball.material.emissiveIntensity = 0.05 + heat * (0.85 + 0.06 * Math.sin(t * 5)); sun.ball.rotation.y += s * 0.15 * heat; if (look.dome) look.dome.rotation.y += s * 0.012;
+            t += s; heat = near(heat, lit ? 1 : 0, s * 0.8); sun.ball.material.emissiveIntensity = 0.05 + heat * (0.85 + 0.06 * Math.sin(t * 5)); sun.ball.rotation.y += s * 0.15 * heat; if (look.dome) look.dome.rotation.y += s * 0.012; look.shine?.(heat); look.step?.(s);
             if (heat > 0.05) emit(GLOW, 0, F + SUN.y, 0, { life: 0.06, s0: 250 * heat, s1: 250 * heat, color: HOT, glow: 1, a: 0.3 });
             for (const o of planets) {
                 const gone = o.state !== 'up'; o.arm.rotation.y = o.a; if (o.moving) o.a += s * PACE / o.def.orbit * (hall.fast ?? 1); o.mesh.userData.ball.rotation.y += s * (o.lit ? 0.9 : 0.1);

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Toybox: the planetarium has new looks
+- **The hall is redone:** rows of velvet seats with oak arms, a carpet with the phases of the Moon and the compass of the sky, walnut panels, a mural of mountains on another world, padded doors and posters. Over the cornice stands the town at dusk, and above it the dome with the Milky Way and the constellations drawn and named; its stars twinkle.
+- **The Sun lights the hall.** Once he burns, the planets, the seats and the professor are lit from him, and each switch of the last task brings up its third of the house lights.
+- **The orrery is brass:** jointed arms with counterweights, a Sun with a face and gilded rays, planets of painted papier-mâché, among them the Earth with its real continents.
+- **Professor Nova is an old star projector:** lenses in brass all over, a bearing with a circle of degrees, spectacles, a moustache in strands, a bow tie and his hat. The meteors have craters, the comet sits in clear ice, and the Great Bear has a coat of light. All of them are hit exactly as before.
+- **Nothing to fly round has changed:** the solids, tasks, boss and times are the same. What is new is not solid, and lies flat, hangs on a wall or stands where something stood already.
+- **Lighter on low graphics:** small things are left out and round ones have fewer corners there: about 93,000 triangles in the opening view instead of 275,000, and 14 MB of textures instead of 33. Medium has 238,000 and 28 MB, high 358,000 and 54 MB.
+- **Code:** `src/toybox/rooms/planetariumShell.js`, `planetariumClutter.js`, `planetariumLooks.js`, `planetariumPaint.js`, `planetariumLight.js`, `planetariumShapes.js`; the furniture stays in `planetariumLook.js`.
+
 ### Toybox: the classroom has new looks
 - **The room is redone:** waxed oak blocks in a herringbone, green oil paint under plaster, a door with panes, lamps, curtains and a radiator with pots on it. The blackboard carries the day's lesson: the Earth cut open, as the Globe will be. A map of the world hangs on the back wall, and the desks, bags, corkboard and cabinet are full of a class's things.
 - **The windows are real holes:** the schoolyard with its pitch and hopscotch lies below, the town behind it, and maples in autumn stand between. The sun falls on the floor in patches.
