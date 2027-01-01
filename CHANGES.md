@@ -12,6 +12,14 @@
 - **Lighter on slower devices:** on low there are about 145,000 triangles in the first view instead of 485,000. Textures take about 15 MB on high, 10 on medium and 6 on low, instead of 3 on all.
 - **Code:** in `src/toybox/rooms/`: `lakeShore.js`, `lakeBed.js`, `lakeWater.js`, `lakePaint.js`, `lakeLife.js`, and `lakeHulls.js` with the old hit shapes; the jetty and the boat stay in `lakeLook.js`.
 
+### Toybox: the blanket fort has new looks
+- **The room is redone:** panelled walls with a paper of constellations, a herringbone floor, glowing stars on the ceiling and a window over the town at night. The quilt, sofa, television, bookcase and the cardboard mission control are modelled anew, with snacks and posters about.
+- **The toys are finer:** the rocket's pieces, the tabby cat, the Martians and Titan 3000 with his printed box. All of them are hit exactly as before.
+- **Things move:** fairy lights twinkle, the clock tells the real time, a star falls now and then, dust floats and the television flickers.
+- **Nothing to fly round has changed:** the solids, tasks, times and stars are the same.
+- **Textures follow the graphics level:** about 25 MB on high, 15 on medium and 8 on low, instead of 10 on all three.
+- **Code:** `src/toybox/rooms/fortShell.js`, `fortClutter.js`, `fortThings.js`, `fortPaint.js`; the furniture stays in `fortLook.js`, the hulls in `fortModels.js`.
+
 ### Toybox: the classroom has new looks
 - **The room is redone:** waxed oak blocks in a herringbone, green oil paint under plaster, a door with panes, lamps, curtains and a radiator with pots on it. The blackboard carries the day's lesson: the Earth cut open, as the Globe will be. A map of the world hangs on the back wall, and the desks, bags, corkboard and cabinet are full of a class's things.
 - **The windows are real holes:** the schoolyard with its pitch and hopscotch lies below, the town behind it, and maples in autumn stand between. The sun falls on the floor in patches.
@@ -20,6 +28,15 @@
 - **Nothing to fly round has changed:** the solids, tasks, bosses and times are the same. The Stapler looks as it did.
 - **Textures follow the graphics level:** about 36 MB on high, 19 on medium and 10 on low, instead of 7 on all three.
 - **Code:** `src/toybox/rooms/classroomShell.js`, `classroomClutter.js`, `classroomThings.js`, `classroomPaint.js`; the furniture stays in `classroomLook.js`. `lookKit.js` holds what the new looks share, taken out of the workshop's files.
+
+### Toybox: the garden under the stars has new looks
+- **The garden is drawn anew:** a mown lawn with daisies and clumps of grass that sway, beds of flowers along a picket fence, an apple tree, shrubs, a rose arch and a brick house with somebody behind its lit windows. Over it hang the Milky Way, a moon with seas and now and then a falling star. The picnic, the barn, the tent, the telescope, the pool and the club's fire are modelled piece by piece.
+- **It is lit like a night:** lanterns, the fire, the tent and the windows throw warm light on whatever stands near them. A bottle that rings, or a beam, lights the cows and the grass in its own colour.
+- **The visitors are proper china:** teacups and a teapot with a painted pattern and gilt rims, and Mother Saucer with a plate's pattern above and the mark of the works below. The aliens have faces and hands, the jam jar has a label, the cows three coats, and the gnomes chipped paint. All of them are hit exactly as before.
+- **Things move:** fireflies, moths round the lanterns, a cat on the fence, a hedgehog, chimney smoke, a duck and a boat in the pool.
+- **Nothing to fly round has changed:** the solids, tasks, boss and times are the same. What is new is not solid, and lies low, stands outside the fence or on something that was solid already.
+- **Textures follow the graphics level:** about 38 MB on high, 20 on medium and 11 on low, instead of 8 on all three.
+- **Code:** `src/toybox/rooms/gardenYard.js`, `gardenLight.js`, `gardenLife.js`, `gardenPaint.js`, `gardenChina.js`, `gardenVisitors.js`; the furniture stays in `gardenLook.js`, the hulls in `gardenModels.js`.
 
 ### Toybox: Grandpa's workshop has new looks
 - **The room is redone:** painted brick with the plaster fallen off in places, beams and planks under the roof, a garage door with panes, a window with an orchard behind it and the evening sun coming through. Tools hang on the board, and the bench has drawers, a lamp, a radio and jars of screws.

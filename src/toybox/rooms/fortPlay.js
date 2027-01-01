@@ -36,6 +36,7 @@ import { aimPoint, headingToPlayer, makeUnit, ownShot, pitchTo, sees, shoot, tur
 import { cargo, trigger } from '../triggers.js';
 import { FORT, FUSE, ROCKET } from './fortMap.js';
 import * as M from './fortModels.js';
+import { fortThings } from './fortThings.js';
 import { TAU, V, burst, clamp01, ease, near, pick, rnd } from './spaceKit.js';
 
 const F = groundLevel, SMOKE = [0.93, 0.9, 0.86], FLAME = [1, 0.62, 0.2], GOLD = [1, 0.85, 0.4], SLIME = [0.5, 0.9, 0.25];
@@ -43,15 +44,25 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _from = new THREE.Vect
 
 /** The television's picture: drawn again only when it changes. */
 function television() {
-    let ctx = null; const map = canvasTexture(192, 144, c => { ctx = c; }), mesh = new THREE.Mesh(new THREE.PlaneGeometry(132, 100), new THREE.MeshBasicMaterial({ map })); map.anisotropy = 1;
+    let ctx = null; const map = canvasTexture(384, 288, c => { ctx = c; c.scale(2, 2); }), mesh = new THREE.Mesh(new THREE.PlaneGeometry(132, 100), new THREE.MeshBasicMaterial({ map })); map.anisotropy = 1; map.colorSpace = THREE.NoColorSpace;
+    /** The tube's round corners and its lines. */
+    const tube = (w, h) => { const g = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, 122); g.addColorStop(0, 'rgba(255,255,255,0.07)'); g.addColorStop(0.65, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,4,12,0.62)'); ctx.fillStyle = 'rgba(0,8,20,0.16)'; for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); };
     const draw = {
-        off(w, h) { ctx.fillStyle = '#1a2024'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = 'rgba(180,210,230,0.12)'; ctx.beginPath(); ctx.moveTo(20, 10); ctx.lineTo(80, 10); ctx.lineTo(40, h - 20); ctx.lineTo(12, h - 20); ctx.fill(); },
-        count(w, h, n) { ctx.fillStyle = '#103a5a'; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = '#8fd8ff'; ctx.lineWidth = 3; for (const r of [62, 48]) { ctx.beginPath(); ctx.arc(w / 2, h / 2, r, 0, TAU); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.stroke(); ctx.fillStyle = '#fff6d0'; ctx.font = '900 84px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), w / 2, h / 2 + 5); },
-        snow(w, h) { for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 6) { const k = Math.random() * 200 + 30; ctx.fillStyle = `rgb(${k},${k},${k + 12})`; ctx.fillRect(x, y, 6, 4); } },
-        face(w, h) { ctx.fillStyle = '#4a0f14'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#5f93b8'; ctx.fillRect(46, 26, 100, 92); ctx.fillStyle = '#20262c'; ctx.fillRect(56, 42, 80, 28); ctx.fillStyle = '#ffd84a'; for (const x of [76, 116]) { ctx.beginPath(); ctx.arc(x, 56, 10, 0, TAU); ctx.fill(); } ctx.fillStyle = '#f0ead6'; ctx.fillRect(64, 88, 64, 16); ctx.fillStyle = '#20262c'; for (let i = 0; i < 7; i++) ctx.fillRect(70 + i * 9, 88, 2, 16); ctx.fillStyle = '#ff4a3a'; ctx.fillRect(90, 6, 4, 20); ctx.beginPath(); ctx.arc(92, 8, 6, 0, TAU); ctx.fill(); },
+        off(w, h) { const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#4a565e'); g.addColorStop(0.45, '#262e34'); g.addColorStop(1, '#161b20'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.fillStyle = 'rgba(200,220,240,0.16)'; ctx.beginPath(); ctx.moveTo(22, 12); ctx.lineTo(84, 12); ctx.lineTo(44, h - 22); ctx.lineTo(14, h - 22); ctx.fill(); ctx.fillStyle = 'rgba(255,214,140,0.5)'; ctx.beginPath(); ctx.arc(142, 34, 9, 0, TAU); ctx.fill(); },
+        count(w, h, n) { // mission control: the pad's plan, a sweeping line, the seconds
+            const g = ctx.createRadialGradient(w / 2, h / 2, 8, w / 2, h / 2, 120); g.addColorStop(0, '#2c7ca8'); g.addColorStop(1, '#0e3452'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = 'rgba(160,226,255,0.28)'; ctx.lineWidth = 1; for (let x = 12; x < w; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); } for (let y = 12; y < h; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+            ctx.fillStyle = 'rgba(160,226,255,0.24)'; ctx.beginPath(); ctx.moveTo(w / 2, h / 2); ctx.arc(w / 2, h / 2, 62, -Math.PI / 2, -Math.PI / 2 + n / 10 * TAU); ctx.fill(); ctx.strokeStyle = '#a8e4ff'; ctx.lineWidth = 3; for (const r of [62, 50]) { ctx.beginPath(); ctx.arc(w / 2, h / 2, r, 0, TAU); ctx.stroke(); } for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; ctx.beginPath(); ctx.moveTo(w / 2 + Math.cos(a) * 62, h / 2 + Math.sin(a) * 62); ctx.lineTo(w / 2 + Math.cos(a) * (i % 5 ? 57 : 53), h / 2 + Math.sin(a) * (i % 5 ? 57 : 53)); ctx.stroke(); }
+            ctx.font = '900 84px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(4,24,44,0.6)'; ctx.fillText(String(n), w / 2 + 3, h / 2 + 8); ctx.fillStyle = n > 3 ? '#fff6d0' : '#ffb06a'; ctx.fillText(String(n), w / 2, h / 2 + 5);
+        },
+        snow(w, h) { for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x += 5) { const k = Math.random() * 200 + 30; ctx.fillStyle = `rgb(${k},${k},${k + 12})`; ctx.fillRect(x, y, 5, 3); } ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(0, Math.random() * h, w, 12); },
+        face(w, h) {
+            const g = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, 120); g.addColorStop(0, '#a83a34'); g.addColorStop(1, '#3a0c12'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.fillStyle = 'rgba(255,160,90,0.16)'; for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.moveTo(w / 2, h / 2); ctx.arc(w / 2, h / 2, 130, i / 12 * TAU, (i + 0.5) / 12 * TAU); ctx.fill(); }
+            const box = (x, y, a, b, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x, y, a, b, r); ctx.fill(); }; box(34, 52, 14, 34, 4, '#d8413a'); box(144, 52, 14, 34, 4, '#d8413a'); box(46, 26, 100, 94, 12, '#5f93b8'); box(46, 26, 100, 12, 6, '#8fbcd8'); box(54, 42, 84, 30, 9, '#20262c'); ctx.fillStyle = '#ffd84a'; for (const x of [76, 116]) { ctx.beginPath(); ctx.arc(x, 57, 11, 0, TAU); ctx.fill(); } ctx.fillStyle = '#c0342a'; for (const x of [76, 116]) { ctx.beginPath(); ctx.arc(x, 58, 4.4, 0, TAU); ctx.fill(); } ctx.fillStyle = '#20262c'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(96 + s * 5, 50); ctx.lineTo(96 + s * 36, 40); ctx.lineTo(96 + s * 34, 48); ctx.lineTo(96 + s * 7, 57); ctx.fill(); }
+            box(62, 86, 68, 20, 5, '#f0ead6'); ctx.fillStyle = '#20262c'; for (let i = 0; i < 7; i++) ctx.fillRect(69 + i * 9, 86, 2.4, 20); ctx.fillRect(62, 95, 68, 2); for (const [x, y] of [[53, 34], [139, 34], [53, 112], [139, 112]]) { ctx.beginPath(); ctx.arc(x, y, 2.4, 0, TAU); ctx.fill(); } ctx.fillStyle = '#c9d2d8'; ctx.fillRect(94, 8, 4, 18); ctx.fillStyle = '#ff5a4a'; ctx.beginPath(); ctx.arc(96, 9, 6, 0, TAU); ctx.fill();
+        },
     };
     let now = '', wait = 0;
-    return { mesh, mode: 'off', show(mode, n = 0) { this.mode = mode; const key = `${mode}${n}`; if (key === now) return; now = key; draw[mode](192, 144, n); map.needsUpdate = true; }, step(s) { if (this.mode === 'snow' && (wait -= s) <= 0) { wait = 0.09; draw.snow(192, 144); map.needsUpdate = true; } } };
+    return { mesh, mode: 'off', show(mode, n = 0) { this.mode = mode; const key = `${mode}${n}`; if (key === now) return; now = key; draw[mode](192, 144, n); tube(192, 144); map.needsUpdate = true; }, step(s) { if (this.mode === 'snow' && (wait -= s) <= 0) { wait = 0.09; draw.snow(192, 144); tube(192, 144); map.needsUpdate = true; } } };
 }
 
 /** Where the box lies in the end: its middle. */
@@ -60,7 +71,7 @@ const LIES = Object.freeze({ x: 296, z: -60 });
 const WAY = [[0, 215, 20], [0, 340, 24], [110, 430, -90], [330, 470, -170], [462, 476, -70], [380, 500, 130], [170, 470, 220], [30, 420, 130], [0, 452, 20]], HIT = 0.5;
 
 export function createFort(scene) {
-    const tv = television(); tv.mesh.position.copy(V(FORT.screen)); scene.add(tv.mesh); tv.show('off');
+    const things = fortThings(scene), tv = television(); tv.mesh.position.copy(V(FORT.screen)); scene.add(tv.mesh); tv.show('off');
     // The rocket's pieces where they are found; the stack grows on the pad
     const items = [M.tube, M.can, M.hat].map((make, i) => cargo(make(), V(FORT.parts[i]))), stack = new THREE.Group(), drops = []; scene.add(stack); stack.position.copy(V(FORT.pad));
     for (const o of items) o.mesh.userData.noHit = true;
@@ -92,7 +103,7 @@ export function createFort(scene) {
             const [x, y, z] = FORT.box; return tip.k < 0 && p.y > F + y && Math.abs(p.x - x) < 60 + r && Math.abs(p.z - z) < 74 + r;
         },
         step(s) {
-            t += s; tv.step(s);
+            t += s; tv.step(s); things.step(s, tv.mode);
             if (popped < 0) { balloon.position.set(hangs.x + Math.sin(t * 0.7) * 12, hangs.y + Math.sin(t * 1.3) * 5, hangs.z); balloon.rotation.z = Math.sin(t * 0.7 + 1) * 0.08; items[1].mesh.position.set(balloon.position.x + Math.sin(t * 0.7 - 0.6) * 5, balloon.position.y - 132, hangs.z); items[1].mesh.rotation.y = t * 0.5; }
             else if (popped < 1) { const m = items[1].mesh, home = F + FORT.parts[1][1]; if (!fort.v) fort.v = 0; fort.v -= 420 * s; m.position.y += fort.v * s; m.position.x += (V(FORT.parts[1]).x - m.position.x) * Math.min(1, 6 * s); if (m.position.y <= home) { m.position.y = home; fort.v = Math.abs(fort.v) > 120 ? -fort.v * 0.45 : 0; _playKeyClick(); if (!fort.v) popped = 1; } }
             for (const d of drops) if (d.k < 1) { d.k = Math.min(1, d.k + s * 2.2); const e = d.k * d.k; d.m.position.set(d.from.x * (1 - d.k), d.from.y + (d.to - d.from.y) * e, d.from.z * (1 - d.k)); if (d.k >= 1) { d.m.position.set(0, d.to, 0); _playKeyClick(); for (let i = 0; i < 14; i++) emit(PUFF, stack.position.x + rnd(-34, 34), stack.position.y + d.to - 30, stack.position.z + rnd(-34, 34), { vx: rnd(-40, 40), vy: rnd(4, 24), vz: rnd(-40, 40), life: 0.9, s0: 4, s1: 15, color: SMOKE, a: 0.5 }); } }

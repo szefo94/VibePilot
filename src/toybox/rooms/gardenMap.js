@@ -5,6 +5,7 @@
  * at -z, the tent at -x, the paddling pool at +x, the apple tree in the corner -x, -z.
  *   GARDEN   `bottles` where they hang (their tunes: `notes`, their colours: gardenModels.js), `cows` on the blanket, `sprinkler` and
  *            its `tap`, `gnomes` of concrete, `pool` [x, z, radius, height of its wall]
+ *   its sky is drawn by gardenYard.js: no `dome`
  *   TENT     its middle, half width, height and length
  */
 import { groundLevel } from '../../config.js';
@@ -35,7 +36,7 @@ export const NIGHT_GARDEN = {
             ...[[-250, 390], [560, 80], [-420, -60]].map(([x, z], i) => cyl(`lantern.${i}`, x, 0, z, 17, 74)),
         ],
     },
-    sky: { dome: true, fogDensity: 0.00016, horizon: 0x2c3a72, background: 0x2c3a72, light: { fogDensity: 0.00016, zenith: 0x060a26, horizon: 0x34437e, haze: 0x27335f, mountain: 0x1a2348, cloud: 0x4a5a94, clouds: 0.35, stars: 1, disc: 0xfff2cf, glow: 0x8fa0e0, discSize: 0.9982, ambient: 0.3, hemi: [0x9fb2ff, 0x36502e, 0.75], sun: [0xc6d2ff, 0.95], sunDir: [0.5, 0.5, -0.55] } },
+    sky: { fogDensity: 0.00016, horizon: 0x2c3a72, background: 0x2c3a72, light: { fogDensity: 0.00016, zenith: 0x060a26, horizon: 0x34437e, haze: 0x27335f, mountain: 0x1a2348, cloud: 0x4a5a94, clouds: 0.35, stars: 1, disc: 0xfff2cf, glow: 0x8fa0e0, discSize: 0.9982, ambient: 0.3, hemi: [0x9fb2ff, 0x36502e, 0.75], sun: [0xc6d2ff, 0.95], sunDir: [0.5, 0.5, -0.55] } },
     starts: [[0, 270, 420, Math.PI], [-620, 330, -60, 1.3], [600, 330, -480, -0.9]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { kind: 'call', points: 20, target: 60, why: 'A star is playing a tune. Listen, and play it back on the bottles in the same order: shoot them, or fly into them.' },
