@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Toybox: the living-room aquarium has new looks
+- **The tank is redone:** gravel of single pebbles, a castle of cut stone with shingled towers, bark with moss on it, a hinged treasure chest, a clay jug, a brass diver, and plants whose leaves bend in the current.
+- **The water is redone:** from below its surface is a bright window with the gravel mirrored round it, light falls in shafts under the lamp, specks drift, and the glass mirrors the tank when looked at sideways. Red shrimps pick at the moss and hop away from the submarine.
+- **The living room behind the glass** has papered walls, a parquet floor, a sofa, a bookcase, pictures and a lit lamp. A notice by the door asks nobody to feed the fish pancakes.
+- **The inhabitants are finer:** banded spiral shells, a puffer with brows, a crab in a real thimble, Sir Swordtail with scales and a plume. Mr Pleco has rows of plates, rayed fins and his keys. All of them are hit exactly as before.
+- **Nothing to swim round has changed:** the solids, tasks, boss, times and stars are the same.
+- **Lighter on lower graphics:** in the opening view about 475,000 triangles on high, 336,000 on medium and 195,000 on low, instead of about 472,000 on any of them; textures about 61, 31 and 10 MB instead of 30.
+- **Code:** `src/toybox/rooms/aquariumKit.js`, `aquariumPaint.js`, `aquariumPlants.js`, `aquariumThings.js`, `aquariumWater.js`; the gravel, the hose and the reef stay in `aquariumLook.js`, the room in `aquariumHome.js`.
+
 ### Toybox: the planetarium has new looks
 - **The hall is redone:** rows of velvet seats with oak arms, a carpet with the phases of the Moon and the compass of the sky, walnut panels, a mural of mountains on another world, padded doors and posters. Over the cornice stands the town at dusk, and above it the dome with the Milky Way and the constellations drawn and named; its stars twinkle.
 - **The Sun lights the hall.** Once he burns, the planets, the seats and the professor are lit from him, and each switch of the last task brings up its third of the house lights.

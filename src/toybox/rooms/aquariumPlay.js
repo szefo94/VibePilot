@@ -28,7 +28,6 @@ import { airUnits } from '../../entities/registry.js';
 import { plane } from '../../player/plane.js';
 import { SONAR, lid, sonar } from '../../player/vehicles/sub.js';
 import { HARD } from '../../sim/solids.js';
-import { canvasTexture, stream } from '../../world/roomKit.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { movables } from '../movables.js';
 import { aimPoint, makeUnit, ownShot, sees, shoot } from '../toys.js';
@@ -36,6 +35,7 @@ import { CATS } from './aquariumHome.js';
 import { hoseCurve } from './aquariumLook.js';
 import { AQUA } from './aquariumMap.js';
 import * as M from './aquariumModels.js';
+import { drifting, glass } from './aquariumWater.js';
 import { cat } from './christmasModels.js';
 import { TAU, V, burst, clamp01, ease, near, rnd } from './spaceKit.js';
 import { WATER, bubbles, dive, dress } from './waterKit.js';
@@ -71,15 +71,7 @@ export function createTank(scene) {
     const add = (m, at, ry = 0) => { m.position.copy(V(at)); m.rotation.y = ry; scene.add(m); return m; }, solids = movables(solidWorld()), GREEN = new THREE.Color(0x6d9440), BLUE = new THREE.Color(0x86ccd6), DUSK = new THREE.Color(0x2c4a5a), color = new THREE.Color();
     let t = 0, clear = 0, want = 0, power = 0, spin = 0, turn = 0, lamp = 1, taps = 0;
 
-    // The panes. Fog stops at the glass, so that the room beyond stays a room: each pane covers it by as much water as lies before it
-    const panes = [[2 * AQUA.x, [0, 0, -AQUA.z], 0], [2 * AQUA.z, [AQUA.x, 0, 0], -Math.PI / 2], [2 * AQUA.z, [-AQUA.x, 0, 0], Math.PI / 2]].map(([w, at, ry]) => {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 770), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uFog: { value: scene.fog.color }, uD: { value: 0 }, uTop: { value: F + AQUA.water + 8 } },
-            vertexShader: 'varying vec3 w; void main() { vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-            fragmentShader: 'uniform vec3 uFog; uniform float uD, uTop; varying vec3 w; void main() { float d = distance(w, cameraPosition) * uD, gloss = 0.05 * smoothstep(0.55, 1.0, sin((w.x + w.z) * 0.006 + w.y * 0.004)); float a = w.y < uTop ? 1.0 - 0.94 * exp(-d * d) : 0.05; gl_FragColor = vec4(mix(uFog, vec3(1.0), gloss), min(1.0, a + gloss)); }' }));
-        m.position.set(at[0], F + 382, at[2]); m.rotation.y = ry; m.renderOrder = -1; scene.add(m); return m;
-    });
-    const film = canvasTexture(1024, 512, (ctx, w, h) => { const r = stream(71); for (let i = 0; i < 520; i++) { const x = r(0, w), y = h - r(0, 1) ** 1.6 * h, q = r(14, 60), g = ctx.createRadialGradient(x, y, 0, x, y, q), a = r(0.1, 0.4); g.addColorStop(0, `rgba(${r(70, 110)},${r(120, 160)},40,${a})`); g.addColorStop(1, 'rgba(90,140,40,0)'); ctx.fillStyle = g; ctx.fillRect(x - q, y - q, 2 * q, 2 * q); } });
-    const slime = panes.map((o, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(i ? 2 * AQUA.z : 2 * AQUA.x, AQUA.water), new THREE.MeshBasicMaterial({ map: film, transparent: true, depthWrite: false })); m.position.copy(o.position).setY(F + AQUA.water / 2); m.position.x *= 0.998; m.position.z *= 0.998; m.rotation.y = o.rotation.y; scene.add(m); return m; });
+    const panes = glass(scene), life = drifting(scene);
 
     // Air: the hose, a gulp in it, the filter with its wheel, the cage it sucks at
     const hose = hoseCurve(), fine = hose.getSpacedPoints(400), uOf = i => { const q = V(AQUA.hose[i]); let best = 0; fine.forEach((o, k) => { if (o.distanceToSquared(q) < fine[best].distanceToSquared(q)) best = k; }); return best / 400; }, stops = AQUA.snails.map(uOf), length = hose.getLength(), gulps = [];
@@ -134,7 +126,7 @@ export function createTank(scene) {
         tickle(at) { tickle = at || null; }, cat(k) { if (taps <= 0) playCat('meow'); taps = k; },
         step(s) {
             t += s; const dt = s * TARGET_FPS; clear = near(clear, want, 0.3 * s); lamp = near(lamp, tank.lit ? 1 : 0, 2.2 * s); const L = 0.32 + 0.68 * lamp, k = ease(clear);
-            color.copy(GREEN).lerp(BLUE, k).lerp(DUSK, (1 - lamp) * 0.85); water.density = (0.0031 - 0.00235 * k) * (1 + 0.5 * (1 - lamp)); dive(water, over); for (const p of panes) p.material.uniforms.uD.value = water.density; for (const m of slime) m.material.opacity = (1 - k) * 0.85;
+            color.copy(GREEN).lerp(BLUE, k).lerp(DUSK, (1 - lamp) * 0.85); water.density = (0.0031 - 0.00235 * k) * (1 + 0.5 * (1 - lamp)); dive(water, over); panes.step(water.density, k); life.step(t, s, lamp, k);
             WATER.dark = L * (0.82 + 0.18 * k); WATER.ripples = lamp * (0.2 + 0.4 * k); tube.material.color.setScalar(0.25 + 0.75 * lamp); WATER.ping(sonar.at ?? _p, sonar.r, sonar.running ? 0.5 * (1 - sonar.r / SONAR.reach) : 0);
             // Air on its way through the hose
             for (const g of [...gulps]) { g.u += s * 330 / length; hose.getPointAt(Math.min(1, g.u), _p); emit(GLOW, _p.x, _p.y + 2, _p.z, { life: 0.09, s0: 34, s1: 54, color: AIR, glow: 1, a: 0.8 }); bubbles(_p, 1, { spread: 8, size: 2.6 }); if (g.u >= g.to) { gulps.splice(gulps.indexOf(g), 1); g.then?.(); } }
