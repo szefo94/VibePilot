@@ -30,6 +30,8 @@ export const FIELD = Object.freeze({
     slings: [{ a: -0.86, r: 344, top: 58 }, { a: 0.86, r: 344, top: 58 }, { a: 0, r: 196, top: 152 }],
     posterns: [[-190, -106], [190, -106]],
 });
+/** Where the city burns, more of it as the siege goes on: [angle, tier, how far in from its wall]. */
+export const FIRES = Object.freeze([[-0.5, 0, 24], [0.75, 0, 40], [-1.0, 1, 30], [0.35, 1, 24], [0.1, 0, 44], [-0.3, 2, 30], [0.9, 2, 28], [-0.75, 0, 40], [0.55, 1, 40], [-0.15, 1, 30]]);
 export const KING = Object.freeze({ at: [0, 214, -400], stone: 12, lamps: [{ a: -0.95, r: 120 }, { a: 0.95, r: 120 }, { a: Math.PI, r: 120 }], spire: 58, tower: { at: [-72, 214, -400], half: 11, high: 92 } });
 export const RUINS = Object.freeze({ wall: [[-330, 190, 150], [-590, 215, 120], [330, 170, 120], [640, 90, 110]], mill: [400, 480], arch: [-250, 520], tree: [640, 520], towers: [[-250, 70, -0.62], [262, 64, 0.62]] });
 

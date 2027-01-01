@@ -17,6 +17,15 @@
 - **Shapes follow the graphics level:** on high a thing has two to five times the triangles it had, on low mostly as many as before or fewer. All of them share one sheet of pictures, and a thing is still one draw call; only the four running toys have a few more for what moves on them.
 - **Code:** `src/toybox/waresLook.js`, `rivalLooks.js`, `wareKit.js`, `warePaint.js`; the hit shapes stay in `wares.js` and `rivalModels.js`.
 
+### Toybox: the siege of Whitebell has new looks
+- **The city is redone:** five terraces of cut stone with battlements, buttresses, pointed windows, statues in niches, ivy and scorched breaches; streets of half-timbered houses under blue tiles, gardens at the top. The moat mirrors the walls.
+- **The plain is a battlefield:** mud, ruts, craters and puddles, a ruined arch and mill, burnt trees, the host's camp behind its palisade, high rocky mountains, columns of smoke, crows and the last light through the clouds.
+- **Both armies are people now:** helmets, limbs, shields and spears from near, plainer figures farther off.
+- **The enemies, the boss and the things in the tasks are finer too:** the trolls and the wolf-headed ram, siege towers, drums with a cracked bell painted on them, trebuchets, ballistas, catapults, cauldrons, beacons, torch-bearers, knights, falcon riders, banners, the gate, the bridge and its chain wheels. The First King has a carved beard, a robe in folds, a crown with stones and a clockwork bell in his breast. All that can be shot is hit exactly as before.
+- **Nothing to fly round has changed:** the solids, tasks, boss, times and stars are the same.
+- **Lighter on low graphics:** the first view has about 161,000 triangles instead of 300,000 and is drawn about a fifth faster (software renderer). On high it has 407,000 and takes about a seventh longer. Geometry takes 23 MB on high and 13 on low instead of 29; textures 20 and 7 MB instead of 15.
+- **Code:** in `src/toybox/rooms/`: `whitebellCity.js`, `whitebellLand.js`, `whitebellField.js`, `whitebellPaint.js`, `whitebellKit.js`, `whitebellMen.js`, `whitebellDress.js`, `whitebellKing.js`, and `whitebellHulls.js` with the old hit shapes.
+
 ### Toybox: the battle on the rug has new looks
 - **The children's room is redone:** oiled boards, a woven rug whose loops show from up close, papered walls over white panelling, a real window with the neighbours' gardens behind it, curtains, a radiator, a door with pegs beside it, and drawings in frames.
 - **The town is built of wooden blocks:** every house has its own colours, roof, windows, sign and door or shop front. The streets have names, crossings and road signs; cars are parked behind the houses.
