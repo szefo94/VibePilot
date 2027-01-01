@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Toybox: windows into another dimension
+- **Count Brolly's wings:** brocade above, a night sky underneath. The stars and mist hang in the world, not on the silk, so when he flies, his wings uncover other parts of the same sky. When a light holds him, and when morning comes, dawn breaks in his wings: that is when he can be hurt.
+- **The holes in the air over the World Tree valley have depth:** behind the evening lie more sheets of cloth, each eaten through, and behind the last one stars, mist and a far glow. They shift against one another as you fly past.
+- **Only looks have changed.** Hit boxes, times and stars are the same. On low graphics fewer layers are drawn.
+- **Code:** `src/toybox/beyond.js`, used by `atticModels.js` and `raidPortal.js` in `src/toybox/rooms/`.
+
 ### Toybox: broken wind-up toys are wound up by staying close
 - **No more passes through the key.** The mouse in the attic bedroom, the racing car in the gamer's bedroom, the tin beetle in the workshop, the car in the toy shop and the pup on the playground are now broken, and you mend them: fly into the dashed circle round the toy and stay there, and its key turns by itself. The nearer you are, the faster it goes, and nothing you have wound is lost when you fly out.
 - **You see and hear what is wrong:** the spring slips with a twang and a puff of smoke. The mouse spins on the spot, the cars buck and roll backwards, the beetle rocks, the pup hiccups. The more a toy is wound, the milder its fits. A blue ring over it fills up, the circle turns green while the key turns, and the ratchet clicks higher and higher.

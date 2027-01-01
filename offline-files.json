@@ -345,6 +345,7 @@
   "src/sim/tow.js",
   "src/sim/water.js",
   "src/state.js",
+  "src/toybox/beyond.js",
   "src/toybox/bosses.js",
   "src/toybox/briefs.js",
   "src/toybox/catalog.js",
