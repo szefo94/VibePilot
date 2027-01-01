@@ -563,6 +563,14 @@ const WRECK = {
 };
 export function _playWreck(kind) { counted(`wreck.${kind}`); play(t => WRECK[kind](t, fxRange(0.93, 1.07))); }
 
+/** The spring of a wind-up toy: `slip` (it gives way: v how loud), `wind` (one tooth of the ratchet, higher the fuller it is: v 0…1), `ready`. */
+const SPRING_SFX = {
+    slip: (t, k, v) => { burst(t, 'bandpass', 2600 * k, 900, 3, 0.3 * v, 0.05); let last; for (let i = 0; i < 5; i++) last = sweep(t + 0.04 + i * 0.045, 'triangle', (620 - i * 85) * k, (400 - i * 60) * k, 0.04, 0.13 * v, 0.07); return last; },
+    wind: (t, k, v) => { burst(t, 'bandpass', 2300 + 1500 * v, 1700, 4, 0.2, 0.03); return sweep(t, 'triangle', (300 + 420 * v) * k, (330 + 460 * v) * k, 0.03, 0.07, 0.05); },
+    ready: (t, k) => { let last; for (const [i, f] of [784, 988, 1175, 1568].entries()) last = sweep(t + i * 0.07, 'triangle', f, f, 0.1, 0.14, 0.3); burst(t, 'bandpass', 3000 * k, 1800, 3, 0.2, 0.05); return last; },
+};
+export function _playSpring(kind, v = 1) { counted(`spring.${kind}`); play(t => SPRING_SFX[kind](t, fxRange(0.97, 1.03), v)); }
+
 export function _playKeyClick() {
     play(t => {
         const src = noiseSource(0.04, 8);

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Toybox: broken wind-up toys are wound up by staying close
+- **No more passes through the key.** The mouse in the attic bedroom, the racing car in the gamer's bedroom, the tin beetle in the workshop, the car in the toy shop and the pup on the playground are now broken, and you mend them: fly into the dashed circle round the toy and stay there, and its key turns by itself. The nearer you are, the faster it goes, and nothing you have wound is lost when you fly out.
+- **You see and hear what is wrong:** the spring slips with a twang and a puff of smoke. The mouse spins on the spot, the cars buck and roll backwards, the beetle rocks, the pup hiccups. The more a toy is wound, the milder its fits. A blue ring over it fills up, the circle turns green while the key turns, and the ratchet clicks higher and higher.
+- **A mended toy runs its rounds** for the rest of the mission.
+- **Target times:** 25 seconds instead of 30, for the pup 30 instead of 35.
+- **Code:** `wind` in `src/toybox/tasks.js` (was `chase`), `_playSpring` in `src/audio.js`.
+
 ### Toybox: the battle on the rug has new looks
 - **The children's room is redone:** oiled boards, a woven rug whose loops show from up close, papered walls over white panelling, a real window with the neighbours' gardens behind it, curtains, a radiator, a door with pegs beside it, and drawings in frames.
 - **The town is built of wooden blocks:** every house has its own colours, roof, windows, sign and door or shop front. The streets have names, crossings and road signs; cars are parked behind the houses.

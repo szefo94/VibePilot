@@ -4,8 +4,8 @@
  *
  *   knock    shoot down stacked things: { what, stacks: [{ at, rows, ry }] }. What stood on a thing that is gone falls too, so
  *            the bottom row is worth the most
- *   chase    catch a toy that runs along { path } `need` times (4) by flying through its key. It bolts when it is caught, and
- *            hurries while the plane is near
+ *   wind     a toy whose spring slips limps along { path }: stay close to it until its key is wound up. Nothing wound is ever lost;
+ *            mended, it runs its rounds for the rest of the mission
  *   bombs    drop a bomb into each of { what, at }. A ring shows where a bomb dropped now would land
  *   guard    keep { waves } of crawlers, who come from { from }, off the { prize } at { at }: each bite costs BITE_S seconds
  *   candles  blow out all of { what, at } by flying past: they light themselves again after { relight } seconds
@@ -17,27 +17,28 @@
  *
  * Positions are world coordinates of the foot of a thing; what the things look like is in wares.js.
  */
-import { _playCollectCyan, _playCollectGreen, _playKeyClick, playRebirth, playUi, playWaterJet } from '../audio.js';
+import { _playCollectCyan, _playCollectGreen, _playKeyClick, _playSpring, playRebirth, playUi, playWaterJet } from '../audio.js';
 import { bombAoERadius, gravity, groundLevel } from '../config.js';
 import { tr } from '../core/i18n.js';
 import { _bombDroop, _bombOffset } from '../core/scratch.js';
-import { scene } from '../core/scene.js';
+import { camera, scene } from '../core/scene.js';
 import { GLOW, PUFF, emit, sparkle } from '../effects/particles.js';
 import { destroyAirUnit } from '../entities/airUnits.js';
 import { bombs as falling } from '../entities/registry.js';
 import { plane } from '../player/plane.js';
 import { state } from '../state.js';
 import { solidWorld } from '../world/solidWorld.js';
+import { washRing } from './hose.js';
 import { banner } from './hud.js';
 import { SIZES } from './pools.js';
+import { rangeRing } from './rangeRing.js';
 import { STAGES, heal } from './stages.js';
 import { along, makeUnit, turnTo } from './toys.js';
-import { trigger } from './triggers.js';
 import { chute, flower, ware, windKey } from './wares.js';
 
 const GOLD = [1, 0.85, 0.4], CRUMB = [0.9, 0.75, 0.55], SMOKE = [0.75, 0.75, 0.78], WATER = [0.6, 0.82, 1];
 const BITE_S = 3;
-const _v = new THREE.Vector3(), _f = new THREE.Vector3();
+const _v = new THREE.Vector3(), _f = new THREE.Vector3(), FACE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2); // FACE: a flat ring turned to the camera
 const vec = at => new THREE.Vector3(...at), flying = () => !state._playerDown;
 const near = (at, r) => flying() && at.distanceToSquared(plane.position) < r * r;
 /** Of `list`, the one whose `at` is nearest to the plane, or null. */
@@ -82,20 +83,47 @@ function knock({ what = 'can', stacks }) {
     };
 }
 
-function chase({ what = 'mouse', path, need = 4, speed = 0.45 }) {
-    const body = new THREE.Group(), key = windKey(), { h } = SIZES[what]; body.add(ware(what), key); scene.add(body);
-    let s = 0, n = 0, t = 0, bolt = 0, rest = 0, pace = speed;
-    const ring = trigger({ at: vec(path[0]), r: 36, label: 'key', onSet() { n++; bolt = 120; rest = 130; heal(5); if (n < need) banner(n === need - 1 ? 'Nearly run down' : 'One turn less', 'Off it goes again'); } }); ring.arm();
-    const seat = dt => { const way = along(path, s, body.position); turnTo(body, way, 0.12 * dt); key.position.set(0, h + 14, -4); key.rotation.set(-Math.PI / 2, 0, t * (n >= need ? 0 : 0.12)); };
-    seat(99);
+// What a toy does while its spring slips: how fast it goes then (against its usual pace), and how it moves, for k 0…1 of the fit and as strongly as it is broken
+const FITS = {
+    mouse: { pace: 0, move(toy, k, hard) { toy.rotation.y = k * Math.PI * 4 * hard; toy.rotation.z = Math.sin(k * 25) * 0.2 * hard; } }, // round and round on the spot
+    car: { pace: -0.7, move(toy, k, hard) { toy.rotation.x = -Math.abs(Math.sin(k * 16)) * 0.3 * hard; toy.position.y = Math.abs(Math.sin(k * 22)) * 5 * hard; } }, // it bucks, and rolls back
+    beetle: { pace: 0, move(toy, k, hard) { toy.rotation.z = Math.sin(k * 19) * 0.55 * hard; toy.position.y = Math.abs(Math.sin(k * 19)) * 6 * hard; } }, // it rocks from side to side
+    pup: { pace: 0, move(toy, k, hard) { const hop = Math.abs(Math.sin(k * Math.PI * 3)); toy.position.y = hop * 20 * hard; toy.rotation.x = -hop * 0.35 * hard; } }, // three hiccups
+};
+const WIND = Object.freeze({ r: 120, high: 150, full: 55, slow: 0.45, s: 7 }); // the circle to stay in and how high it reaches · nearer than `full` the key turns at its fastest, at the edge at `slow` of that · seconds at the fastest
+function wind({ what = 'mouse', path, speed = 0.4 }) {
+    const body = new THREE.Group(), toy = new THREE.Group(), look = ware(what), key = windKey(), { h } = SIZES[what], fit = FITS[what], dial = washRing(24), circle = rangeRing(0xffc83a).reach(WIND.r), top = new THREE.Vector3();
+    toy.add(look, key); look.userData.wear = 1; body.add(toy); key.position.set(0, h + 14, -4); key.rotation.x = -Math.PI / 2; scene.add(body, circle);
+    let s = 0, wound = 0, t = 0, pace = speed, run = 50, slip = 0, long = 1, close = false, click = 0;
+    const loud = () => Math.max(0.15, 1 - plane.position.distanceTo(body.position) / 700);
+    /** How fast the key is turning: 0 out of reach, else `slow` … 1. */
+    const pull = () => {
+        const p = plane.position, q = body.position, away = Math.hypot(p.x - q.x, p.z - q.z); if (!flying() || away > WIND.r || Math.abs(p.y - q.y) > WIND.high) return 0;
+        return 1 - (1 - WIND.slow) * Math.min(1, Math.max(0, (away - WIND.full) / (WIND.r - WIND.full)));
+    };
+    const puff = n => { for (let i = 0; i < n; i++) emit(PUFF, body.position.x, body.position.y + h * 0.7, body.position.z, { vx: (Math.random() - 0.5) * 30, vy: 18 + Math.random() * 16, vz: (Math.random() - 0.5) * 30, life: 0.9, s0: 4, s1: 15, color: SMOKE, a: 0.45 }); };
+    const go = (v, dt) => { pace += (v - pace) * Math.min(1, 0.12 * dt); s += pace * dt; turnTo(body, along(path, s, body.position), 0.12 * dt); };
+    /** The spring slips: the key flies back, the toy chokes, and what it does then is its own. */
+    const choke = () => { slip = long = 60 + Math.random() * 30; run = 70 + Math.random() * 60 + wound * 90; puff(5); _playSpring('slip', loud()); };
+    turnTo(body, along(path, 0, body.position), 99);
     return {
         step(dt) {
-            t += dt; const want = bolt > 0 ? 1.35 : near(body.position, 230) ? speed * 1.35 : speed;
-            pace += (want - pace) * Math.min(1, 0.06 * dt); bolt -= dt; s += pace * dt; seat(dt); body.position.y += Math.abs(Math.sin(t * 0.25)) * 2;
-            if (pace > speed * 1.2 && Math.random() < 0.3 * dt) emit(PUFF, body.position.x, body.position.y + 4, body.position.z, { vy: 8, life: 0.6, s0: 3, s1: 11, a: 0.35 });
-            ring.at.copy(body.position).y += h + 22; if (!ring.armed && n < need && (rest -= dt) <= 0) ring.arm(); ring.step(dt);
+            t += dt; const turn = pull(), hard = 1 - wound * 0.75; close = turn > 0; look.userData.wear = 1 - wound; // (wares.js: a worn toy lets its parts hang)
+            if (slip > 0) { slip = Math.max(0, slip - dt); const k = 1 - slip / long; fit.move(toy, k, slip ? hard : 0); if (!slip) toy.rotation.set(0, 0, 0); if (Math.random() < 0.12 * dt) puff(1); } else { if ((run -= dt) <= 0) choke(); toy.position.y = Math.abs(Math.sin(t * 0.25)) * 2; toy.rotation.z = Math.sin(t * 0.13) * 0.16 * hard; } // (it limps)
+            go(speed * (slip > 0 ? fit.pace : close ? 0.6 : 1), dt); // it holds still a little for whoever helps
+            key.rotation.z += (close ? 0.1 + 0.2 * turn : slip > long * 0.6 ? -0.7 : -0.03) * dt;
+            if (close) {
+                const was = wound; wound = Math.min(1, wound + turn * dt / 60 / WIND.s);
+                if ((click -= turn * dt) <= 0) { click = 9; _playSpring('wind', wound); }
+                if (Math.floor(was * 4) !== Math.floor(wound * 4)) { heal(5); sparkle(top, GOLD, 12); if (wound === 1) { _playSpring('ready'); toy.rotation.set(0, 0, 0); toy.position.y = 0; slip = 0; } }
+            }
+            top.copy(body.position).y += h + 22; dial.show(top, wound); dial.mesh.quaternion.copy(camera.quaternion).multiply(FACE);
+            circle.position.copy(body.position).y += 3; circle.material.color.setHex(close ? 0x5dff7a : 0xffc83a); circle.strong(close);
         },
-        done: () => n >= need, goal: () => ring.at, count: () => `${n}/${need}`, note: () => (bolt > 0 ? 'It is running away! Do not follow it, but cut the corner and meet it.' : 'Catch up with it and fly through the key on its back. Each time its spring runs down a little.'), end() { ring.dispose(); },
+        linger(dt) { t += dt; go(speed * 1.5, dt); key.rotation.z -= 0.08 * dt; toy.position.y = Math.abs(Math.sin(t * 0.3)) * 3; }, // as good as new: it runs its rounds for the rest of the mission
+        done: () => wound >= 1, goal: () => top, count: () => `${Math.floor(wound * 100)}%`,
+        note: () => (close ? 'The key is turning! Stay inside the circle: the nearer you are to the toy, the faster it winds up.' : 'The spring of the toy keeps slipping. Fly slowly into the circle round it and stay there: the key then turns by itself, and nothing you have wound is lost.'),
+        end() { dial.dispose(); scene.remove(circle); for (const m of [circle, ...circle.children]) { m.geometry.dispose(); m.material.dispose(); } },
     };
 }
 
@@ -230,4 +258,4 @@ function water({ at, secs = 2.2, r = 88, high = 210 }) {
     };
 }
 
-export const TASKS = { knock, chase, bombs, guard, candles: (stage, tools) => flames({ what: 'candle', ...stage }, true, tools), light: (stage, tools) => flames({ what: 'lantern', ...stage }, false, tools), catch: catching, seek, tidy, water };
+export const TASKS = { knock, wind, bombs, guard, candles: (stage, tools) => flames({ what: 'candle', ...stage }, true, tools), light: (stage, tools) => flames({ what: 'lantern', ...stage }, false, tools), catch: catching, seek, tidy, water };
