@@ -34,6 +34,7 @@ import { state } from '../../state.js';
 import { mount, nearest, phases, shaken } from '../phases.js';
 import { aimPoint, headingToPlayer, makeUnit, ownShot, sees, shoot, turnTo } from '../toys.js';
 import { GARDEN } from './gardenMap.js';
+import { shine } from './gardenLight.js';
 import * as M from './gardenModels.js';
 import { TAU, V, burst, clamp01, ease, near, pick, rnd } from './spaceKit.js';
 
@@ -45,7 +46,7 @@ export function createGarden(scene) {
     const add = (m, at, ry = 0) => { m.position.copy(at); m.rotation.y = ry; scene.add(m); return m; };
     const bottles = GARDEN.bottles.map((at, i) => { const { glass, water } = M.bottle(i), g = new THREE.Group(); g.add(water, glass); add(g, V([at[0], at[1] + 48, at[2]])); return { g, water, glow: 0, at: V(at) }; });
     const cows = GARDEN.cows.map(([x, z], i) => { const g = new THREE.Group(), { body, head } = M.cow(i); g.add(body, head); add(g, V([x, 2, z]), pick(i + 3) * TAU); return { g, head, at: g.position, home: g.position.clone(), ry: g.rotation.y, state: 'graze', by: null, v: 0, t: i * 2 }; });
-    const gnomes = GARDEN.gnomes.map(([x, z], i) => { const m = add(M.gnome(i), V([x, 10, z]), Math.atan2(-x, 40 - z)); m.userData.noHit = true; return { m, at: m.position, state: 'stands', k: 0, to: null, from: m.position.clone() }; });
+    const gnomes = GARDEN.gnomes.map(([x, z], i) => { const m = add(M.gnome(i, true), V([x, 10, z]), Math.atan2(-x, 40 - z)); m.userData.noHit = true; return { m, at: m.position, state: 'stands', k: 0, to: null, from: m.position.clone() }; });
     const jets = add(M.sprinkler(), V([GARDEN.sprinkler[0], 0, GARDEN.sprinkler[2]])), starAt = V(GARDEN.star), [px, pz, pr, ph] = GARDEN.pool; let t = 0, left = 0, blink = 0, tint = GREEN, homing = false;
     const garden = {
         bottles, cows, gnomes, beams: [], lost: 0, get raining() { return left > 0; },
@@ -60,7 +61,7 @@ export function createGarden(scene) {
         home() { if (homing) return; homing = true; cows.forEach((c, i) => { if (c.state !== 'gone') return; c.state = 'fall'; c.v = 0; c.slow = true; c.g.visible = true; c.at.set(c.home.x, F + 330 + i * 30, c.home.z); }); },
         step(s) {
             t += s;
-            bottles.forEach((o, i) => { o.glow = Math.max(0, o.glow - s * 1.3); o.water.material.emissiveIntensity = 0.12 + 1.1 * o.glow; o.g.rotation.z = Math.sin(t * 0.8 + i) * 0.03 + Math.sin(t * 17) * 0.1 * o.glow; if (o.glow > 0.5) emit(GLOW, o.at.x, o.at.y, o.at.z, { life: 0.1, s0: 40, s1: 54, color: M.TUNES[i][1], glow: 1, a: 0.35 }); });
+            bottles.forEach((o, i) => { o.glow = Math.max(0, o.glow - s * 1.3); o.water.material.emissiveIntensity = 0.12 + 1.1 * o.glow; o.g.rotation.z = Math.sin(t * 0.8 + i) * 0.03 + Math.sin(t * 17) * 0.1 * o.glow; if (o.glow > 0.05) shine(o.at, M.TUNES[i][1], 2.6 * o.glow, 330); if (o.glow > 0.5) emit(GLOW, o.at.x, o.at.y, o.at.z, { life: 0.1, s0: 40, s1: 54, color: M.TUNES[i][1], glow: 1, a: 0.35 }); });
             blink = Math.max(0, blink - s * 1.6); if (blink > 0.05) emit(GLOW, starAt.x, starAt.y, starAt.z, { life: 0.07, s0: 60 + 130 * blink, s1: 60 + 130 * blink, color: tint, glow: 1, a: 0.9 }); else emit(GLOW, starAt.x, starAt.y, starAt.z, { life: 0.07, s0: 34, s1: 34, color: [1, 1, 0.9], glow: 1, a: 0.8 });
             for (const c of cows) graze(c, s);
             for (const o of gnomes) if (o.state === 'rises') { o.k = Math.min(1, o.k + s / 1.3); const to = o.to(); o.m.position.lerpVectors(o.from, to, o.k * o.k); o.m.rotation.x += s * 3; o.m.rotation.z += s * 2; if (o.k >= 1) { o.state = 'gone'; o.m.visible = false; } }

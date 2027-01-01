@@ -4,7 +4,7 @@
  *   herd    they come for the toy cows, in three phases: teacups; teacups under glass, which only the sprinkler lifts; the teapot.
  *           A cow is saved by shooting who lifts it. Each that is lost becomes one more lamp of the boss
  *   boss    the Mother Saucer: lamps, two gnomes for her beam, the paddling pool, a jam jar
- * gardenLook.js draws the garden, gardenModels.js has what moves in it, gardenPlay.js says how that behaves.
+ * gardenLook.js draws the garden (with gardenYard.js, gardenLight.js, gardenLife.js and gardenPaint.js), gardenModels.js has what moves in it, gardenPlay.js says how that behaves.
  */
 import { playGlass } from '../../audio.js';
 import { tr } from '../../core/i18n.js';
@@ -14,7 +14,7 @@ import { state } from '../../state.js';
 import { banner } from '../hud.js';
 import { trigger } from '../triggers.js';
 import { firefly } from '../crafts/firefly.js';
-import { buildGarden } from './gardenLook.js';
+import { buildGarden, stepGarden } from './gardenLook.js';
 import { GARDEN, NIGHT_GARDEN as map } from './gardenMap.js';
 import { createGarden, spawnMother, spawnSaucers, spawnTeapot } from './gardenPlay.js';
 import { V, asTarget, bossStage, clear, nearest } from './spaceKit.js';
@@ -74,6 +74,6 @@ function herd(stage, { run }) {
 export default {
     map, craft: firefly, build: buildGarden, stages: { call, herd, boss: bossStage(run => { gardenOf(run); }) },
     bosses: { mother: { name: 'THE MOTHER SAUCER', title: 'milk, two sugars, six cows', make: () => spawnMother(current) } },
-    step(dt, s, run) { const garden = gardenOf(run); garden.step(s); if (!state._playerDown) garden.pull(plane.position, s); },
+    step(dt, s, run) { const garden = gardenOf(run); stepGarden(s); garden.step(s); if (!state._playerDown) garden.pull(plane.position, s); },
     downs: (p, r, run) => run.room.garden?.drowns(p, r) ?? false,
 };
