@@ -115,7 +115,7 @@ A toy-sized dogfight under the roof: between the bunk bed, the desk and a gate m
 2. **Knock out the tin soldiers**. The tin soldiers guard Jack-in-the-Box. Find them all over the room and shoot them down.
 3. **Wind up Jack-in-the-Box**. Jack-in-the-Box is locked in, and three padlocks hold the lid. Shoot them off to open the box.
 
-- *Extra task, drawn in some flights:* Win at the shooting gallery · Catch the wind-up mouse · Rescue the parachutists
+- *Extra task, drawn in some flights:* Win at the shooting gallery · Wind up the dizzy mouse · Rescue the parachutists
 - *May take the place of a stage:* Finish the castle gate · Silence the cymbal monkey
 
 ### Farm sandbox
@@ -143,7 +143,7 @@ A race between slide, tyres and swings, until spilt jam brings trouble.
 3. **Swat the wasps**. The wasps have smelt the jam and are flying in. Shoot them all down.
 4. **Beat the wasp queen**. The wasp queen has come for the jam, and her guards protect her. Shoot the guards down first, then the queen.
 
-- *May take the place of a stage:* Catch the runaway pup · Defend the picnic · Tear down the dragon kite
+- *May take the place of a stage:* Cure the pup's hiccups · Defend the picnic · Tear down the dragon kite
 
 ### Gamer's bedroom
 
@@ -155,7 +155,7 @@ You feed the console its cartridges, and the game climbs out of the screen into 
 2. **Shoot down the pixel invaders**. The game has started, and its pixel invaders have come out of the screen. Shoot them all down.
 3. **Beat the robot vacuum**. The noise has woken the robot vacuum, and it attacks you. Shoot at the batteries on its back to switch its shield off.
 
-- *Extra task, drawn in some flights:* Clear away the energy drinks · Stop the remote-controlled car · Catch the reinforcements
+- *Extra task, drawn in some flights:* Clear away the energy drinks · Wind up the racing car · Catch the reinforcements
 - *May take the place of a stage:* Bring down the racing drone
 
 ### Bathroom
@@ -194,7 +194,7 @@ A chain of machines: the fuses bring the power back, the power charges a battery
 4. **Clear the Driller's barricade**. He hides behind two weights and a steel plate. The crane's magnet follows you: fly over each piece to lift it, and then over the blue barrel to drop it in.
 5. **Stop the Driller**. The robot's shell is steel, and shots bounce off. The red battery at its foot is not: shoot it.
 
-- *May take the place of the first stage:* Put the spanners away · Run the tin beetle down · Shoot down the paint tins
+- *May take the place of the first stage:* Put the spanners away · Wind up the tin beetle · Shoot down the paint tins
 
 ### Grandma's kitchen
 
@@ -605,7 +605,7 @@ Wake the shop up neon sign by neon sign, and free three robots who will hold the
 2. **Free the robots**. Three robots are still in their boxes. Shoot the cellophane off, and keep the price guns away from them: you will need their hands.
 3. **Beat Mister Grabski**. The claw machine has been taking children's pocket money since 1987, and nobody has ever won. Shoot the talons off his claw.
 
-- *Extra task, drawn in some flights:* Fly through the hula hoops · Find the missing jigsaw pieces · Catch the runaway test drive
+- *Extra task, drawn in some flights:* Fly through the hula hoops · Find the missing jigsaw pieces · Save the test drive
 
 ### The living-room aquarium
 

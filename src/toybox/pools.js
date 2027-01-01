@@ -28,7 +28,7 @@ export const POOLS = {
     ],
     room: [
         task('cans', 'knock', 45, 'Win at the shooting gallery', 'Somebody has built towers out of tins. Shoot at the bottom row, and the whole tower will fall.', { stacks: stacks([[-200, 74, 560], [100, 218, 530], [350, 150, -40, 2]]) }),
-        task('mouse', 'chase', 30, 'Catch the wind-up mouse', 'The wind-up mouse is running round the room. Catch up with it and fly through the key on its back until it stops.', { what: 'mouse', path: up([[0, 0, -150], [0, 0, 200], [200, 0, 400], [-140, 0, 400], [-170, 0, -150]]) }),
+        task('mouse', 'wind', 25, 'Wind up the dizzy mouse', 'The spring of the wind-up mouse slips, and it keeps spinning on the spot. Fly close to the mouse and stay there until its key is wound up.', { what: 'mouse', path: up([[0, 0, -150], [0, 0, 200], [200, 0, 400], [-140, 0, 400], [-170, 0, -150]]) }),
         task('jumpers', 'catch', 35, 'Rescue the parachutists', 'Toy parachutists are jumping off the lamp, and the floor is lava. Fly into them before they land.', { what: 'jumper', at: up([[150, 560, -200], [-150, 560, -90], [200, 560, 350], [-100, 560, 220]]) }),
     ],
     sandbox: [
@@ -38,7 +38,7 @@ export const POOLS = {
     ],
     gamer: [
         task('drinks', 'knock', 45, 'Clear away the energy drinks', 'Empty energy drink cans hide the console. Shoot them all down, starting with the bottom row.', { stacks: stacks([[366, 120, 350, 2], [-90, 297, 635], [200, 0, -230]]) }),
-        task('racer', 'chase', 30, 'Stop the remote-controlled car', 'Somebody sat down on the remote control, and the car races round the room. Catch up with it and fly through the key on its back.', { what: 'car', speed: 0.5, path: up([[-320, 0, -290], [0, 0, -285], [-20, 0, -115], [-180, 0, 0], [-180, 0, 275], [-312, 0, 300], [-335, 0, 0]]) }),
+        task('racer', 'wind', 25, 'Wind up the racing car', 'Somebody trod on the racing car. Now its spring slips, and it bucks and rolls backwards. Fly close to the car and stay there until its key is wound up.', { what: 'car', speed: 0.45, path: up([[-320, 0, -290], [0, 0, -285], [-20, 0, -115], [-180, 0, 0], [-180, 0, 275], [-312, 0, 300], [-335, 0, 0]]) }),
         task('supplies', 'catch', 45, 'Catch the reinforcements', 'Parachutists are jumping out of the game poster. Fly into each of them before he touches the floor.', { what: 'jumper', at: up([[-230, 640, 420], [190, 640, -280], [-160, 640, -160], [250, 640, 420]]) }),
     ],
     bathroom: [
@@ -53,7 +53,7 @@ export const POOLS = {
     ],
     workshop: [
         task('spanners', 'tidy', 60, 'Put the spanners away', 'Grandpa\'s spanners lie all over the workshop. Pick them up one by one and take each to the top of the toolbox.', { thing: 'spanner', what: 'spanner', where: 'toolbox', items: up([[-60, 266, 40], [-560, 186, 330], [560, 196, -480]]), to: { at: up([[600, 505, -160]])[0], r: 46, slots: up([[668, 464, -200], [668, 464, -160], [668, 464, -120]]) } }),
-        task('beetle', 'chase', 30, 'Run the tin beetle down', 'The tin beetle has been running since grandpa wound it up in 1962. Catch up with it and fly through the key on its back until it stops.', { what: 'beetle', path: up([[-500, 0, -340], [500, 0, -340], [540, 0, 330], [-460, 0, 390]]) }),
+        task('beetle', 'wind', 25, 'Wind up the tin beetle', 'Grandpa last wound the tin beetle up in 1962. Its spring is nearly spent, and it rocks and gets stuck. Fly close to the beetle and stay there until its key is wound up.', { what: 'beetle', path: up([[-500, 0, -340], [500, 0, -340], [540, 0, 330], [-460, 0, 390]]) }),
         task('paint', 'knock', 45, 'Shoot down the paint tins', 'Tins of paint stand in the way on the workbench. Shoot them all down, starting with the bottom row.', { what: 'tin', stacks: stacks([[-340, 250, 530], [226, 250, 520, 2], [-200, 144, -460]]) }),
     ],
     kitchen: [
@@ -89,7 +89,7 @@ export const POOLS = {
     toyshop: [
         task('hoops', 'rings', 40, 'Fly through the hula hoops', 'Hula hoops hang under the ceiling of the shop. Fly through all of them in order: the next one always glows.', { gone: 'Fly through the hula hoops one after the other. The next one glows.', r: 48, at: up([[-140, 300, -150], [-140, 340, 120], [-520, 300, 200], [-520, 330, -200], [-130, 300, -380], [280, 330, -300], [290, 300, 60], [290, 330, 280]]) }),
         task('jigsaw', 'seek', 40, 'Find the missing jigsaw pieces', 'The jigsaw is three pieces short. Look for them all over the shop: "warmer" means that you are getting nearer.', { what: 'jigsaw', at: up([[-335, 172, 20], [95, 172, 0], [-420, 112, 435], [-70, 76, -420], [560, 2, -250], [-160, 2, 180], [-540, 2, 60]]) }),
-        task('car', 'chase', 30, 'Catch the runaway test drive', 'Somebody wound up a toy car and went home. Catch up with it and fly through the key on its back until it stops.', { what: 'car', path: up([[-120, 0, -300], [-120, 0, 300], [290, 0, 300], [290, 0, -330]]) }),
+        task('car', 'wind', 25, 'Save the test drive', 'A toy car has broken down on its test drive: it bucks and rolls backwards. Fly close to the car and stay there until its key is wound up.', { what: 'car', path: up([[-120, 0, -300], [-120, 0, 300], [290, 0, 300], [290, 0, -330]]) }),
     ],
 };
 
@@ -102,7 +102,7 @@ export const ALT = {
     kitchen: { toaster: { id: 'toaster', kind: 'boss', points: 40, target: 105, step: 'Pull the plug on the Toaster', why: 'The Toaster has come alive and attacks you. Shoot off the levers on its sides first.', boss: { kind: 'toaster', wait: { at: up([[-510, 287, -430]])[0], ry: Math.PI / 2, r: 60, h: 125, to: up([[0, 250, -110]])[0], turn: 0, hop: 130 } } } },
     classroom: { stapler: { id: 'stapler', kind: 'boss', points: 55, target: 115, step: 'Jam the Stapler', why: 'The Stapler has woken up. Shoot into its mouth when it opens. The faster you were in the race, the fewer staples it has.', boss: { kind: 'stapler', wait: { at: up([[300, 0, -235]])[0], r: 50, h: 100 } } } },
     playground: {
-        pup: { id: 'pup', kind: 'chase', points: 20, target: 35, step: 'Catch the runaway pup', why: 'The pup has run off with the string of the balloons. Catch up with it and fly through the key on its back until it stops.', what: 'pup', path: up([[-260, 0, -230], [80, 0, -230], [120, 0, 80], [140, 0, 520], [-260, 0, 520]]) },
+        pup: { id: 'pup', kind: 'wind', points: 20, target: 30, step: 'Cure the pup\'s hiccups', why: 'The wind-up pup has the hiccups: its spring slips, and it hops on the spot. Fly close to the pup and stay there until its key is wound up.', what: 'pup', path: up([[-260, 0, -230], [80, 0, -230], [120, 0, 80], [140, 0, 520], [-260, 0, 520]]) },
         picnic: { id: 'picnic', kind: 'guard', points: 25, target: 60, step: 'Defend the picnic', why: 'Ants have smelt the jam and are marching on the cake. Shoot them before they get to it, the nearest first.', what: 'ant', name: 'Ant', prize: 'cake', at: up([[90, 0, -60]])[0], from: up([[-290, 0, -160], [150, 0, 200], [-180, 0, 180], [440, 0, -40]]), waves: [2, 3, 3] },
         kite: { id: 'kite', needs: 'wasps', kind: 'boss', points: 35, target: 85, step: 'Tear down the dragon kite', why: 'The wind has carried the dragon kite up. Shoot the bows off its tail to weaken it.', boss: { kind: 'kite', at: up([[0, 270, 40]])[0], knot: up([[-40, 300, 330]])[0] } },
     },

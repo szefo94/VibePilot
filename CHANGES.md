@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Toybox: broken wind-up toys are wound up by staying close
+- **No more passes through the key.** The mouse in the attic bedroom, the racing car in the gamer's bedroom, the tin beetle in the workshop, the car in the toy shop and the pup on the playground are now broken, and you mend them: fly into the dashed circle round the toy and stay there, and its key turns by itself. The nearer you are, the faster it goes, and nothing you have wound is lost when you fly out.
+- **You see and hear what is wrong:** the spring slips with a twang and a puff of smoke. The mouse spins on the spot, the cars buck and roll backwards, the beetle rocks, the pup hiccups. The more a toy is wound, the milder its fits. A blue ring over it fills up, the circle turns green while the key turns, and the ratchet clicks higher and higher.
+- **A mended toy runs its rounds** for the rest of the mission.
+- **Target times:** 25 seconds instead of 30, for the pup 30 instead of 35.
+- **Code:** `wind` in `src/toybox/tasks.js` (was `chase`), `_playSpring` in `src/audio.js`.
+
 ### Toybox: the planetarium has new looks
 - **The hall is redone:** rows of velvet seats with oak arms, a carpet with the phases of the Moon and the compass of the sky, walnut panels, a mural of mountains on another world, padded doors and posters. Over the cornice stands the town at dusk, and above it the dome with the Milky Way and the constellations drawn and named; its stars twinkle.
 - **The Sun lights the hall.** Once he burns, the planets, the seats and the professor are lit from him, and each switch of the last task brings up its third of the house lights.
