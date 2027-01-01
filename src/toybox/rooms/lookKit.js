@@ -3,7 +3,7 @@
  * meshes they become.
  *
  *   lists()                      { wood, matt, paint, metal, glass, lamp, flat }: empty lists for parts and flat pictures
- *   piece(L, x, y, z, turn)      the placers of one turned piece in every material: w, m, p, s (metal), g, l and `stick` for pictures
+ *   piece(L, x, y, z, turn)      the placers of one turned piece in every material: w, m, p, s (metal), g, l, c (`cloth`, a list a room may add) and `stick` for pictures
  *   halves(parts, material, size, shadow)   a list as two meshes, the west and the east half of the room, so that the half behind the plane is not drawn
  *   tex(w, h, paint, repeat)     a painted texture whose size follows the graphics level
  *   stuck(list, x, y, z, turn)   a placer for flat pictures on one turned piece: (name, w, h, dx, dy, dz, turn). A picture faces +z before it is turned
@@ -19,7 +19,7 @@ import { bakeGrain } from './grainKit.js';
 const SCALE = { high: 1, medium: 0.72 };
 export const raw = hex => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace);
 export const lists = () => ({ wood: [], matt: [], paint: [], metal: [], glass: [], lamp: [], flat: [] });
-export const piece = (L, x, y, z, turn) => ({ w: inside(L.wood, x, y, z, turn), m: inside(L.matt, x, y, z, turn), p: inside(L.paint, x, y, z, turn), s: inside(L.metal, x, y, z, turn), g: inside(L.glass, x, y, z, turn), l: inside(L.lamp, x, y, z, turn), stick: stuck(L.flat, x, y, z, turn) });
+export const piece = (L, x, y, z, turn) => ({ w: inside(L.wood, x, y, z, turn), m: inside(L.matt, x, y, z, turn), p: inside(L.paint, x, y, z, turn), s: inside(L.metal, x, y, z, turn), g: inside(L.glass, x, y, z, turn), l: inside(L.lamp, x, y, z, turn), c: L.cloth && inside(L.cloth, x, y, z, turn), stick: stuck(L.flat, x, y, z, turn) });
 export const tex = (w, h, paint, repeat) => { const k = SCALE[quality().name] ?? 0.5, t = canvasTexture(Math.round(w * k), Math.round(h * k), c => { c.scale(k, k); paint(c, w, h); }, repeat); t.colorSpace = THREE.NoColorSpace; return t; };
 
 /** The colours as they are named (the renderer writes linear colours out unchanged), and numbers kept as small as they can be: a third less memory. */

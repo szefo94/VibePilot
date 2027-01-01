@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Toybox: the battle on the rug has new looks
+- **The children's room is redone:** oiled boards, a woven rug whose loops show from up close, papered walls over white panelling, a real window with the neighbours' gardens behind it, curtains, a radiator, a door with pegs beside it, and drawings in frames.
+- **The town is built of wooden blocks:** every house has its own colours, roof, windows, sign and door or shop front. The streets have names, crossings and road signs; cars are parked behind the houses.
+- **The wall is made of books with titles,** and the gate is an atlas of the world. The sofa, drum, toy chest, basket and teddy are modelled piece by piece.
+- **The Crusher and the Nutcracker are drawn finer,** and so are the music box (a little roundabout), skittles, dominoes, foam blocks with letters, flags and the remote control. All that can be shot is hit exactly as before.
+- **Nothing to drive round has changed:** the solids, ramps, tasks, bosses and times are the same. Small new things can be driven over.
+- **Shapes and textures follow the graphics level:** the opening view has about 388,000 triangles on high (403,000 before), 162,000 on medium and 74,000 on low (214,000 before).
+- **Code:** `src/toybox/rooms/rugShell.js`, `rugTown.js`, `rugClutter.js`, `rugPaint.js`, `rugLooks.js`; furniture stays in `rugLook.js`, the hit shapes in `rugModels.js`.
+
 ### Toybox: the planetarium has new looks
 - **The hall is redone:** rows of velvet seats with oak arms, a carpet with the phases of the Moon and the compass of the sky, walnut panels, a mural of mountains on another world, padded doors and posters. Over the cornice stands the town at dusk, and above it the dome with the Milky Way and the constellations drawn and named; its stars twinkle.
 - **The Sun lights the hall.** Once he burns, the planets, the seats and the professor are lit from him, and each switch of the last task brings up its third of the house lights.
