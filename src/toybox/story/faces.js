@@ -342,3 +342,13 @@ face('fever', [96, 0.25, 420, 1050], (c, p) => { // giant hot-water-bottle face 
         mouth(c, p, { y: 72, w: 12, dark: '#6a1c18', lip: '#b83c34' });
     });
 }, 0.12);
+face('legate', [148, 0.1, 560, 1250], (c, p) => { // a bottle cap with a chin, under a helmet with a broom for a crest: everything about him has been stamped
+    const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#c98a4a'); g.addColorStop(1, '#5a3420'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 5; i++) oval(c, [8, 90, 20, 80, 96][i], [12, 20, 60, 52, 74][i], 7, 4, ['#d8a03a', '#b8501e', '#e0b04a', '#a8401a', '#d08a2a'][i]);
+    chest(c, '#c8382c', '#a02a20', '#5e1612'); for (let i = 0; i < 4; i++) plate(c, 22 + i * 1.5, 92 + i * 7, 56 - i * 3, 6, 2, i % 2 ? '#c8ccd2' : '#e4e8ec', '#7c848e'); oval(c, 50, 98, 5, 5, '#e8b23c', '#8a5a14');
+    turned(c, p, 0.8, () => {
+        for (let i = -6; i <= 6; i++) line(c, [[50 + i * 2.6, 22], [50 + i * 5.4 + Math.sin(p.t * 1.6 + i) * 0.8, 1 + i * i * 0.34]], i % 2 ? '#d8402e' : '#a82a1e', 4.4);
+        const rim = Array.from({ length: 42 }, (_, i) => { const a = i / 42 * Math.PI * 2, r = i % 2 ? 33 : 30; return [50 + Math.cos(a) * r, 56 + Math.sin(a) * r * 0.98]; }); poly(c, rim, '#9aa4b0'); oval(c, 50, 56, 27, 26.5, grad(c, 26, 30, 74, 82, '#f0dcc0', '#dcbc94', '#a88058'));
+        blob(c, [[22, 50], [24, 30], [50, 17], [76, 30], [78, 50], [68, 41], [50, 38], [32, 41]], grad(c, 22, 18, 78, 50, '#f2d27a', '#d09a34', '#8a5c1a')); for (const s of SIDES) blob(c, [[50 + s * 28, 46], [50 + s * 29, 70], [50 + s * 21, 78], [50 + s * 19, 64], [50 + s * 22, 48]], '#c08c30'); shine(c, [[34, 30], [46, 23], [49, 27], [38, 34]], 0.5);
+        eyes(c, p, { x: 11, y: 54, r: 5, iris: '#3a4a5a', brow: '#6a4020', thick: 3.2 }); curve(c, [50, 55], [45, 64], [51, 65], '#a87a50', 1.6); mouth(c, p, { y: 74, w: 10, dark: '#5a1c18', lip: '#9a5040' });
+    });
+}, 0.1);

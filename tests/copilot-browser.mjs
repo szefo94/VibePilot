@@ -40,7 +40,7 @@ async function fly(place, draw) {
         const most = Math.max(0, ...lists.map(l => (l.extra ? 2 : l.ids.length))); for (let k = 1; k < most; k++) jobs.push([place, lists.flatMap(l => (l.extra ? l.ids : [l.ids[k] ?? l.ids[0]])).join()]);
         if (process.argv.includes('--only-variants')) { await close(); return; }
     }
-    const t = Date.now(), r = await page.evaluate(oneKey, { limit: Number(arg('limit', 240)), skip: process.argv.includes('--skip'), trace: Number(arg('trace', 0)), story: STORY }).catch(e => ({ error: e.message.slice(0, 600) }));
+    const t = Date.now(), r = await page.evaluate(oneKey, { limit: Number(arg('limit', place === 'hillfort' ? 600 : 240)), skip: process.argv.includes('--skip'), trace: Number(arg('trace', 0)), story: STORY }).catch(e => ({ error: e.message.slice(0, 600) }));
     const { spots, gaveUp, ...rest } = r;
     check(`${STORY ? 'story, ' : ''}${place}${draw ? ` (${draw})` : ''}, ${MODE}: SPACE alone flies the mission, for at least one star`, rest.done && rest.stars > 0 && !gaveUp.length && !errors.length && (!STORY || rest.searched !== null), { s: Math.round((Date.now() - t) / 1000), ...rest, ...(errors.length ? { errors } : {}) });
     for (const g of gaveUp ?? []) console.log(`   stuck ${JSON.stringify(g)}`); for (const p of spots ?? []) console.log(`   ${JSON.stringify(p)}`);

@@ -15,32 +15,45 @@ import { GLOW, PUFF, RING, emit } from '../../effects/particles.js';
 import { tube } from '../../world/roomKit.js';
 import { bake, kitMaterial, part } from '../../core/meshkit.js';
 import { dimSky } from '../../world/sky.js';
+import { SKY_GLSL, fewer } from '../beyond.js';
 import { CAMPS, RIFTS, footing } from './raidMap.js';
 import { TAU, burst, clamp01, ease, near, rnd } from './spaceKit.js';
 
 const F = groundLevel, EMBER = [1, 0.5, 0.2], VIOLET = [0.62, 0.3, 0.95], DUST = [0.5, 0.42, 0.55];
 let hole = null, frayed = null;
-/** The hole itself: ragged where it has been eaten, dark inside, and something glows a long way in. */
+/**
+ * The hole itself, a window into another dimension (toybox/beyond.js): behind the evening there is more cloth, sheet behind sheet, each eaten
+ * through and each turning its own way, and far behind the last of them stars, mist and something that glows. All of it lies behind the disc
+ * and is found along the way one looks, so flying past shifts the sheets against one another.
+ */
 const inside = () => new THREE.ShaderMaterial({
-    uniforms: { uK: { value: 0 }, uT: { value: 0 }, uBig: { value: 0 } }, transparent: true, side: THREE.DoubleSide, depthWrite: false,
-    vertexShader: /* glsl */'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    uniforms: { uK: { value: 0 }, uT: { value: 0 } }, defines: { SHEETS: fewer() ? 2 : 4 }, transparent: true, side: THREE.DoubleSide, depthWrite: false,
+    vertexShader: /* glsl */'varying vec2 vP; varying vec3 vTo; void main() { vP = position.xy; vTo = position - (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */`
-        uniform float uK, uT, uBig; varying vec2 vP;
-        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+        uniform float uK, uT; varying vec2 vP; varying vec3 vTo;
+        ${SKY_GLSL}
+        float noise(vec2 p) { return beyondNoise(vec3(p + 50.0, 0.5)); }
+        float ragged(vec2 p, float seed) { vec2 d = p / max(length(p), 1e-4); return 0.13 * noise(d * 3.0 + 5.0 + seed) + 0.14 * noise(d * 9.0 + uT * 0.2 + seed); }
         void main() {
-            float r = length(vP), a = atan(vP.y, vP.x);
-            vec2 round = vec2(cos(a), sin(a));
-            float edge = uK * (0.8 + 0.13 * noise(round * 3.0 + 5.0) + 0.09 * noise(round * 9.0 + uT * 0.2) + 0.05 * noise(round * 23.0));
-            float in0 = edge - r;
+            float r = length(vP), a = atan(vP.y, vP.x), in0 = uK * (0.8 + ragged(vP, 0.0)) - r;
             if (in0 < -0.09) discard;
-            float turn = a + 2.6 * log(r + 0.08) - uT * 0.9;
-            float arms = noise(vec2(cos(turn * 2.0), sin(turn * 2.0)) * 1.7 + r * 4.0 - uT * 0.35);
-            vec3 deep = mix(vec3(0.02, 0.0, 0.05), vec3(0.34, 0.08, 0.5), smoothstep(0.35, 0.85, arms) * smoothstep(0.0, 0.75, r));
-            deep += vec3(1.0, 0.42, 0.12) * pow(smoothstep(0.55, 0.95, arms), 2.0) * 0.9 * r;
-            deep += vec3(1.0, 0.5, 0.2) * 0.55 * exp(-r * r * 26.0) * (0.7 + 0.3 * sin(uT * 5.0));
-            float rim = exp(-abs(in0) * 26.0);
-            vec3 col = deep + mix(vec3(1.0, 0.5, 0.18), vec3(0.75, 0.35, 1.0), 0.5 + 0.5 * sin(a * 3.0 + uT)) * rim * 1.5;
+            vec2 slope = vTo.xy / max(abs(vTo.z), 0.35 * length(vTo)); // how far to the side one unit further in
+            vec3 col = vec3(0.0); float left = 1.0;
+            for (int i = 1; i <= SHEETS; i++) {
+                float n = float(i), turn = uT * (mod(n, 2.0) < 0.5 ? 0.05 : -0.07) + n * 1.9, c = cos(turn), s = sin(turn);
+                vec2 p = vP + slope * n * 0.17, q = mat2(c, s, -s, c) * p;
+                float in1 = uK * (0.80 - 0.10 * n + ragged(q, n * 7.0)) - length(q), dim = exp(-0.38 * n);
+                vec3 cloth = mix(vec3(0.20, 0.10, 0.26), vec3(0.44, 0.20, 0.42), noise(q * 5.0 + n * 9.0)) * dim * (0.55 + 0.45 * smoothstep(-0.30, 0.0, in1));
+                cloth += mix(vec3(1.0, 0.46, 0.14), vec3(0.72, 0.30, 1.0), 0.25 * n) * exp(in1 * 34.0) * dim * 1.2; // its edge still smoulders
+                float here = smoothstep(0.012, -0.012, in1); col += left * here * cloth; left *= 1.0 - here;
+            }
+            vec2 deep = vP + slope * 1.1, deeper = vP + slope * 2.3;
+            float swirl = 1.2 * log(length(deep) + 0.15) - uT * 0.12, c = cos(swirl), s = sin(swirl), mist = noise(mat2(c, s, -s, c) * deep * 3.2 + 9.0);
+            vec3 sky = mix(vec3(0.015, 0.0, 0.04), vec3(0.36, 0.09, 0.46), smoothstep(0.35, 0.9, mist)) + vec3(1.0, 0.42, 0.14) * pow(smoothstep(0.5, 1.0, mist), 2.0) * 0.8;
+            sky += vec3(1.0, 0.86, 0.72) * beyondStars(vec3(deep * 9.0 + 60.0, 3.0 + uT * 0.05), 0.13, uT).x * 3.0 + vec3(0.82, 0.72, 1.0) * beyondStars(vec3(deeper * 17.0 + 90.0, 8.0 + uT * 0.03), 0.18, uT).x * 2.4;
+            sky += vec3(1.0, 0.5, 0.2) * 0.6 * exp(-dot(deeper, deeper) * 16.0) * (0.75 + 0.25 * sin(uT * 2.3));
+            col += left * sky;
+            col += mix(vec3(1.0, 0.5, 0.18), vec3(0.75, 0.35, 1.0), 0.5 + 0.5 * sin(a * 3.0 + uT)) * exp(-abs(in0) * 26.0) * 1.5;
             gl_FragColor = vec4(col, in0 > 0.0 ? 1.0 : (1.0 + in0 / 0.09) * 0.8);
         }`,
 });

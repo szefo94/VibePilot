@@ -173,7 +173,7 @@ function renderBossMode(e) {
     const box = $('.boss-mode'), can = !e.place || canBeHard(e.place.id), why = held(), hard = savedSetting('bossMode') === 'hard';
     box.hidden = !(e.place || e.id === 'tale' || e.id === 'plot'); if (box.hidden) return;
     for (const b of box.querySelectorAll('button')) { const its = b.dataset.value === 'hard'; b.disabled = its && !can; b.setAttribute('aria-pressed', String(its === (hard && can && !why))); }
-    box.querySelector('.boss-mode-note').textContent = tr(!can ? 'No hardmode here: nobody shoots on this mission.' : hard && why ? HELD[why] : hard ? 'Bosses announce every blow. Dodge on the flash, crack the guard with quick shots, break it with a heavy hit, then strike.' : 'Easier fights, without the duel.');
+    box.querySelector('.boss-mode-note').textContent = tr(!can ? 'No hardmode here: there is no duel on this mission.' : hard && why ? HELD[why] : hard ? 'Bosses announce every blow. Dodge on the flash, crack the guard with quick shots, break it with a heavy hit, then strike.' : 'Easier fights, without the duel.');
 }
 /** Where to begin, in a place with bases: each with the stars earned from there. */
 function renderBases(place) {

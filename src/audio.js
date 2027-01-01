@@ -351,6 +351,29 @@ const CLINIC_SFX = {
 };
 export function _playClinic(kind, hz) { counted(`clinic.${kind}`); play(t => CLINIC_SFX[kind](t, fxRange(0.95, 1.05), hz)); }
 
+/** The chestnut fort (player/vehicles/ballista.js, toybox/rooms/hillfort*.js): a wooden bow, slings, wasps, tin that rattles, and a carnyx. */
+const HILLFORT_SFX = {
+    bolt: (t, k) => { burst(t, 'bandpass', 1500 * k, 420, 1.4, 0.24, 0.07); sweep(t, 'triangle', 196 * k, 98 * k, 0.1, 0.24, 0.22); return burst(t + 0.02, 'highpass', 2600 * k, 5200, 0.8, 0.07, 0.16); },
+    lob: (t, k) => { sweep(t, 'sine', 160 * k, 420 * k, 0.16, 0.2, 0.22); return burst(t, 'bandpass', 500 * k, 1600 * k, 1.1, 0.16, 0.22); },
+    blaze: (t, k) => { burst(t, 'lowpass', 900 * k, 260, 0.7, 0.32, 0.6); return sweep(t, 'sine', 130 * k, 50, 0.16, 0.24, 0.22); },
+    carnyx: t => { for (const [i, f] of [147, 220, 294].entries()) { sweep(t + i * 0.2, 'sawtooth', f, f * 1.01, 0.3, 0.075, 0.42); sweep(t + i * 0.2, 'square', f * 0.5, f * 0.505, 0.3, 0.035, 0.42); } return sweep(t + 0.6, 'sawtooth', 294, 277, 0.6, 0.085, 0.8); },
+    sling: (t, k) => burst(t, 'bandpass', 1900 * k, 800, 2, 0.07, 0.05),
+    throw: (t, k) => { burst(t, 'bandpass', 480 * k, 1500 * k, 1.2, 0.17, 0.18); return sweep(t, 'triangle', 130 * k, 230 * k, 0.1, 0.1, 0.14); },
+    buzz: (t, k) => { let last; for (let i = 0; i < 4; i++) last = sweep(t + i * 0.06, 'sawtooth', (i % 2 ? 205 : 232) * k, (i % 2 ? 228 : 208) * k, 0.06, 0.03, 0.08); return last; },
+    thud: (t, k) => { sweep(t, 'sine', 118 * k, 44, 0.11, 0.3, 0.16); return burst(t, 'lowpass', 900 * k, 240, 0.8, 0.18, 0.1); },
+    clank: (t, k) => { sweep(t, 'triangle', 1310 * k, 1240 * k, 0.05, 0.08, 0.16); return burst(t, 'bandpass', 3000 * k, 1600, 4, 0.12, 0.05); },
+    fall: (t, k) => { let last; for (let i = 0; i < 4; i++) last = sweep(t + i * 0.045, 'triangle', (1560 - i * 190) * k, (1480 - i * 190) * k, 0.04, 0.085 - i * 0.014, 0.12); return last; },
+    snap: (t, k) => { burst(t, 'highpass', 2400 * k, 1400, 1, 0.26, 0.05); return sweep(t + 0.03, 'triangle', 340 * k, 120 * k, 0.12, 0.16, 0.2); },
+    creak: (t, k) => { let last; for (let i = 0; i < 5; i++) last = sweep(t + i * 0.07, 'sawtooth', (92 + i * 9) * k, (104 + i * 10) * k, 0.05, 0.04, 0.07); return last; },
+    build: (t, k) => { let last; for (let i = 0; i < 3; i++) { burst(t + i * 0.12, 'bandpass', (880 + i * 130) * k, 420, 2.4, 0.26, 0.05); last = sweep(t + i * 0.12, 'triangle', (230 + i * 60) * k, (190 + i * 55) * k, 0.05, 0.16, 0.1); } return last; },
+    coins: (t, k) => { let last; for (let i = 0; i < 4; i++) last = burst(t + i * 0.05, 'bandpass', (1100 + i * 140) * k, 700, 5, 0.22, 0.04); return last; },
+    forge: (t, k) => { let last; for (let i = 0; i < 3; i++) { sweep(t + i * 0.2, 'triangle', 1760 * k, 1720 * k, 0.06, 0.13, 0.4); last = burst(t + i * 0.2, 'bandpass', 2900 * k, 1300, 3, 0.2, 0.06); } return last; },
+    march: t => { let last; for (let i = 0; i < 4; i++) { sweep(t + i * 0.19, 'sine', i % 2 ? 92 : 110, 52, 0.09, 0.26, 0.14); last = burst(t + i * 0.19, 'bandpass', 1500, 800, 2, 0.07, 0.05); } return last; },
+    alarm: t => { let last; for (let i = 0; i < 3; i++) last = sweep(t + i * 0.17, 'square', i % 2 ? 311 : 262, i % 2 ? 300 : 254, 0.13, 0.07, 0.17); return last; },
+    crash: (t, k) => { sweep(t, 'sine', 110 * k, 40, 0.2, 0.36, 0.28); burst(t, 'lowpass', 1500 * k, 260, 0.7, 0.36, 0.45); let last; for (let i = 0; i < 5; i++) last = sweep(t + 0.05 + i * 0.07, 'triangle', (1180 - i * 150) * k, (1120 - i * 150) * k, 0.05, 0.1, 0.2); return last; },
+};
+export function _playHillfort(kind) { counted(`hillfort.${kind}`); play(t => HILLFORT_SFX[kind](t, fxRange(0.94, 1.06))); }
+
 /** The scrapyard (player/vehicles/crane.js, toybox/rooms/scrap*.js): a magnet, what sticks to it, a press, and a heap of odd parts that walks. */
 const SCRAP = {
     on: (t, k) => { sweep(t, 'square', 110 * k, 220 * k, 0.12, 0.07, 0.16); return burst(t, 'bandpass', 2600 * k, 900, 3, 0.2, 0.05); },

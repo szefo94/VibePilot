@@ -158,6 +158,14 @@ const tests = {
         await t.page.evaluate(() => { V.rig.water = 1; }); const [x, y] = await t.middle('.tc-gun'); await t.down(2, x, y); await t.frames(60); await t.allUp(); const left = await t.page.evaluate(() => V.rig.water); check('firetruck: the big button pours for as long as it is held', left < 0.97 && left > 0.5, left);
         const [hx, hy] = await t.middle('[data-tap="missile"]'); await t.down(3, hx, hy); await t.frames(3); await t.allUp(); const up = await t.page.evaluate(() => V.rig.up); check('firetruck: the small one raises the ladder', up === true, up);
     },
+    async ballista() { // drive on the left, a drag on the right turns the bow; BOLT, TAR and CARNYX on the right
+        const t = await open('toybox=hillfort&seed=5'); await tidy(t, 'ballista'); await t.page.evaluate(async () => { window.V = { ...V, ...await import('/src/player/vehicles/ballista.js') }; });
+        await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); await t.frames(50); const go = await t.page.evaluate(() => V.rig.t.v); check('ballista: the left stick up drives ahead', go > 0.6, go); await t.allUp();
+        const [x, y] = await t.middle('.tc-gun'); await t.page.evaluate(() => { window.shots = window.pots = window.horns = 0; V.rig.onBolt = () => { window.shots++; }; V.rig.onPot = () => { window.pots++; }; V.rig.onHorn = () => { window.horns++; }; }); const was = await t.page.evaluate(() => V.rig.cab); await t.down(2, x, y); await t.frames(6); const shot = await t.page.evaluate(() => window.shots); check('ballista: the big button shoots', shot >= 1, shot);
+        await t.move(2, x - 60, y); await t.frames(6); await t.allUp(); const cab = await t.page.evaluate(() => V.rig.cab); check('ballista: a drag from the held button turns the bow', Math.abs(cab - was) > 0.1, [was, cab]);
+        for (const [what, count] of [['missile', 'pots'], ['flare', 'horns']]) { const [px, py] = await t.middle(`[data-tap="${what}"]`); await t.down(3, px, py); await t.frames(4); await t.allUp(); const n = await t.page.evaluate(k => window[k], count); check(`ballista: the ${what} button works`, n === 1, n); }
+        await t.close();
+    },
     async ambulance() { // drive on the left; CARE, PULSE and SIREN on the right
         const t = await open('toybox=clinic&seed=5'); await tidy(t, 'ambulance'); await t.page.evaluate(async () => { window.V = { ...V, ...await import('/src/player/vehicles/ambulance.js') }; });
         await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); await t.frames(50); const go = await t.page.evaluate(() => V.rig.t.v); check('ambulance: the left stick up drives ahead', go > 0.6, go); await t.allUp();

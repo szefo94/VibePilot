@@ -22,6 +22,7 @@
  *                  plough       the same, and the drag sets the blade
  *                  excavator    the same, and the drag moves the bucket
  *                  firetruck    the same, and the drag moves the water
+ *                  ballista     the same, and the drag turns the bow; let alone it aims itself
  *                  crane        the same, and the drag turns the boom and winds the rope
  *                  roller       the same without the drag: the big button strews flour, the small one puts his full weight on
  *                  squad        the same, and the drag moves the ring the catapult throws at

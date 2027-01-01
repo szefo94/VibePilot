@@ -132,7 +132,7 @@ const HP = 600, LURED = 420, SPOTTED = 230, STUN_LAMP = 9, STUN_SPOT = 5, REACH 
 export function spawnBat(room) {
     const group = new THREE.Group(), wings = [1, -1].map(s => { const w = new THREE.Group(), ribs = M.batRibs(), silk = M.batSilk(); w.add(ribs, silk); w.scale.x = s; w.position.set(0, 4, 0); w.rotation.order = 'YXZ'; group.add(w); return { w, silk, s }; });
     group.add(M.batBody(), M.batEyes()); group.rotation.order = 'YXZ'; group.position.copy(V(ATTIC.stand)).setY(F + 150); shapeOf(group); dress(group);
-    let t = 0, stun = 0, immune = 0, wait = 200, shy = 0, shyIn = 9, rise = 0, burn = 0, latest = null, lampS = 0, orbit = 0, glanceAt = 0;
+    let t = 0, stun = 0, immune = 0, wait = 200, shy = 0, shyIn = 9, rise = 0, burn = 0, latest = null, lampS = 0, orbit = 0, glanceAt = 0, pale = 0;
     const vel = new THREE.Vector3(), to = new THREE.Vector3(), S = solidWorld()?.solids;
     const cords = room.lamps.map((lamp, i) => trigger({ at: lamp.cord, r: 38, by: 'fly', label: 'lamp', onSet() { lamp.light(); latest = lamp; lampS = BURN_S; for (const c of cords) c.rest(); } })), left = () => room.lamps.filter(l => !l.broken).length;
     const knot = trigger({ at: V(ATTIC.knot), r: 48, by: 'shot', label: 'cloth', onSet() { room.bare(); } }), latch = trigger({ at: V(ATTIC.latch), r: 46, by: 'both', label: 'skylight', onSet() { room.open(); } });
@@ -158,6 +158,7 @@ export function spawnBat(room) {
             const sec = dt / TARGET_FPS, i = fight.index; t += sec; rise = Math.min(1, rise + sec * 0.7); immune -= sec;
             const p = plane.position, was = stun; stun = Math.max(0, stun - sec);
             const spread = stun > 0 ? 0.12 + 0.1 * Math.sin(t * 34) : 0.15 + 0.6 * Math.sin(t * (7 + 3 * vel.length())); for (const { w, s } of wings) { w.rotation.z = s * spread; w.scale.set(s * (0.25 + 0.75 * rise), 1, 1); }
+            pale = near(pale, stun > 0 || room.dawn > 0.5 ? 1 : 0, sec * 2.5); for (const { silk: { night } } of wings) { night.t.value = t; night.pale.value = pale; } // light drives the night out of his wings
             if (stun > 0) { // held by the light: he hangs there, shaking
                 group.position.y += Math.sin(t * 40) * 0.25 * dt; group.rotation.x = Math.sin(t * 31) * 0.09; if (Math.random() < sec * 9) sparkle(_v.copy(group.position).setY(group.position.y + 40), WARM, 2);
                 return;

@@ -4,7 +4,7 @@ export const HARDMODE = {
     'Boss fights': 'Walki z bossami', 'Hardmode': 'Hardmode',
     'Easier fights, without the duel.': 'Łatwiejsze walki, które po prostu da się przejść.',
     'Bosses announce every blow. Dodge on the flash, crack the guard with quick shots, break it with a heavy hit, then strike.': 'Bossowie zapowiadają każdy cios. Zrób unik, gdy błyśnie, nadkrusz gardę szybkimi strzałami, przełam ją mocnym trafieniem i wtedy atakuj.',
-    'No hardmode here: nobody shoots on this mission.': 'Tu nie ma Hardmode: w tej misji nikt nie strzela.',
+    'No hardmode here: there is no duel on this mission.': 'Tu nie ma Hardmode: w tej misji nie ma pojedynku.',
     'Hardmode is off while the game is set for kids.': 'Hardmode jest wyłączony, gdy gra jest ustawiona dla dzieci.',
     'In hardmode you steer by yourself: switch the co-pilot off first.': 'W Hardmode sterujesz bez pomocy: najpierw wyłącz drugiego pilota.',
     // Called out in mid-fight: short, and without a gender, for not every boss is a he

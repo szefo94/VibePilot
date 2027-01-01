@@ -11,6 +11,7 @@
  */
 import { bake, kitMaterial, part, profile } from '../../core/meshkit.js';
 import { canvasTexture, cushion, glows, stream, tube } from '../../world/roomKit.js';
+import { nightUnder } from '../beyond.js';
 import { ball, box, cyl, model, p } from '../models.js';
 import { lit } from './atticLight.js';
 
@@ -131,7 +132,9 @@ export const mothWing = i => smooth(`moth.wing.${i}`, () => {
 const RIBS = [[0.45, 118], [1.0, 142], [1.55, 136], [2.1, 112], [2.65, 82]]; // angle from ahead, length
 const ribAt = (a, len, t) => [Math.sin(a) * len * t, 8 + 26 * Math.sin(Math.min(1, t * 1.05) * Math.PI) - 10 * t, Math.cos(a) * len * t - 4];
 export const batRibs = () => smooth('bat.ribs', () => RIBS.flatMap(([a, len]) => [p(tube([0, 0.25, 0.5, 0.75, 1].map(t => ribAt(a, len, t)), 2.1, 14), 0xc3ccd6), p(ball(4, 8), BRASS, ...ribAt(a, len, 1)), p(tube([[0, 2, 0], ribAt(a, len, 0.5).map((v, k) => (k === 1 ? v - 2 : v))], 1.4, 2, 5), 0x8d98a4)]), { metalness: 0.45, roughness: 0.3 });
-export const batSilk = () => smooth('bat.silk', () => RIBS.slice(1).map(([a1, l1], i) => { const [a0, l0] = RIBS[i]; return skin(8, 9, (u, v) => { const k = Math.sin(u * Math.PI), a = a0 + (a1 - a0) * u, [x, y, z] = ribAt(a, (l0 + (l1 - l0) * u) * (1 - 0.17 * k * v), v); return [x, y + 1 - 5 * k * v, z]; }, i % 2 ? 0x5c2f86 : 0x2e2348, (u, v) => (v > 0.88 ? 1.9 : 0.8 + 0.35 * v)); }), CLOTH, () => RIBS.slice(1).flatMap(([a1, l1], i) => { // drawn: brocade with a gold hem, sewn to the ribs, patched once
+/** Brocade above, and below it a night sky of his own (toybox/beyond.js) → the mesh; `night` is that sky. */
+export function batSilk() { const mesh = silk(); mesh.night = nightUnder(mesh.material); return mesh; }
+const silk = () => smooth('bat.silk', () => RIBS.slice(1).map(([a1, l1], i) => { const [a0, l0] = RIBS[i]; return skin(8, 9, (u, v) => { const k = Math.sin(u * Math.PI), a = a0 + (a1 - a0) * u, [x, y, z] = ribAt(a, (l0 + (l1 - l0) * u) * (1 - 0.17 * k * v), v); return [x, y + 1 - 5 * k * v, z]; }, i % 2 ? 0x5c2f86 : 0x2e2348, (u, v) => (v > 0.88 ? 1.9 : 0.8 + 0.35 * v)); }), CLOTH, () => RIBS.slice(1).flatMap(([a1, l1], i) => { // drawn: brocade with a gold hem, sewn to the ribs, patched once
     const [a0, l0] = RIBS[i], base = new THREE.Color(i % 2 ? 0x4c2468 : 0x241b3c), light = new THREE.Color(i % 2 ? 0x7a45a0 : 0x43336c), gold = new THREE.Color(0xa87c30), c = new THREE.Color(), nu = 18, nv = 24, pos = [], col = [], index = [];
     for (let j = 0; j <= nv; j++) for (let k = 0; k <= nu; k++) {
         const u = k / nu, v = j / nv, q = Math.sin(u * Math.PI), [x, y, z] = ribAt(a0 + (a1 - a0) * u, (l0 + (l1 - l0) * u) * (1 - 0.17 * q * v), v); pos.push(x, y + 1 - 5 * q * v + 0.7 * Math.sin(u * 19) * v, z);

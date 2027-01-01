@@ -25,6 +25,7 @@ import { markShared } from '../core/utils.js';
 import { bandParts, buildFighter, fighterGeos, fighterMaterial, FIN, noseSide } from '../entities/fighterModel.js';
 import { craft } from './craft.js';
 import { _planeMaterials, corePlaneComponents, plane } from './plane.js';
+import { skyPaint } from './skyPaint.js';
 import { setTrailColor, wingTrailL, wingTrailR } from './wingTrails.js';
 
 const findItem = (kind, id) => COSMETICS[kind].find(i => i.id === id) ?? COSMETICS[kind][0];
@@ -168,6 +169,7 @@ export function paintMaterial() { return (paintMat ??= markShared(fighterMateria
 /** pilot: { paint, decal } (other fields ignored); band: a team colour, or null for none. */
 export function buildPaintedPlane(pilot, { band = null } = {}) {
     const mat = paintMaterial(), g = buildFighter(paintGeos(pilot?.paint), mat);
+    for (const m of [...g.children]) skyPaint(m, findItem('paint', pilot?.paint));
     const decal = decalMesh(pilot?.decal, mat);
     if (decal) g.add(decal);
     if (band !== null && band !== undefined) g.add(bandMesh(band));
@@ -180,7 +182,7 @@ let ownDecal = null, ownTrail; // the decal mesh on the plane; the trail id last
 export function applyOwnCosmetics() {
     const { cosmetics } = careerView(), decalId = craft.now ? 'none' : cosmetics.decal; // the emblem belongs on the jet's fin
     const geos = paintGeos(cosmetics.paint);
-    corePlaneComponents.forEach((m, i) => { m.geometry = geos[i]; });
+    corePlaneComponents.forEach((m, i) => { m.geometry = geos[i]; skyPaint(m, findItem('paint', cosmetics.paint)); });
     if (ownDecal?.userData.decal !== decalId) {
         if (ownDecal) plane.remove(ownDecal);
         ownDecal = decalMesh(decalId, _planeMaterials[0]); // the plane's material: it blinks with the plane when hit

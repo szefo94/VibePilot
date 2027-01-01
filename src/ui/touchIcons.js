@@ -53,6 +53,9 @@ const ICONS = {
     CARE: '<path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5z"/>',
     PULSE: '<path d="M2 12h4l2.5-6 3.5 12 3-9 2 3h5"/>',
     SIREN: '<path d="M6 17h12v3H6zM8 17v-5a4 4 0 0 1 8 0v5M12 3v3M5 6l2 2M19 6l-2 2M3 12h2M19 12h2"/>',
+    BOLT: '<path d="M3 21 19 5M13.500 4.500 20 4l-.5 6.500M6 15l3 3M4 6c5-3 11 3 14 14"/>',
+    CARNYX: '<path d="M10 22V9c0-4 3-5 6-5h4l2-2M16 4v5l6-1.500V2M7.500 22h5M8.500 13h3M8.500 17h3"/>',
+    TAR: '<path d="M6 12h12l-1.500 8h-9zM4.500 12h15M12 9c-3-2-1.500-4 0-7 1 2.500 3.500 4 1.500 7"/>',
 };
 ICONS.ROCKET = ICONS.MSL;
 
