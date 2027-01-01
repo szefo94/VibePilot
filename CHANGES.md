@@ -21,6 +21,16 @@
 - **Lighter on slower devices:** on low there are about 145,000 triangles in the first view instead of 485,000. Textures take about 15 MB on high, 10 on medium and 6 on low, instead of 3 on all.
 - **Code:** in `src/toybox/rooms/`: `lakeShore.js`, `lakeBed.js`, `lakeWater.js`, `lakePaint.js`, `lakeLife.js`, and `lakeHulls.js` with the old hit shapes; the jetty and the boat stay in `lakeLook.js`.
 
+### Toybox: the deep has new looks
+- **The bottom is redone:** sand in ripples, rock in beds with sponges and starfish on it, corals that fork like lace, kelp that bends in the current. The diving bell has portholes, rivets and verdigris; the swan has feathers and a crown; the doll's house, the clock, the comb and the tub are drawn anew, and small lost things lie about: a teapot, a key, a toy car, letters.
+- **The lamp shows what things are made of:** wool, rubber, tin, wood. What it lights up close keeps its colour instead of turning white, and brass and wet paint glint.
+- **Madame Lantern** has eyelashes, lace and a hood of cloth; **Professor Glove** a bow tie, a moustache and elbow patches. The morays are knitted. All of them are hit exactly as before.
+- **Things move:** small fish part before the submarine, jellyfish drift high up, bubbles rise, the clock's pendulum swings, a hermit crab in a thimble hides from the lamp.
+- **Fixed:** the three lost toys, the shy fish and the pearl were not lit by the lamp at all; now they are.
+- **Nothing to swim round has changed:** the solids, tasks, bosses, times and the kelp's places are the same.
+- **Lighter on lower graphics:** in the widest view about 590,000 triangles on high, 385,000 on medium and 200,000 on low, instead of about 390,000 on any of them; textures about 20, 10 and 3 MB.
+- **Code:** `src/toybox/rooms/deepKit.js`, `deepPaint.js`, `deepRelics.js`, `deepThings.js`; the bottom, the bell and the swan stay in `deepLook.js`.
+
 ### Toybox: the blanket fort has new looks
 - **The room is redone:** panelled walls with a paper of constellations, a herringbone floor, glowing stars on the ceiling and a window over the town at night. The quilt, sofa, television, bookcase and the cardboard mission control are modelled anew, with snacks and posters about.
 - **The toys are finer:** the rocket's pieces, the tabby cat, the Martians and Titan 3000 with his printed box. All of them are hit exactly as before.
