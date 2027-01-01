@@ -12,6 +12,7 @@
  * A colour is as it is named, and darker on the underside. Nothing three.js is built when this module loads.
  */
 import { CHROME, LAMP, MATT, METAL, P, PLAIN, PLASTIC, look, newLookMaterial, smooth } from '../core/skins.js';
+import { offSeed } from '../core/offSeed.js';
 import { model, p } from './models.js';
 import { raw } from './rooms/lookKit.js';
 import { ball, cyl, lathe, n, rich } from './rooms/planetariumShapes.js';
@@ -54,8 +55,8 @@ export function parts(usual, ...list) {
 }
 /** A mesh hit by the parts of `hull` (null: by nothing) and drawn as those of `drawn()`, sheet and all. */
 export function worn(key, hull, drawn, { emissive = 0, side: faces = THREE.FrontSide, tile = 40 } = {}) {
-    const m = model(key, hull ?? (() => [p(new THREE.OctahedronGeometry(1), WHITE)]), () => look(drawn(), { tile, sheet: whiteSpot() }));
-    m.material.dispose(); m.material = newLookMaterial({ map: sheet(), side: faces, alphaTest: 0.5 }); m.material.emissive.set(emissive);
+    const draw = () => look(drawn(), { tile, sheet: whiteSpot() }), m = hull ? model(key, hull, () => offSeed(draw)) : offSeed(() => model(key, () => [p(new THREE.OctahedronGeometry(1), WHITE)], draw)); // a seeded map stays as it was
+    m.material.dispose(); m.material = offSeed(() => newLookMaterial({ map: sheet(), side: faces, alphaTest: 0.5 })); m.material.emissive.set(emissive);
     if (!hull) m.userData.noHit = true;
     return m;
 }
