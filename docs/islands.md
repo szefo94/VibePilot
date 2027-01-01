@@ -177,7 +177,7 @@ Flights add to a career: 20 ranks from Cadet to Air Marshal. The Hangar has two 
 
 | Look | For | Opens with |
 | --- | --- | --- |
-| 12 paints | every machine | a rank **or** a number of Toybox stars, whichever comes first (rank 2 or 5 stars, rank 3 or 10 stars, and so on) |
+| 13 paints, one of them with a moving sky (Northern Lights) | every machine | a rank **or** a number of Toybox stars, whichever comes first (rank 2 or 5 stars, rank 3 or 10 stars, and so on) |
 | Decals | all but the wyvern and the gryphon | the same |
 | Titles and trails | the jet; other players see them | the same |
 | Extras, three for each machine | that machine only | the first is free, the second takes a finished Toybox mission in that machine, the third a mission with three stars. For the jet, one and three finished missions on the Islands count as well |

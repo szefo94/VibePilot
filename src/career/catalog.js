@@ -72,6 +72,7 @@ export const COSMETICS = Object.freeze({
         item('crimson', 'Crimson', 12, { palette: Object.freeze([0x9e1b1b, 0x6e1212, 0xf2c14e, 0x2a0d0d]) }),
         item('tin_soldier', 'Tin Soldier', 14, { palette: Object.freeze([0x2d55b8, 0x1f3c86, 0xe03a2c, 0x14203f]) }),
         item('midnight', 'Midnight', 15, { palette: Object.freeze([0x1c1f2a, 0x2b3040, 0x6a5acd, 0x0a0b10]) }),
+        item('aurora', 'Northern Lights', 17, { palette: Object.freeze([0x27304a, 0x3a4664, 0x1fd6a0, 0x10141f]), sky: 'aurora' }), // its accent is a window (player/skyPaint.js)
         item('gold_leaf', 'Gold Leaf', 18, { palette: Object.freeze([0xd4af37, 0xa8862a, 0x1a1a1a, 0x3a2e0f]) }),
     ]),
     decal: Object.freeze([

@@ -49,7 +49,7 @@ guard('cosmeticsUnlockEveryRank', () => {
     for (let r = 2; r <= 20; r++) every &&= ranks.has(r);
     const unique = Object.values(K.COSMETICS).every(list => new Set(list.map(i => i.id)).size === list.length);
     const defaults = Object.entries(K.DEFAULT_COSMETICS).every(([kind, id]) => K.COSMETICS[kind].some(i => i.id === id && i.unlock === 1));
-    check('cosmeticsUnlockEveryRank', unlockable.length === 29 && every && unique && defaults, { unlockable: unlockable.length });
+    check('cosmeticsUnlockEveryRank', unlockable.length === 30 && every && unique && defaults, { unlockable: unlockable.length });
 });
 guard('cleanPilotClamps', () => {
     const a = K.cleanPilot({ rank: 99, paint: 'gold_leaf', title: '<b>x' });

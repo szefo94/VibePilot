@@ -22,6 +22,7 @@ import { craft, onCraft } from './craft.js';
 import { badgeMesh } from './paint.js';
 import { plane } from './plane.js';
 import { prop, stepProps } from './props.js';
+import { skyPaint } from './skyPaint.js';
 import { modelOf, onBoard, vehicle } from './vehicle.js';
 
 const NEAR = 3 / 255; // colours are kept in bytes in some models
@@ -69,9 +70,10 @@ export function dress(model, id, look = {}) {
     const paint = COSMETICS.paint.find(o => o.id === look.paint), old = [];
     model.traverse(o => {
         if (o.name === 'worn') { old.push(o); return; }
-        if (!o.isMesh || o.isInstancedMesh || !m.body.length || !o.geometry.attributes.color) return;
+        if (!o.isMesh || o.name === 'sky' || o.isInstancedMesh || !m.body.length || !o.geometry.attributes.color) return;
         const own = factory.get(o.geometry) ?? o.geometry;
         o.geometry = paint?.palette && paint !== COSMETICS.paint[0] ? repaint(own, m, paint) : own;
+        skyPaint(o, paint);
     });
     for (const o of old) o.removeFromParent();
     const extra = m.extras.find(e => e.id === look.extra), badge = m.badges.length && look.decal && look.decal !== 'none';

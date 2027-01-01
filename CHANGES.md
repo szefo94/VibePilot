@@ -5,8 +5,12 @@
 ### Toybox: windows into another dimension
 - **Count Brolly's wings:** brocade above, a night sky underneath. The stars and mist hang in the world, not on the silk, so when he flies, his wings uncover other parts of the same sky. When a light holds him, and when morning comes, dawn breaks in his wings: that is when he can be hurt.
 - **The holes in the air over the World Tree valley have depth:** behind the evening lie more sheets of cloth, each eaten through, and behind the last one stars, mist and a far glow. They shift against one another as you fly past.
+- **The pearl in the deep** holds a small sea of its own: pale mist and stars swirl inside it.
+- **The covers over the aliens' teacups in the garden** have yellow-green mist and stars of the aliens' home in the glass. They still come off only with water.
+- **The First King's cloak at Whitebell** is blue cloth with a gold hem, and in its folds an almost empty, cold night.
+- **New paint in the Garage, Northern Lights** (rank 17 or 80 Toybox stars): the trim of any machine becomes a window on a green and violet sky. A hosted multiplayer server must be updated before others can see it.
 - **Only looks have changed.** Hit boxes, times and stars are the same. On low graphics fewer layers are drawn.
-- **Code:** `src/toybox/beyond.js`, used by `atticModels.js` and `raidPortal.js` in `src/toybox/rooms/`.
+- **Code:** `src/toybox/beyond.js` (the skies, one entry each in `SKIES`), used by `atticModels.js`, `raidPortal.js`, `deepModels.js`, `gardenModels.js` and `whitebellKing.js` in `src/toybox/rooms/`, and by `src/player/skyPaint.js`.
 
 ### Toybox: broken wind-up toys are wound up by staying close
 - **No more passes through the key.** The mouse in the attic bedroom, the racing car in the gamer's bedroom, the tin beetle in the workshop, the car in the toy shop and the pup on the playground are now broken, and you mend them: fly into the dashed circle round the toy and stay there, and its key turns by itself. The nearer you are, the faster it goes, and nothing you have wound is lost when you fly out.

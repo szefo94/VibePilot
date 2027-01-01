@@ -281,6 +281,7 @@
   "src/player/paint.js",
   "src/player/plane.js",
   "src/player/props.js",
+  "src/player/skyPaint.js",
   "src/player/stores.js",
   "src/player/surfaces.js",
   "src/player/tow.js",
