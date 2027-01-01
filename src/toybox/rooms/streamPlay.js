@@ -30,9 +30,10 @@ import { solidWorld } from '../../world/solidWorld.js';
 import { movables } from '../movables.js';
 import { aimPoint, headingToPlayer, makeUnit, ownShot, sees, shoot, turnTo } from '../toys.js';
 import { TAU, V, burst, ease, near, pick, rnd } from './spaceKit.js';
-import { WATERS, groundAt } from './streamLook.js';
+import { groundAt } from './streamLand.js';
 import { DAM_S, DAM_SOLID, END_S, GATE_S, GATE_SOLID, STREAM, TIDE, at, find, flowAt, levelAt, restLevel, wayAt } from './streamMap.js';
 import * as M from './streamModels.js';
+import { WATERS } from './streamShade.js';
 
 const F = groundLevel, FOAM = [0.9, 0.97, 1], GOLD = [1, 0.85, 0.4], SMOKE = [0.5, 0.5, 0.54], MUD = [0.42, 0.31, 0.2];
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = {}, _c = { x: 0, z: 0 }, _m = new THREE.Matrix4(), _r = new THREE.Quaternion(), _e = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0);

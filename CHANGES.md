@@ -11,6 +11,16 @@
 - **Shapes and textures follow the graphics level:** the opening view has about 388,000 triangles on high (403,000 before), 162,000 on medium and 74,000 on low (214,000 before).
 - **Code:** `src/toybox/rooms/rugShell.js`, `rugTown.js`, `rugClutter.js`, `rugPaint.js`, `rugLooks.js`; furniture stays in `rugLook.js`, the hit shapes in `rugModels.js`.
 
+### Toybox: the stream after the storm has new looks
+- **The valley is redone:** weeping willows, birches and a wood with real leaves, grass in flower, reeds and bulrushes that sway, mossy stones, burdock, toadstools, puddles on the meadow and a wet gravel bank. You start under a plank bridge with a brick culvert behind it.
+- **The water shows its depth and its current:** clear at the edge, dark green in the middle, with the trees mirrored in it, white streaks where it runs fast and foam round the stones.
+- **The Master Beaver is a proper foreman:** fur, braces, a tool belt and a ridged helmet with the firm's badge. His lodge has a planked door, a window with a light in it, a brick chimney and a flag; its kegs have staves and hoops. The apprentices wear dotted bandannas.
+- **The frogs, ducklings, snails, dragonflies, logs, webs and posts are drawn finer.** All that can be shot is hit exactly as before.
+- **Things move:** butterflies and damselflies fly about, steam rises from the wet meadow, drops fall from the bridge.
+- **Nothing to steer round has changed:** the solids, the bed, the current, tasks, boss and times are the same.
+- **Lighter on low graphics:** about 171,000 triangles in the first view instead of 681,000. High has 598,000 instead of 705,000, but takes longer to draw than before. Geometry takes 25 MB on high and 10 on low instead of 59; textures 15 and 8 MB instead of 3.
+- **Code:** in `src/toybox/rooms/`: `streamLand.js`, `streamWater.js`, `streamGrowth.js`, `streamShade.js`, `streamPaint.js`, `streamLife.js`, and `streamHulls.js` with the old hit shapes; the bridge and the signs stay in `streamLook.js`.
+
 ### Toybox: the planetarium has new looks
 - **The hall is redone:** rows of velvet seats with oak arms, a carpet with the phases of the Moon and the compass of the sky, walnut panels, a mural of mountains on another world, padded doors and posters. Over the cornice stands the town at dusk, and above it the dome with the Milky Way and the constellations drawn and named; its stars twinkle.
 - **The Sun lights the hall.** Once he burns, the planets, the seats and the professor are lit from him, and each switch of the last task brings up its third of the house lights.
