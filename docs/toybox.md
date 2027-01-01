@@ -618,7 +618,7 @@ Clear the green water, free Sir Swordtail and his fish, and give the caretaker s
 3. **Let the fish out of the weed**. Mr Pleco has shut the fish away behind nets of weed. Swim up to a net and use the sonar (`E`), and Sir Swordtail will cut it.
 4. **Find Mr Pleco another job**. Mr Pleco grows algae and calls it cleaning. Swim close to him and use the sonar (`E`): the fish will tickle him, then shoot.
 
-- *May take the place of a stage:* Catch the crab with the key · Lift the gate with bubbles
+- *May take the place of a stage:* Free the crab from the key · Lift the gate with bubbles
 - *Good to know:* `E`, close by, calls Sir Swordtail and tickles Mr Pleco.
 
 ### The church tower

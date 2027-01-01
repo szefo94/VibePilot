@@ -770,6 +770,7 @@
   "src/toybox/warePaint.js",
   "src/toybox/wares.js",
   "src/toybox/waresLook.js",
+  "src/toybox/windUp.js",
   "src/ui/bossHud.js",
   "src/ui/careerStats.js",
   "src/ui/comboHud.js",

@@ -3,14 +3,14 @@
  * tank that begins as green soup, and the evening of a family on the other side of the glass.
  *   air      three snails sit on the air hose. Each that lets go sends a gulp of air on, and after the third the filter runs: the water clears
  *   pearls   (one of three) three pearls for the castle's gate. One is in the chest, whose lid only the air of the first stage lifts
- *   crab     (one of three) catch the hermit crab who has the winch's key
+ *   crab     (one of three) the winch's key has stuck in the hermit crab's thimble: close to him it turns until it comes out
  *   bubbles  (one of three) air lifts the gate: catch the big bubbles on their way up
  *   nets     behind the gate was Sir Swordtail. PING at a net, and he saws it open; the fish swim with the submarine from then on
  *   boss     Mr Pleco the caretaker (aquariumBoss.js), who is on his pane from the first second: the fish tickle him off it
  * Nobody is hurt: he likes algae, and he gets a job where there are plenty.
  * aquariumLook.js draws the tank, aquariumHome.js the living room, aquariumModels.js has what moves, aquariumPlay.js the tank's ways.
  */
-import { playFanfare, playGlass, playNote, playRebirth, _playCollectGreen, _playToyGun } from '../../audio.js';
+import { playFanfare, playGlass, playNote, playRebirth, _playCollectGreen, _playSpring, _playToyGun } from '../../audio.js';
 import { TARGET_FPS, groundLevel } from '../../config.js';
 import { scene } from '../../core/scene.js';
 import { GLOW, RING, emit, sparkle } from '../../effects/particles.js';
@@ -23,6 +23,7 @@ import { heal } from '../stages.js';
 import { along, makeUnit, turnTo } from '../toys.js';
 import { cargo, trigger } from '../triggers.js';
 import { windKey } from '../wares.js';
+import { keyCircle } from '../windUp.js';
 import { spawnPleco } from './aquariumBoss.js';
 import { buildAquarium } from './aquariumLook.js';
 import { AQUA, AQUARIUM as map } from './aquariumMap.js';
@@ -91,18 +92,28 @@ function pearls(stage, { run }) {
     };
 }
 
-const TAKES = 3;
+const SLOW = 0.4, LEAN = 0.5; // the crab's walk · how far his thimble leans back: the key is stuck in its top
+/** The winch's key has stuck in his thimble. It jams again and again: then he stands, tugs at it with both claws and nearly falls over. Close to him it turns, until it comes out. */
 function crab(stage, { run }) {
-    const tank = tankOf(run), foes = spawnPuffers(2), way = gateway(tank, foes), m = M.crab(), key = windKey(), body = new THREE.Group(); body.add(m.group, key); dress(body); m.group.scale.setScalar(1.35); key.scale.setScalar(0.85); body.traverse(o => { o.userData.noHit = true; }); scene.add(body);
-    let s1 = 0, n = 0, t = 0, bolt = 0, rest = 0, pace = 0.4;
-    const ring = trigger({ at: V(AQUA.crab[0]), r: 34, label: 'key', onSet() { n++; heal(5); burst(body.position, 14, { color: AIR, v: 80 }); if (n < TAKES) { bolt = 130; rest = 120; banner(n === 1 ? 'He holds on to it!' : 'It is coming loose', 'Off he goes again'); } else { key.visible = false; way.open(); banner('The key!', 'It fits the winch: up goes the gate'); } } }); ring.arm();
-    const seat = dt => { const a = along(stage.path, s1, body.position); turnTo(body, a + Math.PI / 2, 0.12 * dt); body.position.y = F + 4 + Math.abs(Math.sin(t * 0.3)) * 2; key.position.set(0, 74 + Math.sin(t * 0.08) * 3, -8); key.rotation.set(0.3, 0, Math.sin(t * 0.1) * 0.2); m.legs.forEach((l, i) => { l.rotation.z = Math.sin(t * 0.42 * (pace > 0.6 ? 1.6 : 1) + i * 1.7) * 0.42; }); m.claws.forEach((c, i) => { c.rotation.x = -0.5 - 0.35 * Math.sin(t * 0.09 + i) - (bolt > 0 ? 0.6 : 0); }); };
-    seat(99);
-    const run_ = dt => { t += dt; const want = n >= TAKES ? 0.35 : bolt > 0 ? 1.3 : body.position.distanceToSquared(plane.position) < 230 ** 2 && !state._playerDown ? 0.56 : 0.4; pace += (want - pace) * Math.min(1, 0.06 * dt); bolt -= dt; s1 += pace * dt; seat(dt); if (pace > 0.6 && Math.random() < 0.4 * dt) burst(body.position, 1, { color: [0.85, 0.8, 0.65], v: 20, s1: 16 }); };
+    const tank = tankOf(run), foes = spawnPuffers(2), way = gateway(tank, foes), m = M.crab(), key = windKey(), body = new THREE.Group(); m.group.add(key); body.add(m.group); dress(body); m.group.scale.setScalar(1.35); key.scale.setScalar(0.66); body.traverse(o => { o.userData.noHit = true; }); scene.add(body);
+    const ring = keyCircle(), foot = new THREE.Vector3(); let s1 = 0, t = 0, pace = SLOW, walk = 60, jam = 0, long = 1, free = false; key.rotation.x = -Math.PI / 2 - LEAN;
+    const go = (want, dt) => {
+        t += dt; pace += (want - pace) * Math.min(1, 0.1 * dt); s1 += pace * dt; const a = along(stage.path, s1, body.position), tug = jam > 0 ? Math.sin((1 - jam / long) * Math.PI) * (1 - ring.wound * 0.6) : 0; turnTo(body, a + Math.PI / 2, 0.12 * dt); foot.copy(body.position).y = F + 4;
+        body.position.y = F + 4 + Math.abs(Math.sin(t * 0.3)) * 2; m.group.rotation.z = Math.sin(t * 0.55) * 0.32 * tug; m.group.rotation.x = -0.22 * tug; const out = ring.wound * 7 - 6; key.position.set(Math.sin(t * 1.3) * 0.8 * tug, 47 + Math.cos(LEAN) * out, -29 - Math.sin(LEAN) * out);
+        m.legs.forEach((l, i) => { l.rotation.z = Math.sin(t * (tug ? 1.1 : pace > 0.5 ? 0.67 : 0.42) + i * 1.7) * 0.42; }); m.claws.forEach((c, i) => { c.rotation.x = -0.5 - 0.35 * Math.sin(t * (tug ? 0.5 : 0.09) + i) - 0.9 * tug; });
+    };
+    go(SLOW, 99);
     return {
-        step(dt, s) { run_(dt); foes.drift(s); way.step(s); if (way.over) return; ring.at.copy(body.position).y += 66; if (!ring.armed && n < TAKES && (rest -= dt) <= 0) ring.arm(); ring.step(dt); },
-        linger(dt, s) { run_(dt); foes.drift(s); }, units: () => foes, fight: () => false, done: way.done, count: () => `${n}/${TAKES}`, goal: () => (way.over ? tank.knight.at : ring.at),
-        note: () => (way.over ? 'The gate is up' : bolt > 0 ? 'The hermit crab is running away! Cut the corner and get in front of him.' : 'Catch up with the hermit crab and swim through the key on his back. Each time his grip gets weaker.'), end() { ring.dispose(); key.visible = false; way.end(); },
+        step(dt, s) {
+            foes.drift(s); way.step(s); if (free) { go(SLOW * 1.5, dt); return; }
+            if (jam > 0) { jam = Math.max(0, jam - dt); if (Math.random() < 0.15 * dt) bubbles(body.position, 1, { size: 2 }); }
+            else if ((walk -= dt) <= 0) { jam = long = 70 + Math.random() * 30; walk = 80 + Math.random() * 60 + ring.wound * 90; burst(body.position, 8, { color: [0.85, 0.8, 0.65], v: 40 }); _playSpring('slip', Math.max(0.15, 1 - plane.position.distanceTo(body.position) / 700)); }
+            const turn = ring.step(dt, foot, 84); go(jam > 0 ? 0 : turn ? SLOW * 0.6 : SLOW, dt); key.rotation.z += (turn ? 0.1 + 0.2 * turn : jam > long * 0.6 ? -0.5 : 0) * dt;
+            if (ring.wound < 1) return;
+            free = true; jam = 0; key.visible = false; ring.dispose(); _playSpring('ready'); burst(body.position, 14, { color: AIR, v: 80 }); way.open(); banner('The key!', 'It fits the winch: up goes the gate');
+        },
+        linger(dt, s) { go(SLOW * 1.5, dt); foes.drift(s); }, units: () => foes, fight: () => false, done: way.done, count: () => `${Math.floor(ring.wound * 100)}%`, goal: () => (free ? tank.knight.at : ring.top),
+        note: () => (free ? 'The gate is up' : ring.close ? 'The key is turning! Stay inside the circle: the nearer you are to the crab, the faster it comes loose.' : 'The key is stuck in the crab\'s thimble. Swim into the circle round him and stay there: the key then turns by itself, and it does not matter if you swim out for a while.'), end() { if (!free) ring.dispose(); key.visible = false; way.end(); },
     };
 }
 
