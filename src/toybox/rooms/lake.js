@@ -4,7 +4,8 @@
  *             the landing net, and is back in its place on the seaplane at once
  *   tow       the motor boat: the seaplane goes down to its raft. Take the rope, then past the buoys with the paper fleet around
  *   boss      the plane: the Wobbler, a jointed fishing lure (lakePlay.js): in the air, on the hook, and its head by itself
- * lakeLook.js draws the lake, lakeModels.js has what moves in it, lakePlay.js says how that behaves, waterKit.js is the water.
+ * lakeLook.js draws the lake (lakeShore.js the land, lakeBed.js the bottom, lakeWater.js the surface, lakePaint.js the textures) and lakeLife.js what
+ * stirs there by itself; lakeModels.js has what is played with (lakeHulls.js: where it is hit), lakePlay.js says how that behaves, waterKit.js is the water.
  */
 import { playFanfare } from '../../audio.js';
 import { tr } from '../../core/i18n.js';
@@ -14,6 +15,7 @@ import { sonar } from '../../player/vehicles/sub.js';
 import { plane } from '../../player/plane.js';
 import { banner } from '../hud.js';
 import { cargo, trigger } from '../triggers.js';
+import { buildLife } from './lakeLife.js';
 import { buildLake } from './lakeLook.js';
 import { LAKE, LAKE_MAP as map } from './lakeMap.js';
 import { PARTS } from './lakeModels.js';
@@ -21,7 +23,7 @@ import { createLake, spawnCrayfish, spawnFleet, spawnWobbler } from './lakePlay.
 import { V, bossStage, clear } from './spaceKit.js';
 import { dive, dress, sunk, tick } from './waterKit.js';
 
-let current = null;
+let current = null, life = null;
 const lakeOf = run => { sonar.means = 'Sonar: shows where the lost parts lie'; return (current = run.room.lake ??= createLake(scene)); };
 
 const NAMES = ['The propeller', 'The wind-up key', 'The float'], PINGED = [0.5, 1, 0.9];
@@ -59,10 +61,10 @@ function tow(stage, { run }) {
     };
 }
 
-const UNDER = { color: 0x2f7f80, density: 0.00155 }, OVER = { color: 0xcfe3e6, density: map.sky.fogDensity };
+const UNDER = { color: 0x2f7f80, density: 0.00155 }, OVER = { color: map.sky.horizon, density: map.sky.fogDensity };
 export default {
-    map, build: buildLake, stages: { salvage, tow, boss: bossStage(run => { lakeOf(run).plane.fly(); }) },
+    map, build: arena => { const out = buildLake(arena); life = buildLife(out.group); return out; }, stages: { salvage, tow, boss: bossStage(run => { lakeOf(run).plane.fly(); }) },
     bosses: { wobbler: { name: 'THE WOBBLER', title: 'the one that got away', make: () => spawnWobbler(current) } },
-    step(dt, s, run) { tick(s); dive(UNDER, OVER); lakeOf(run).step(s); },
+    step(dt, s, run) { tick(s); dive(UNDER, OVER); life.step(s); lakeOf(run).step(s); },
     downs: (p, r, run) => run.room.lake?.wash(p, r) ?? false,
 };
