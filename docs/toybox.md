@@ -1,6 +1,6 @@
 # The Toybox
 
-Forty short missions in places from childhood, seen from a toy's height. A place takes about five minutes, has two to four stages (the raid has nine) and usually ends with a boss that fights in phases. Each is meant to be easy to finish and hard to finish with three stars.
+Forty-five short missions in places from childhood, seen from a toy's height. A place takes about five minutes, has two to four stages (the raid has nine) and usually ends with a boss that fights in phases. Each is meant to be easy to finish and hard to finish with three stars.
 
 - [Stars and time](#stars-and-time)
 - [Every flight is a little different](#every-flight-is-a-little-different)
@@ -16,7 +16,7 @@ Forty short missions in places from childhood, seen from a toy's height. A place
 
 ## Stars and time
 
-Every mission is worth up to 100 points, and the points become stars: 3 × 44 = 132 in all.
+Every mission is worth up to 100 points, and the points become stars: 3 × 45 = 135 in all.
 
 | Stars | What it takes |
 |---|---|
@@ -71,6 +71,7 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | 🐟 [The frozen pond](#the-frozen-pond) | Hovercraft | Hard | 3 |
 | 🚒 [The scout camp](#the-scout-camp) | Fire engine | Medium | 3 |
 | 🚑 [The plush clinic](#the-plush-clinic) | Ambulance | Medium | 3 |
+| 🌰 [The chestnut fort](#the-chestnut-fort) | Ballista | Hard | 3 |
 | 🧲 [The scrapyard](#the-scrapyard) | Magnet crane | Hard | 3 |
 | 🎂 [The birthday table](#the-birthday-table) | Squad with a catapult | Hard | 3 |
 | 🚛 [The tenement yard](#the-tenement-yard) | Garbage truck | Medium | 3 |
@@ -93,7 +94,7 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | 🐉 [The siege of Whitebell](#the-siege-of-whitebell) | Wyvern | Hard | 3 |
 | 🌳 [The raid under the World Tree](#the-raid-under-the-world-tree) | Gryphon | Hard | 9 |
 
-**Stages that can be lost:** the castles in the sandbox and the restaurant, the well in the desert, the tents of the scout camp, the clinic tent in the plush clinic, the wall on the birthday table, the first three stages of the field at noon, and the camps of the raid. If they fall, the stage starts again.
+**Stages that can be lost:** the castles in the sandbox and the restaurant, the well in the desert, the tents of the scout camp, the clinic tent in the plush clinic, the village of the chestnut fort, the wall on the birthday table, the first three stages of the field at noon, and the camps of the raid. If they fall, the stage starts again.
 
 **The raid** can begin at any of its three camps, chosen in the start menu.
 
@@ -412,6 +413,47 @@ A winter cold has swept through the nursery, and there are no guns: drive an amb
 
 - *Good to know:* Every station has three levels. Stations run out of medicine: press `R` (`PULSE`) near one to fill it up. `Q` (`SIREN`) sends germs back a little. A tin of supplies appears on the quilt now and then. The clinic can catch a cold in stage 2: then only this stage starts again. A mistake at Baron Fever's starts the current order again, and shows the next pad.
 
+### The chestnut fort
+
+A tower defence in an autumn orchard. Chestnut men hold a round village in the middle of one winding road: once round the village, then a snake of four lanes, then in. A legion of tin and bottle caps marches along it. It takes about ten minutes, twice as long as most places.
+
+![The chestnut fort with its towers between the lanes](img/hillfort.jpg)
+
+**You steer:** [Ballista](controls.md#ballista) · **Level:** Hard · **Against:** A legion of tin and bottle caps, then Legate Blaszak in the Great Tortoise · **Opens with** `?toybox=hillfort`
+
+1. **Hold the winding road**. Four waves come through the southern gate. There are 17 places for towers, most of them between two or three lanes. Drive onto a price tag to buy one with acorns; you start with 95, and every enemy that falls leaves some.
+2. **The legion breaks in**. Four more waves, and now some of them come through the broken fence in the east, past half of the road. They bring catapults, whose stones put towers out of work, and rams.
+3. **Stop the Great Tortoise**. Legate Blaszak rolls in on a fort of bottle caps on four thread reels. While its shell is closed, shoot two reels off with bolts or with an apple net: it stops where it is and opens, and every tower in reach hurts it. After 34 seconds two new reels are on and it rolls closed again. Below 42% of its strength it runs for the village.
+
+![A wave on the winding road](img/hillfort-waves.jpg)
+
+| Tower | Price | What it does | Good against |
+|---|---|---|---|
+| Slinger | 30 | Quick chestnuts at one enemy at a time | Scouts and paper eagles |
+| Husk thrower | 45 | Hits a whole group; does not reach the air | Crowds |
+| Wasp hive | 45 | Venom that ignores armour | Tortoises and rams |
+| Stone circle | 35 | Slows, and halves armour | Any stretch that other towers reach |
+| Stag totem | 40 | Hurries the towers in its circle; an enemy that falls there leaves one acorn more | The middle of your best towers |
+
+- **Levels:** every tower has three, for 45 and then 80 acorns more. A dashed circle shows its reach. It can be sold for 70% of what it cost.
+- **Apple trees:** shoot the red disc beside one of the two, and a net of apples falls on the road. It stuns, ignores armour, and grows back.
+- **Plates:** the smithy improves the ballista twice (60 and 110 acorns). The horn calls the next wave early, for one acorn for every second saved, 20 at most. Acorns you have not spent earn a few more when a wave begins, 12 at most.
+
+| Enemy | Its habit |
+|---|---|
+| Legionary | None, but they come in numbers |
+| Scout | Fast |
+| Tortoise of caps | Armour: many small hits do little |
+| Standard bearer | Heals and hurries those round him |
+| Catapult | Throws stones that put a tower out of work |
+| Ram | Very strong, and hardly slowed |
+| Rider | Fast, comes through the fence in the east |
+| Paper eagle | Flies straight over the lanes |
+
+![Legate Blaszak in the Great Tortoise](img/hillfort-boss.jpg)
+
+- *Good to know:* The village has 100 health in each stage, and ten shields on the palisade show it. If it is lost, the stage starts again with 50 acorns more and a weaker legion. Towers stay from one stage to the next. In the third stage the Great Tortoise also throws stones at the ballista; a hit jams the bow for a moment.
+
 ### The scrapyard
 
 The gate of the scrapyard opens at three hundred kilos, and there are only two hundred. No guns, only a crane with a magnet: the load swings, and flies on when you let go.
@@ -682,7 +724,7 @@ Ride a gryphon beside three camps in one long valley, wave after wave, up to the
 
 The story leads through the places in four parts. A music box has been broken and its melody has gone missing; you look for its eleven pieces, from the attic bedroom to Christmas Eve.
 
-- **Fourteen main chapters** make the way to the end; **twenty-six side chapters** can be flown when you like.
+- **Fourteen main chapters** make the way to the end; **twenty-eight side chapters** can be flown when you like.
 - After its boss a chapter goes on: you may look around for a **hidden way** to the next place.
 - Guests met on the way come to the last supper.
 - Progress is saved in the browser. A single place flown from the menu keeps its own mission and boss, without the story.
@@ -693,7 +735,7 @@ The route is `src/toybox/story/route.js`.
 
 Hardmode turns the fight with a boss into a duel. You choose it in the start menu, beside the mission: **Boss fights: Normal / Hardmode**. Normal is the default. Hardmode is off while the game is set for kids, and while the co-pilot is on. If you call the co-pilot during a flight, the duel ends and the flight counts as a normal one.
 
-The 14 machine missions have no hardmode, because nobody shoots there: the pastry board, Grandpa's field, the field at noon, the harvest in Roztocze, the cellar railway, the snowed-in estate, the frozen pond, the scout camp, the plush clinic, the scrapyard, the birthday table, the tenement yard, the block corner and the dig behind the shed. The cat on Christmas Eve has no duel either, so Hardmode draws General Nut.
+The 15 machine missions have no hardmode, because nobody shoots there: the pastry board, Grandpa's field, the field at noon, the harvest in Roztocze, the cellar railway, the snowed-in estate, the frozen pond, the scout camp, the plush clinic, the chestnut fort, the scrapyard, the birthday table, the tenement yard, the block corner and the dig behind the shed. At the chestnut fort you do shoot, but its boss is fought by your towers as much as by you. The cat on Christmas Eve has no duel either, so Hardmode draws General Nut.
 
 ### Rounds
 

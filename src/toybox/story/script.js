@@ -114,7 +114,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'glad', 'Hills, storks, and wheat up to the sky! This is Roztocze, pilot. Grandpa came here for the harvest every summer.'], ['grandpa', 'calm', '"Whoever sleeps under a kurgan sleeps well. Do not plough there, and do not shout." That is what it says beside the drawing of three hills.']],
         before: {},
         outro: [['teddy', 'glad', 'The last bale is up, and there comes the rain! The wreath goes to the house, and one sheaf of straw goes under the tablecloth on Christmas Eve.'], ['teddy', 'calm', 'Look at the kurgans, pilot. Small blue lights. Grandpa said they show the way to whoever has left them in peace.']],
-        clues: { kitchen: 'The blue lights dance behind the kurgan just east of the road. It smells of bread there, and somebody is laughing in a kitchen' },
+        clues: { kitchen: 'The blue lights dance behind the kurgan just east of the road. It smells of bread there, and somebody is laughing in a kitchen', hillfort: 'Behind the house a pit glows like old bronze, and out of it comes a horn that no farmer ever blew' },
+    },
+    hillfort: {
+        why: { vanguard: 'The legion wants the village, and the road winds round it three times. Drive onto the price tags between the lanes, put up towers with your acorns, and shoot with [fire].', breach: 'They have found the hole in the fence in the east. Now they come from two sides, with catapults and rams. When a stone has put a tower out of work, drive up to it and blow the horn with [flares].', boss: 'The Legate comes in person, in a tortoise of bottle caps on four thread reels. Shoot the reels off with [fire], best where many of your towers reach it.' },
+        intro: [['teddy', 'worried', 'An orchard in autumn, and a whole village of chestnut men! Somebody made them one rainy Sunday and forgot them under the trees.'], ['teddy', 'calm', 'They have kept the old customs ever since: a ring of stones, a stag with antlers, and no going to bed before the moon is up.']],
+        before: { boss: [['legate', 'angry', 'I have an order here to take this village. It is signed! Well, it WAS signed. The rain has been at it.']] },
+        outro: [['legate', 'sad', 'Four thread reels! Do you know how many forms one thread reel takes? ... Is that chestnut soup I smell?'], ['teddy', 'glad', 'They have given him a bowl and a seat by the fire. He says he will report that the village could not be found.']],
+        clues: { kitchen: 'Behind the last apple tree a warm light comes out of the ground, and it smells of roast chestnuts and bread' },
     },
     kitchen: {
         draw: ['mixer'],
