@@ -128,20 +128,15 @@ body.menu-open #rail-plan, body.hud-no-rails #rail-plan { display: none; }
 body:has(#cue-rules:not([hidden])) #toybox-banner { left: 40%; } /* beside the card */
 @media (max-height: 480px) { #cue-panel { top: 58px; width: 196px; font-size: 12px; } .cue-ball { width: 18px; height: 18px; line-height: 18px; font-size: 10px; } #cue-rules { font-size: 12px; line-height: 1.3; padding: 8px 12px; right: auto; left: 50%; top: 62px; transform: translateX(-50%); width: 420px; max-height: calc(100vh - 76px); } body:has(#cue-rules:not([hidden])) #toybox-banner { display: none; } #cue-shot { bottom: 14px; } }
 
-/* The chestnut fort (rooms/hillfortBoard.js): the card of the tower beside the ballista, and the table of all of them at the notice board */
-#tower-card, #tower-table { position: fixed; z-index: 103; box-sizing: border-box; color: #3a2a14; background: #f6ecd2; border: 3px solid #b98a4a; border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4); font: 14px/1.35 system-ui, sans-serif; pointer-events: none; }
-#tower-card[hidden], #tower-table[hidden], body.menu-open #tower-card, body.menu-open #tower-table { display: none; }
+/* The chestnut fort (rooms/hillfortBoard.js): the card of the tower beside the ballista */
+body.at-board #toybox-pointer, body.at-board #toybox-banner { display: none; } /* not over the writing on the notice board */
+#tower-card { position: fixed; z-index: 103; box-sizing: border-box; color: #3a2a14; background: #f6ecd2; border: 3px solid #b98a4a; border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4); font: 14px/1.35 system-ui, sans-serif; pointer-events: none; }
+#tower-card[hidden], body.menu-open #tower-card { display: none; }
 #tower-card { left: max(14px, env(safe-area-inset-left)); top: 112px; width: 290px; padding: 9px 13px 10px; border-color: var(--dye); }
-#tower-card h3, #tower-table h3 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; } #tower-card p { margin: 3px 0 6px; }
+#tower-card h3 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; } #tower-card p { margin: 3px 0 6px; }
 .tower-icon { width: 34px; height: 34px; flex: none; }
-#tower-card table, #tower-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } #tower-card th { text-align: left; font-weight: 500; } #tower-card tr > :not(:first-child) { width: 42px; text-align: center; font-weight: 700; } #tower-card tr + tr { border-top: 1px solid rgba(120, 80, 30, 0.22); }
+#tower-card table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } #tower-card th { text-align: left; font-weight: 500; } #tower-card tr > :not(:first-child) { width: 42px; text-align: center; font-weight: 700; } #tower-card tr + tr { border-top: 1px solid rgba(120, 80, 30, 0.22); }
 #tower-card th, #tower-card td { padding: 2px 3px; } #tower-card .now { background: var(--dye); color: #fff; } #tower-card .next { box-shadow: inset 2px 0 var(--dye), inset -2px 0 var(--dye); }
-#tower-table { left: 50%; top: 54%; transform: translate(-50%, -50%); width: min(880px, 94vw); max-height: 82vh; overflow: auto; padding: 10px 16px; }
-body:has(#tower-table:not([hidden])) #toybox-banner { display: none; }
-#tower-table th { text-align: left; font-size: 12px; opacity: 0.75; padding: 2px 8px; } #tower-table td { padding: 6px 8px; border-top: 1px solid rgba(120, 80, 30, 0.25); vertical-align: middle; } #tower-table .who { display: flex; gap: 9px; align-items: center; } .who b { display: block; color: color-mix(in srgb, var(--dye) 72%, #2a1808); font-size: 16px; }
-#tower-table .who .tower-icon { width: 40px; height: 40px; } #tower-table .n { white-space: nowrap; font-weight: 700; } #tower-table .does { white-space: nowrap; } #tower-table p { margin: 6px 0 0; font-size: 12.5px; opacity: 0.8; }
 @media (max-height: 480px) {
     #tower-card { top: 58px; width: 196px; font-size: 10.5px; line-height: 1.2; padding: 5px 9px 6px; } #tower-card h3 { font-size: 13px; } #tower-card .tower-icon { width: 22px; height: 22px; } #tower-card th, #tower-card td { padding: 1px 2px; } #tower-card tr > :not(:first-child) { width: 30px; }
-    body:has(#tower-table:not([hidden])) #toybox-task { display: none; }
-    #tower-table { top: 50%; width: min(740px, 96vw); max-height: 96vh; font-size: 11px; line-height: 1.2; padding: 6px 10px; } #tower-table h3 { font-size: 14px; } #tower-table td { padding: 2px 6px; } .who b { font-size: 12.5px; } #tower-table .who .tower-icon { width: 28px; height: 28px; } #tower-table th, #tower-table p { font-size: 10px; } #tower-table p { margin-top: 2px; }
 }

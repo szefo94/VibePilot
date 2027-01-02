@@ -427,7 +427,7 @@ A tower defence in an autumn orchard. Chestnut men hold a round village in the m
 
 ![A wave on the winding road](img/hillfort-waves.jpg)
 
-**The boards.** Beside a place for a tower, a card shows the tower of the nearest price tag, or the one that stands there: what it does, its range, its damage (or what it does instead) and its price at levels 1, 2 and 3, with the present level marked. By the smithy the card shows the ballista. By the start there is a wooden notice board: stop on the plate with "?" before it to see all five towers in one table. No new wave sets out while you read and the road is empty.
+**The boards.** Beside a place for a tower, a card shows the tower of the nearest price tag, or the one that stands there: what it does, its range, its damage (or what it does instead) and its price at levels 1, 2 and 3, with the present level marked. By the smithy the card shows the ballista. A large wooden board with a fringe of straw, left of the start, shows all five towers. Stop on the plate with "?" before it and the camera goes up to it until you drive off. No new wave sets out while you read and the road is empty.
 
 | Tower | Price | What it does | Good against |
 |---|---|---|---|

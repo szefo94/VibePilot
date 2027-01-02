@@ -84,12 +84,12 @@ async function rules() {
 
 /** The boards: what they show is what the rules do. */
 async function boards() {
-    const page = await open(), r = await page.evaluate(() => {
-        const s = B.site(), g = s.siege, { PADS, BOARD, FORGE } = B.map, text = id => document.getElementById(id).innerText.replace(/\s+/g, ' '); B.put(0, -330); B.run(0.2); const away = s.page.what(), before = g.wait; B.put(BOARD.x, BOARD.z); B.run(3); const held = g.wait, all = s.page.what(), table = text('tower-table');
-        const tag = s.pads[0].tags.find(t => t.what === 'hive'), k = 1.4; B.put(PADS[0].x + (tag.x - PADS[0].x) * k, PADS[0].z + (tag.z - PADS[0].z) * k); B.run(0.2); const offer = s.page.what(); g.acorns = 500; g.buy(0, 'ring'); g.buy(0, 'more'); B.run(0.2); const built = s.page.what(), card = text('tower-card'), now = [...document.querySelectorAll('#tower-card .now')].map(e => e.textContent);
-        B.put(FORGE.x, FORGE.z + 40); B.run(0.2); const smithy = s.page.what(); B.put(0, -330); B.run(1); return { away, before, held, runs: g.wait < held, all, table, offer, built, card, now, smithy, reach: Math.round(g.reach('ring', 2)), built0: g.built };
+    const page = await open(), r = await page.evaluate(async () => {
+        const { boardWords } = await import('/src/toybox/rooms/hillfortBoard.js'), { camera } = await import('/src/core/scene.js'), s = B.site(), g = s.siege, { PADS, BOARD, FORGE } = B.map, text = id => document.getElementById(id).innerText.replace(/\s+/g, ' '); B.put(0, -330); B.run(0.2); const away = s.page.what(), before = g.wait; B.put(BOARD.x, BOARD.z); B.run(3); const held = g.wait, all = s.page.what(), table = boardWords().join(' '), look = B.rig.look, near = (() => { for (let i = 0; i < 240; i++) B.T.run && B.craft.camera?.(1, camera); return look && camera.position.distanceTo(look.eye); })();
+        const tag = s.pads[0].tags.find(t => t.what === 'hive'), k = 1.4; B.put(PADS[0].x + (tag.x - PADS[0].x) * k, PADS[0].z + (tag.z - PADS[0].z) * k); B.run(0.2); const offer = s.page.what(), back = B.rig.look; g.acorns = 500; g.buy(0, 'ring'); g.buy(0, 'more'); B.run(0.2); const built = s.page.what(), card = text('tower-card'), now = [...document.querySelectorAll('#tower-card .now')].map(e => e.textContent);
+        B.put(FORGE.x, FORGE.z + 40); B.run(0.2); const smithy = s.page.what(); B.put(0, -330); B.run(1); return { near, back, away, before, held, runs: g.wait < held, all, table, offer, built, card, now, smithy, reach: Math.round(g.reach('ring', 2)), built0: g.built };
     });
-    check('no board far from the towers; at the notice board the table of all five, and the wave waits', !r.away.card && !r.away.table && r.all.table && !r.all.card && r.held >= r.before - 60 && r.runs && ['Slinger', 'Husk thrower', 'Wasp hive', 'Stone circle', 'Stag totem', '320'].every(w => r.table.includes(w)), r);
+    check('no card far from the towers; the notice board has all five on it, the camera goes up to it, and the wave waits', !r.away.card && !r.all.card && r.near !== null && r.near < 3 && r.back === null && r.held >= r.before - 60 && r.runs && ['Slinger', 'Husk thrower', 'Wasp hive', 'Stone circle', 'Stag totem', '320'].every(w => r.table.includes(w)), r);
     check('beside a price tag its tower, beside a tower that one with its level, by the smithy the ballista', r.offer.card === 'hive' && r.offer.level === 0 && r.built.card === 'ring' && r.built.level === 2 && r.now.includes(String(r.reach)) && r.smithy.card === 'bow', r); await page.context().close();
 }
 

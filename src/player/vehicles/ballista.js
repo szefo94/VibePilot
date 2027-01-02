@@ -14,6 +14,7 @@
  *     level             how good the bow is (sim/siege.js BOW) · jam: frames until it works again · wound: 0 … 1
  *     targets()         [{ x, z, r, first, rest }] what it may snap onto, given by the fort; `first`: rather this than what walks; `rest`: only when the player points at it
  *     onBolt(x, z, yaw), onPot(x, z), onHorn(x, z)      callbacks of the stage; without one the key does nothing
+ *     look              { eye, at }: the camera goes there instead, to show something; null: back behind the ballista
  *     high              seen from high up, to look over several lanes; false: from close behind
  *     blocks            [{ x, z, r }] what it cannot drive through besides the solids
  *     shove(dx, dz), clear()
@@ -40,13 +41,13 @@ export const AIM = Object.freeze({ snap: 0.16, child: 0.36, rests: 80, turn: 0.0
 const near = (a, b, k, dt) => a + (b - a) * (1 - Math.pow(1 - k, dt)), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export const rig = {
-    t: newRide(), cab: 0, yaw: 0, at: { x: 0, z: 0 }, level: 1, jam: 0, wound: 1, high: true, blocks: [], targets: null, onBolt: null, onPot: null, onHorn: null,
+    t: newRide(), cab: 0, yaw: 0, at: { x: 0, z: 0 }, level: 1, jam: 0, wound: 1, high: true, blocks: [], targets: null, onBolt: null, onPot: null, onHorn: null, look: null,
     shove(dx, dz) { rig.t.px += dx; rig.t.pz += dz; addShake(0.3); },
-    clear() { rig.targets = rig.onBolt = rig.onPot = rig.onHorn = null; rig.blocks.length = 0; rig.jam = 0; },
+    clear() { rig.look = rig.targets = rig.onBolt = rig.onPot = rig.onHorn = null; rig.blocks.length = 0; rig.jam = 0; },
 };
 
 function makeBallista() {
-    let m = null, snap = true, idle = 999, cool = 0, blow = 0, lift = 0, lean = 0, height = 0, turned = 0, reach = 240, want = null, ring = null, line = null, click = 0, _v = null, _w = null, _e = null;
+    let m = null, snap = true, idle = 999, cool = 0, blow = 0, lift = 0, lean = 0, height = 0, glance = 0, seen = null, turned = 0, reach = 240, want = null, ring = null, line = null, click = 0, _v = null, _w = null, _e = null;
     const pose = () => { const t = rig.t; plane.position.set(t.x, F + RIDE, t.z); plane.quaternion.setFromEuler(_e.set(0, t.heading, 0)); plane.updateMatrixWorld(true); };
     const list = () => rig.targets?.() ?? [], bearing = o => Math.atan2(o.x - rig.t.x, o.z - rig.t.z), dist = o => Math.hypot(o.x - rig.t.x, o.z - rig.t.z);
     /** The one the bow nearly points at, or null. */
@@ -91,7 +92,7 @@ function makeBallista() {
         touch: () => true,
         camera(dt, camera) { // behind it and high up, a little round to where the bow points
             const t = rig.t, k = SEAT[settings.cameraView] ?? 1, a = t.heading + clamp(turned, -1.6, 1.6) * 0.22, s = Math.sin(a), c = Math.cos(a); height = snap ? +rig.high : near(height, rig.high ? 1 : 0, 0.03, dt); const at = key => EYE[key] + (ABOVE[key] - EYE[key]) * height;
-            _v.set(t.x - s * at('back') * k, F + at('up') * k, t.z - c * at('back') * k); camera.position.lerp(_v, snap ? 1 : 1 - Math.pow(0.92, dt)); snap = false; camera.lookAt(_w.set(t.x + s * at('ahead'), F + 12, t.z + c * at('ahead')));
+            _v.set(t.x - s * at('back') * k, F + at('up') * k, t.z - c * at('back') * k); _w.set(t.x + s * at('ahead'), F + 12, t.z + c * at('ahead')); glance = snap ? 0 : near(glance, rig.look ? 1 : 0, 0.09, dt); if (rig.look) { seen.copy(rig.look.at); _v.copy(rig.look.eye); } camera.position.lerp(_v, snap ? 1 : 1 - Math.pow(rig.look ? 0.9 : 0.92, dt)); snap = false; camera.lookAt(_w.lerp(seen, glance));
         },
         aim(origin, dir) { origin.copy(plane.position); dir.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw)); },
         use(action) {
@@ -106,6 +107,6 @@ function makeBallista() {
         labels: { shoot: 'BOLT', missile: 'TAR', flare: 'CARNYX' },
         sound: { wave: 'triangle', hz: [30, 58], cut: [160, 480], beat: [7, 16], depth: 0.7, gain: [0.014, 0.034] }, debris: [0x8a6844, 0x6a4c32, 0xe2c490, 0x3f6fb0, 0x6b2f14, 0xe2b048],
     };
-    me.velocity = new THREE.Vector3(); _v = new THREE.Vector3(); _w = new THREE.Vector3(); _e = new THREE.Euler(0, 0, 0, 'YXZ'); return me;
+    me.velocity = new THREE.Vector3(); seen = new THREE.Vector3(); _v = new THREE.Vector3(); _w = new THREE.Vector3(); _e = new THREE.Euler(0, 0, 0, 'YXZ'); return me;
 }
 export const chestnutBallista = makeBallista();

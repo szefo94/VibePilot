@@ -26,7 +26,7 @@ import { plateMap, plateMesh } from '../turretShop.js';
 import { sway } from './hillfortLand.js';
 import { crowns, shields } from './hillfortLook.js';
 import { canvasTexture } from '../../world/roomKit.js';
-import { boards } from './hillfortBoard.js';
+import { boardView, boards } from './hillfortBoard.js';
 import { BOARD, FORGE, FORT, HORN_PLATE, NODES, PADS, ROADS, TAG, TREES } from './hillfortMap.js';
 import * as M from './hillfortModels.js';
 import { stepOrchard } from './hillfortOrchard.js';
@@ -97,7 +97,7 @@ export function createSite() {
     const foes = new Map(), waiting = [], fires = new Map(), stones = new Map(), huts = Array.from({ length: 5 }, (_, i) => { const a = FORT.gate * Math.PI / 180 + Math.PI / 5 + i * TAU / 5; return [Math.sin(a) * 47 * FORT.size, Math.cos(a) * 47 * FORT.size]; });
     let t = 0, queued = '', hush = 0;
 
-    const blocks = () => { rig.blocks.length = 0; rig.blocks.push(...siege.towers.filter(o => o.level).map(o => ({ x: o.x, z: o.z, r: TAG.solid }))); rig.blocks.push({ ...BOARD.post, r: 30 }); if (site.block) rig.blocks.push(site.block); };
+    const blocks = () => { rig.blocks.length = 0; rig.blocks.push(...siege.towers.filter(o => o.level).map(o => ({ x: o.x, z: o.z, r: TAG.solid }))); for (let i = -2; i < 3; i++) rig.blocks.push({ x: BOARD.post.x + Math.cos(BOARD.turn) * i * 62, z: BOARD.post.z - Math.sin(BOARD.turn) * i * 62, r: 34 }); if (site.block) rig.blocks.push(site.block); };
     const now = (kind, every = 0) => { if (every && t < hush) return; hush = t + every; _playHillfort(kind); };
 
     // --- What the ballista drives onto
@@ -122,9 +122,9 @@ export function createSite() {
     }
 
     /** The card of the tower the ballista is at, or the whole table at the notice board. */
-    let beside = null;
+    let beside = null; const view = { eye: new THREE.Vector3(), at: new THREE.Vector3() };
     function read() {
-        const at = site.open && !siege.lost && from(BOARD) < BOARD.r + 8; siege.reading = at; page.table(at); sign.mesh.rotation.y = rig.t.heading + Math.PI; sign.mesh.scale.setScalar(BOARD.r * (at ? 1.12 : 1));
+        const at = site.open && !siege.lost && from(BOARD) < BOARD.r + 8; siege.reading = at; rig.look = at ? boardView(camera, view) : null; document.body.classList.toggle('at-board', at); sign.mesh.rotation.y = rig.t.heading + Math.PI; sign.mesh.scale.setScalar(BOARD.r * (at ? 1.12 : 1));
         const pad = site.open && !at ? pads.find(v => from(v.p) < CARD) : null; if (!pad) { beside = null; page.card(site.open && !at && siege.forgeCost && from(FORGE) < FORGE.r + 26 ? 'bow' : null, siege.bow); return; }
         const o = siege.towers[pad.i]; if (o.level) { beside = null; page.card(o.kind, o.level); return; }
         const near = pad.tags.reduce((a, b) => (from(b) < from(a) ? b : a)); if (!beside || !pad.tags.includes(beside) || from(near) < from(beside) - 9) beside = near; page.card(beside.what, 0);
@@ -200,7 +200,7 @@ export function createSite() {
         siege, pads, trees, page, forge, horn, great, shots, open: false, rings: false, on: null, block: null, bought: null, forged: null, blew: null, hit: null, silenced: null, heard: null, blocks, targets,
         pulse(x, z, color, r = 100, late = 0) { pulses.push({ x, z, color, r, t: -late }); },
         arm() { rig.clear(); blocks(); rig.high = true; rig.targets = targets; rig.onBolt = (x, z, yaw) => siege.bolt(x, z, yaw); rig.onPot = (x, z) => { const a = [rig.t.x, F + 36, rig.t.z]; shots.fire('pot', a, [x, F + 6, z], { time: 30, up: 60, done: () => siege.pot(x, z) }); }; rig.onHorn = (x, z) => siege.horn(x, z); site.open = true; },
-        disarm() { rig.clear(); site.open = false; site.on = null; page.hide(); },
+        disarm() { rig.clear(); site.open = false; site.on = rig.look = null; page.hide(); document.body.classList.remove('at-board'); },
         /** What the player does is told between two steps of the rules: shown at once. */
         tell() { for (const ev of siege.events.splice(0)) told(ev); },
         stepSiege(dt) { site.tell(); siege.player = rig.t; const events = siege.step(dt).splice(0); for (const ev of events) told(ev); return events; },

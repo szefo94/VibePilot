@@ -66,8 +66,9 @@ const tree = (deg, r, toward) => { const [x, z] = polar(deg, r), e = ROAD_EDGES.
 /** Each tree: where it stands, the disc to shoot at, and where its net hangs over the road. */
 export const TREES = Object.freeze([tree(-4, C * WIDE + 92, C * WIDE), tree(232, 288 * WIDE - 92, 288 * WIDE)].map(({ tree: t, at }) => { const dx = t.x - at.x, dz = t.z - at.z, d = Math.hypot(dx, dz); return Object.freeze({ x: t.x + dz / d * 42, z: t.z - dx / d * 42, tree: t, at }); }));
 export const FORGE = spot(...polar(100, FORT.r + 58), { r: 26 });
-/** The notice board by the start, and the plate before it: standing there shows what every tower does (hillfortBoard.js). */
-export const BOARD = spot(-105, -425, { r: 30, post: spot(-112, -478), turn: 0.16 });
+/** The notice board by the start, and the plate before it: standing there, one looks at it from close by (hillfortBoard.js). It is w by h, leans back by `lean` and looks along `turn`. */
+const POST = { x: -190, z: -490, turn: 0.34 };
+export const BOARD = spot(Math.round(POST.x + Math.sin(POST.turn) * 96), Math.round(POST.z + Math.cos(POST.turn) * 96), { r: 30, post: spot(POST.x, POST.z), turn: POST.turn, w: 300, h: 176, up: 100, lean: 0.5 });
 export const HORN_PLATE = spot(...polar(285, FORT.r + 58), { r: 26 });
 
 export const HILLFORT_MAP = {
