@@ -11,14 +11,15 @@
  */
 import { groundLevel } from '../../config.js';
 import { bake, kitMaterial } from '../../core/meshkit.js';
+import { camera } from '../../core/scene.js';
 import { ball, canvasTexture, contactShadows, cushion, cyl, glows, groundShade, inside, put, sheet, speckle, stream, tube } from '../../world/roomKit.js';
-import { FORGE, FORT, HORN_PLATE, LAND, NODES, PADS, ROAD_EDGES, TREES } from './hillfortMap.js';
+import { FORGE, FORT, HORN_PLATE, LAND, NODES, PADS, ROAD_EDGES, ROAD_HALF, TREES } from './hillfortMap.js';
 import { appleTree, buildLand, inParts } from './hillfortLand.js';
 import { boardLook } from './hillfortBoard.js';
 import { bannerMap, cap, triskele } from './hillfortModels.js';
 import { buildOrchard } from './hillfortOrchard.js';
 
-const F = groundLevel, TAU = Math.PI * 2, RAD = Math.PI / 180, HALF = 38; // half the width of the road with its soft edges
+const F = groundLevel, TAU = Math.PI * 2, RAD = Math.PI / 180, HALF = ROAD_HALF;
 const BARK = 0x6a4f38, BARK2 = 0x7d6146, OAK = 0x8a6844, PALE = 0xd3b184, STRAW = 0xc9a457, STRAW2 = 0xb38e44, DAUB = 0xdcc69c, STONE = 0x9a958a, STONE2 = 0x827d73, IRON = 0x4a4a50, GOLD = 0xe0ac44, RED = 0xb8352a, WOAD = 0x3f6fb0, CREAM = 0xf2e6c6, ROPE = 0xcdb07a;
 export const shields = [], crowns = [];
 const lathe = (pts, n = 24) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
@@ -35,7 +36,7 @@ function road(group) {
     }, [1, 1]), look = new THREE.MeshStandardMaterial({ map, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); map.colorSpace = THREE.NoColorSpace; look.color.setRGB(0.62, 0.62, 0.62);
     map.anisotropy = 16;
     for (const e of ROAD_EDGES) {
-        const pos = [], uv = [], ix = []; e.pts.forEach(([x, z], i) => { const [ax, az] = e.pts[Math.max(0, i - 1)], [bx, bz] = e.pts[Math.min(e.pts.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1; for (const s of [-1, 1]) { pos.push(x + (bz - az) / l * HALF * s, F + 0.7 + e.id * 0.12, z - (bx - ax) / l * HALF * s); uv.push((s + 1) / 2, e.sum[i] / 124); } if (i) { const q = i * 2; ix.push(q - 2, q, q - 1, q - 1, q, q + 1); } });
+        const pos = [], uv = [], ix = []; e.pts.forEach(([x, z], i) => { const [ax, az] = e.pts[Math.max(0, i - 1)], [bx, bz] = e.pts[Math.min(e.pts.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1; for (const s of [-1, 1]) { pos.push(x + (bz - az) / l * HALF * s, F + 0.7 + e.id * 0.12, z - (bx - ax) / l * HALF * s); uv.push((s + 1) / 2, e.sum[i] / 220); } if (i) { const q = i * 2; ix.push(q - 2, q, q - 1, q - 1, q, q + 1); } });
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); const m = new THREE.Mesh(g, look); m.material.side = THREE.DoubleSide; const N = g.attributes.normal; for (let i = 0; i < N.count; i++) N.setXYZ(i, 0, 1, 0); m.receiveShadow = true; m.userData.noHit = true; m.renderOrder = -1; group.add(m);
     }
 }
@@ -103,7 +104,7 @@ function inBig(group, lists, build) {
     own.forEach((list, i) => { for (const o of list) { const { x = 0, y = 0, z = 0 } = o.t; lists[i].push({ ...o, t: { ...o.t, x: x * k, y: F + (y - F) * k, z: z * k, sx: (o.t.sx ?? o.t.s ?? 1) * k, sy: (o.t.sy ?? o.t.s ?? 1) * k, sz: (o.t.sz ?? o.t.s ?? 1) * k } }); } });
 }
 export function buildHillfort(arena) {
-    const group = new THREE.Group(), wood = [], matt = [], shiny = []; buildLand(group); road(group); pads(group, matt, shiny); inBig(group, [wood, matt, shiny], village); works(group, wood, matt, shiny); around(wood, matt, shiny); boardLook(wood, matt, group); buildOrchard(group, wood, matt, shiny);
+    const group = new THREE.Group(), wood = [], matt = [], shiny = []; camera.far = 9000; camera.updateProjectionMatrix(); buildLand(group); road(group); pads(group, matt, shiny); inBig(group, [wood, matt, shiny], village); works(group, wood, matt, shiny); around(wood, matt, shiny); boardLook(wood, matt, group); buildOrchard(group, wood, matt, shiny);
     for (const [parts, look] of [[wood, { roughness: 0.88 }], [matt, { roughness: 0.95 }], [shiny, { roughness: 0.34, metalness: 0.12 }]]) { const m = new THREE.Mesh(groundShade(bake(parts), 30, 0.7), kitMaterial({ flatShading: false, side: THREE.DoubleSide, ...look })); m.castShadow = m.receiveShadow = true; group.add(inParts(m)); }
     group.add(contactShadows(arena.solids)); return { group, blades: null };
 }

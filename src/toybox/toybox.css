@@ -130,13 +130,17 @@ body:has(#cue-rules:not([hidden])) #toybox-banner { left: 40%; } /* beside the c
 
 /* The chestnut fort (rooms/hillfortBoard.js): the card of the tower beside the ballista */
 body.at-board #toybox-pointer, body.at-board #toybox-banner { display: none; } /* not over the writing on the notice board */
+#spyglass { position: fixed; left: 50%; top: 50%; width: 60vmin; height: 60vmin; transform: translate(-50%, -50%); z-index: 4; box-sizing: content-box; border: 14px solid #b98a3a; border-radius: 50%; outline: 5px solid #5a3c18; box-shadow: 0 0 0 200vmax #120c06, inset 0 0 26px 8px rgba(20, 12, 4, 0.75); pointer-events: none; opacity: 0; transition: width 0.9s ease-in-out 0.25s, height 0.9s ease-in-out 0.25s, opacity 0.2s; } /* the round of the spyglass: it opens until only the corners are dark */
+body.at-board .tc-weapons { visibility: hidden; } /* the thumb buttons lie over the board */
+body.at-board #spyglass { opacity: 1; width: 106vmax; height: 106vmax; }
+#tower-card .tower-sign { width: 17px; height: 17px; margin-right: 5px; vertical-align: -3px; }
 #tower-card { position: fixed; z-index: 103; box-sizing: border-box; color: #3a2a14; background: #f6ecd2; border: 3px solid #b98a4a; border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4); font: 14px/1.35 system-ui, sans-serif; pointer-events: none; }
 #tower-card[hidden], body.menu-open #tower-card { display: none; }
-#tower-card { left: max(14px, env(safe-area-inset-left)); top: 112px; width: 290px; padding: 9px 13px 10px; border-color: var(--dye); }
+#tower-card { left: max(14px, env(safe-area-inset-left)); top: 112px; width: 322px; padding: 9px 13px 10px; border-color: var(--dye); }
 #tower-card h3 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; } #tower-card p { margin: 3px 0 6px; }
 .tower-icon { width: 34px; height: 34px; flex: none; }
-#tower-card table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } #tower-card th { text-align: left; font-weight: 500; } #tower-card tr > :not(:first-child) { width: 42px; text-align: center; font-weight: 700; } #tower-card tr + tr { border-top: 1px solid rgba(120, 80, 30, 0.22); }
+#tower-card table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } #tower-card th { text-align: left; font-weight: 500; white-space: nowrap; } #tower-card tr > :not(:first-child) { width: 42px; text-align: center; font-weight: 700; } #tower-card tr + tr { border-top: 1px solid rgba(120, 80, 30, 0.22); }
 #tower-card th, #tower-card td { padding: 2px 3px; } #tower-card .now { background: var(--dye); color: #fff; } #tower-card .next { box-shadow: inset 2px 0 var(--dye), inset -2px 0 var(--dye); }
 @media (max-height: 480px) {
-    #tower-card { top: 58px; width: 196px; font-size: 10.5px; line-height: 1.2; padding: 5px 9px 6px; } #tower-card h3 { font-size: 13px; } #tower-card .tower-icon { width: 22px; height: 22px; } #tower-card th, #tower-card td { padding: 1px 2px; } #tower-card tr > :not(:first-child) { width: 30px; }
+    #tower-card { top: 58px; width: 212px; font-size: 10.5px; line-height: 1.2; padding: 5px 9px 6px; } #tower-card h3 { font-size: 13px; } #tower-card .tower-icon { width: 22px; height: 22px; } #tower-card .tower-sign { width: 12px; height: 12px; margin-right: 3px; } #tower-card th { white-space: normal; } #tower-card th, #tower-card td { padding: 1px 2px; } #tower-card tr > :not(:first-child) { width: 30px; }
 }

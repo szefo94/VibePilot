@@ -14,8 +14,8 @@
  *     level             how good the bow is (sim/siege.js BOW) · jam: frames until it works again · wound: 0 … 1
  *     targets()         [{ x, z, r, first, rest }] what it may snap onto, given by the fort; `first`: rather this than what walks; `rest`: only when the player points at it
  *     onBolt(x, z, yaw), onPot(x, z), onHorn(x, z)      callbacks of the stage; without one the key does nothing
- *     look              { eye, at }: the camera goes there instead, to show something; null: back behind the ballista
- *     high              seen from high up, to look over several lanes; false: from close behind
+ *     look              { eye, at, fov }: the camera looks there instead, as narrow as `fov` says; null: back behind the ballista
+ *     high              seen from high up, to look over several lanes; false: from right behind the bow (the camera key, viewKey)
  *     blocks            [{ x, z, r }] what it cannot drive through besides the solids
  *     shove(dx, dz), clear()
  *   aimAt({ x, z })     the co-pilot's hand on the bow (player/copilot/steer.js)
@@ -29,13 +29,14 @@ import { addShake } from '../../effects/shake.js';
 import { kids } from '../../game/kids.js';
 import { BOW, POT, REACH } from '../../sim/siege.js';
 import { state } from '../../state.js';
+import { showNotification } from '../../ui/notifications.js';
 import { ballistaModel } from '../../toybox/rooms/hillfortModels.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { plane } from '../plane.js';
 import { keepOut, newRide, roll, turnWheels, wheeled } from './farmDrive.js';
 
-const F = groundLevel, RIDE = 12, SEAT = { close: 0.82, normal: 1, far: 1.28 }, POINTS = [[0, 20, 16], [0, 0, 16], [0, -22, 16]], EYE = { back: 190, up: 168, ahead: 84 }, ABOVE = { back: 300, up: 318, ahead: 165 };
-export const GEAR = wheeled({ speed: 5.4, back: 3.6, ease: 0.085, brake: 0.16, steers: 19, fixed: -19 });
+const F = groundLevel, RIDE = 12, SEAT = { close: 0.82, normal: 1, far: 1.28 }, POINTS = [[0, 20, 16], [0, 0, 16], [0, -22, 16]], EYE = { back: 84, up: 62, ahead: 330, over: 24 }, ABOVE = { back: 262, up: 290, ahead: 170, over: 12 };
+export const GEAR = wheeled({ speed: 8.2, back: 5.2, ease: 0.085, brake: 0.18, steers: 30, fixed: -30 });
 /** How near it has to point to snap on, how long the hand has to rest until the bow looks for somebody itself, how fast it turns then. */
 export const AIM = Object.freeze({ snap: 0.16, child: 0.36, rests: 80, turn: 0.07 });
 const near = (a, b, k, dt) => a + (b - a) * (1 - Math.pow(1 - k, dt)), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -47,7 +48,7 @@ export const rig = {
 };
 
 function makeBallista() {
-    let m = null, snap = true, idle = 999, cool = 0, blow = 0, lift = 0, lean = 0, height = 0, glance = 0, seen = null, turned = 0, reach = 240, want = null, ring = null, line = null, click = 0, _v = null, _w = null, _e = null;
+    let m = null, snap = true, idle = 999, cool = 0, blow = 0, lift = 0, lean = 0, height = 0, glance = 0, seen = null, open = 0, wide = 75, turned = 0, round = 0, reach = 240, want = null, ring = null, line = null, click = 0, _v = null, _w = null, _e = null;
     const pose = () => { const t = rig.t; plane.position.set(t.x, F + RIDE, t.z); plane.quaternion.setFromEuler(_e.set(0, t.heading, 0)); plane.updateMatrixWorld(true); };
     const list = () => rig.targets?.() ?? [], bearing = o => Math.atan2(o.x - rig.t.x, o.z - rig.t.z), dist = o => Math.hypot(o.x - rig.t.x, o.z - rig.t.z);
     /** The one the bow nearly points at, or null. */
@@ -90,21 +91,27 @@ function makeBallista() {
             const { min, max } = solidWorld().arena.room; t.x = clamp(t.x, min[0] + 34, max[0] - 34); t.z = clamp(t.z, min[2] + 34, max[2] - 34); pose(); me.velocity.set(t.vx, 0, t.vz);
         },
         touch: () => true,
-        camera(dt, camera) { // behind it and high up, a little round to where the bow points
-            const t = rig.t, k = SEAT[settings.cameraView] ?? 1, a = t.heading + clamp(turned, -1.6, 1.6) * 0.22, s = Math.sin(a), c = Math.cos(a); height = snap ? +rig.high : near(height, rig.high ? 1 : 0, 0.03, dt); const at = key => EYE[key] + (ABOVE[key] - EYE[key]) * height;
-            _v.set(t.x - s * at('back') * k, F + at('up') * k, t.z - c * at('back') * k); _w.set(t.x + s * at('ahead'), F + 12, t.z + c * at('ahead')); glance = snap ? 0 : near(glance, rig.look ? 1 : 0, 0.09, dt); if (rig.look) { seen.copy(rig.look.at); _v.copy(rig.look.eye); } camera.position.lerp(_v, snap ? 1 : 1 - Math.pow(rig.look ? 0.9 : 0.92, dt)); snap = false; camera.lookAt(_w.lerp(seen, glance));
+        camera(dt, camera) { // behind it, high up or right over the crew's heads, and round to where the bow points: the lower, the more
+            const t = rig.t, k = SEAT[settings.cameraView] ?? 1, turnTo = clamp(turned, -1.9, 1.9) * (0.62 - 0.4 * height); round = snap ? turnTo : near(round, turnTo, 0.06, dt); const a = t.heading + round, s = Math.sin(a), c = Math.cos(a); height = snap ? +rig.high : near(height, rig.high ? 1 : 0, 0.05, dt); const at = key => EYE[key] + (ABOVE[key] - EYE[key]) * height;
+            _v.set(t.x - s * at('back') * k, F + at('up') * k, t.z - c * at('back') * k); _w.set(t.x + s * at('ahead'), F + at('over'), t.z + c * at('ahead')); glance = snap ? 0 : near(glance, rig.look ? 1 : 0, 0.09, dt); open = snap ? 0 : near(open, rig.look && glance > 0.9 ? 1 : 0, 0.1, dt); if (rig.look?.fov) wide = rig.look.fov; if (rig.look) { seen.copy(rig.look.at); _v.copy(rig.look.eye); } camera.position.lerp(_v, snap ? 1 : 1 - Math.pow(rig.look ? 0.9 : 0.92, dt)); snap = false; camera.lookAt(_w.lerp(seen, glance));
         },
+        /** The spyglass: how narrow the view is now (player/camera.js); null: as always. */
+        fov: usual => (open > 0.004 ? usual * Math.pow(wide / usual, open) : null),
+        /** The camera key, and VIEW on a phone: from above ↔ right behind the bow. */
+        view() { rig.high = !rig.high; return rig.high ? 'Camera: above the field' : 'Camera: right behind the ballista'; },
+        viewKey: 'Camera: above the field or right behind the ballista',
         aim(origin, dir) { origin.copy(plane.position); dir.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw)); },
         use(action) {
             if (action === 'fire') shoot();
             if (action === 'missile' && rig.onPot && state.missileAmmo > 0) { state.missileAmmo = 0; state.missileReloadTimer = me.ammo.missile.reload; _playHillfort('lob'); rig.onPot(rig.at.x, rig.at.z); }
             if (action === 'flares' && rig.onHorn && state.flareAmmo > 0) { state.flareAmmo = 0; state.flareReloadTimer = me.ammo.flare.reload; blow = 70; _playHillfort('carnyx'); rig.onHorn(rig.t.x, rig.t.z); }
+            if (action === 'bomb') showNotification(me.view(), false, { local: true });
             return true;
         },
         ammo: { missile: { max: 1, reload: 12 * TARGET_FPS }, flare: { max: 1, reload: 15 * TARGET_FPS } }, names: { missile: 'TAR', flare: 'CARNYX' },
         keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn. Drive onto a price tag to buy'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Turn the bow. Left alone, it aims by itself'], ['fire', 'Hold: shoot bolts, also at the red discs in the apple trees'], ['missile', 'Pot of burning pitch: it lands in the orange ring'], ['flares', 'War horn: wakes the towers near you and hurries them for a while']],
-        touchHint: ['Stick: drive and turn. Drive onto a price tag to buy', 'BOLT: hold it down. The bow aims by itself', 'TAR: a burning pot into the orange ring', 'CARNYX: wakes the towers near you and hurries them', 'Drag on the right: turn the bow yourself'],
-        labels: { shoot: 'BOLT', missile: 'TAR', flare: 'CARNYX' },
+        touchHint: ['Stick: drive and turn. Drive onto a price tag to buy', 'BOLT: hold it down. The bow aims by itself', 'TAR: a burning pot into the orange ring', 'CARNYX: wakes the towers near you and hurries them', 'CAMERA: above the field or right behind the ballista', 'Drag on the right: turn the bow yourself'],
+        labels: { shoot: 'BOLT', missile: 'TAR', flare: 'CARNYX', bomb: 'CAMERA' },
         sound: { wave: 'triangle', hz: [30, 58], cut: [160, 480], beat: [7, 16], depth: 0.7, gain: [0.014, 0.034] }, debris: [0x8a6844, 0x6a4c32, 0xe2c490, 0x3f6fb0, 0x6b2f14, 0xe2b048],
     };
     me.velocity = new THREE.Vector3(); seen = new THREE.Vector3(); _v = new THREE.Vector3(); _w = new THREE.Vector3(); _e = new THREE.Euler(0, 0, 0, 'YXZ'); return me;

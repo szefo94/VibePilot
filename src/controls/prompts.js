@@ -201,7 +201,7 @@ function keyHint(ctx) {
 export function keyTable(ctx) {
     const c = ctx !== null && typeof ctx === 'object' ? ctx : {}, key = keyNames(c), pair = (a, b) => `${key(a)} ${key(b)}`;
     const { arcade = false, toybox = false, online = false, mouseSteering = false, mount = false, names = {}, does = {}, radar = true } = c, word = name => { const w = tr(name).toLowerCase(); return w.charAt(0).toUpperCase() + w.slice(1); };
-    if (c.vehicle) return [...vehicleRows(c), [key('camera'), 'Camera distance'], ...(radar ? [[key('radar'), 'Radar range']] : []), [key('mute'), 'Sound on / off'],
+    if (c.vehicle) return [...vehicleRows(c), [key('camera'), c.vehicle.viewKey ?? 'Camera distance'], ...(radar ? [[key('radar'), 'Radar range']] : []), [key('mute'), 'Sound on / off'],
         [key('fullHud'), 'All panels / clean screen'], [key('copilot'), 'Co-pilot: normal / arcade / off'], [key('feedback'), 'Say what should change'], [key('keyList'), 'Show / hide this list'], ['Esc', 'Pause, settings, own keys']].map(([keys, what]) => [keys, tr(what)]);
     return [
         [pair('pitchUp', 'pitchDown'), mount ? 'Climb / dive' : 'Nose up / down'],

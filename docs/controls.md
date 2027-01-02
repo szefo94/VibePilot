@@ -313,6 +313,7 @@ Aid stations have no key: drive onto a price tag and stay for half a second. Dri
 | `Space` or left click | RT | **BOLT** | Hold: bolts, also at the red discs in the apple trees |
 | `R` or right click | LT | **TAR** | A pot of burning pitch into the orange ring |
 | `Q` | LB | **CARNYX** | War horn: wakes the towers near you that a stone has put out of work, and hurries them all for a while |
+| `Z` | D-pad ↕ | **CAMERA** | The view from above the field, or from right behind the ballista |
 
 Towers have no key: drive onto a price tag and stay for half a second. The plates of the smithy and the horn work the same way.
 

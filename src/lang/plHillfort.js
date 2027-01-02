@@ -14,6 +14,10 @@ export const HILLFORT = {
     'BOLT': 'BEŁT',
     'TAR': 'SMOŁA',
     'CARNYX': 'RÓG',
+    'Camera: above the field': 'Kamera: nad polem',
+    'Camera: right behind the ballista': 'Kamera: tuż za balistą',
+    'Camera: above the field or right behind the ballista': 'Kamera: nad polem albo tuż za balistą',
+    'CAMERA: above the field or right behind the ballista': 'KAMERA: nad polem albo tuż za balistą',
     'Drive and turn. Drive onto a price tag to buy': 'Jazda i skręt. Najedź na metkę, żeby kupić',
     'Turn the bow. Left alone, it aims by itself': 'Obracanie łuku. Zostawiony w spokoju celuje sam',
     'Hold: shoot bolts, also at the red discs in the apple trees': 'Przytrzymaj: strzelaj bełtami, także w czerwone krążki przy jabłoniach',
@@ -68,7 +72,7 @@ export const HILLFORT = {
     'The fort has fallen!': 'Gród padł!', 'The chestnut men put the palisade up again, and have gathered more acorns for you than last time': 'Kasztanowe ludziki znów stawiają częstokół i zebrały dla ciebie więcej żołędzi niż poprzednio',
 
     // Notes
-    'Drive onto one of the price tags round a stone ring between the lanes. Where two or three lanes are close, a tower gets to shoot more often. To read about every tower, drive onto the plate with the question mark by the start.': 'Najedź na jedną z metek wokół kamiennego kręgu między pasami drogi. Gdzie dwa albo trzy pasy biegną blisko siebie, wieża częściej ma okazję strzelać. O wszystkich wieżach przeczytasz na płycie ze znakiem zapytania przy starcie.',
+    'Drive onto one of the price tags round a stone ring between the lanes. Where two or three lanes are close, a tower gets to shoot more often. To read about every tower, drive onto the plate with the question mark by the start. There you look at the board through a spyglass.': 'Najedź na jedną z metek wokół kamiennego kręgu między pasami drogi. Gdzie dwa albo trzy pasy biegną blisko siebie, wieża częściej ma okazję strzelać. Żeby przeczytać o wszystkich wieżach, wjedź na płytę ze znakiem zapytania przy starcie. Tam popatrzysz na tablicę przez lunetę.',
     'A stone has jammed the bow. Keep driving, the crew will have it free in a moment.': 'Kamień zaciął łuk balisty. Jedź dalej, załoga za chwilę go odblokuje.',
     'A tower is out of work. Drive near it and press [flares]: the horn wakes it up.': 'Jedna z wież nie działa. Podjedź do niej i naciśnij [flares]: róg ją obudzi.',
     'The small arrows show where the next wave comes from. Put up towers there, or call the wave early on the horn plate by the fort.': 'Małe strzałki pokazują, skąd przyjdzie następna fala. Postaw tam wieże albo wezwij falę wcześniej na płycie z rogiem przy grodzie.',
@@ -104,7 +108,7 @@ export const HILLFORT = {
     'Behind the last apple tree a warm light comes out of the ground, and it smells of roast chestnuts and bread': 'Za ostatnią jabłonią spod ziemi bije ciepłe światło i pachnie pieczonymi kasztanami i chlebem',
 
     // The boards
-    'The board shows what every tower does. Drive off the plate to go on.': 'Na tablicy widać, co robi każda wieża. Zjedź z płyty, żeby grać dalej.',
+    'The board shows what every tower does. Its signs are the same as on the price tags. Drive off the plate to go on.': 'Na tablicy widać, co robi każda wieża. Znaki są na niej takie same jak na metkach. Zjedź z płyty, żeby grać dalej.',
     'Slinger': 'Procarz',
     'Husk thrower': 'Miotacz łupin',
     'Wasp hive': 'Gniazdo os',
@@ -117,6 +121,7 @@ export const HILLFORT = {
     'Acorns': 'Żołędzie',
     'Damage per hit': 'Obrażenia za trafienie',
     'Damage per second': 'Obrażenia na sekundę',
+    'Reach of the burst': 'Zasięg wybuchu',
     'Time between shots': 'Strzela co',
     'Enemies per bolt': 'Wrogów na bełt',
     'Enemies per swarm': 'Wrogów na rój',

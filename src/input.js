@@ -101,6 +101,8 @@ function stepView(key, steps, delta) {
     setSetting(key, steps[(Math.max(0, i) + delta + steps.length) % steps.length]);
     showNotification(VIEW_NOTES[key](settings[key]), false, { local: true });
 }
+/** The camera key: a vehicle with views of its own (`view`) steps through those, everything else through the distances. */
+function stepCamera(delta) { const own = vehicle()?.view?.(delta); if (own) showNotification(own, false, { local: true }); else stepView('cameraView', CAMERA_VIEWS, delta); }
 // One press of a key bound to a tap action (in flight only)
 const tapHandlers = {
     laser: () => { if (!vehicle() && !mounted()) aimingLaser.visible = !aimingLaser.visible; },
@@ -110,7 +112,7 @@ const tapHandlers = {
     napalm: () => tryDropNapalm(),
     aceSpawn: e => { if (e.shiftKey) toggleRivalMode(); else spawnRival(); }, // with Shift: Ace Hunt on/off · alone: spawn an ace now
     bossSummon: () => { if (!spawnBoss()) showNotification('No boss can appear right now', false, { local: true }); }, // Freaky mode: summon a boss
-    camera: () => stepView('cameraView', CAMERA_VIEWS, 1), // the next camera distance
+    camera: () => stepCamera(1), // the next camera distance
     radar: () => stepView('radarRange', RADAR_RANGES, 1),  // the next radar range
     copilot: () => showNotification(ONLINE ? tr('The co-pilot is for single-player') : { normal: tr('Co-pilot: normal'), arcade: tr('Co-pilot: arcade'), off: tr('Co-pilot: off') }[nextCopilot()], false, { local: true }),
     flightModel: () => vehicle() || mounted() || (copilot() && showNotification('The co-pilot flies its own way', false, { local: true }), copilot()) || showNotification(ONLINE ? tr('Arcade flight is for single-player') : toggleArcade() ? tr('Flight: ARCADE') : tr('Flight: CLASSIC'), false, { local: true }),
@@ -246,7 +248,7 @@ setFlight({
         for (const action of PAD_TAPS) if (pressedAny(gp, buttons[action])) padTaps[action]();
         // The D-pad changes the view in every layout: up / down the camera distance, left / right the radar range.
         // A direction the pilot gave something else to do does only that
-        for (const [button, key, steps, delta] of PAD_VIEW) if (wentDown(gp, button) && !PAD_ACTIONS.some(action => buttons[action]?.includes(button))) stepView(key, steps, delta);
+        for (const [button, key, steps, delta] of PAD_VIEW) if (wentDown(gp, button) && !PAD_ACTIONS.some(action => buttons[action]?.includes(button))) { if (key === 'cameraView') stepCamera(delta); else stepView(key, steps, delta); }
     },
 });
 /** Once a frame (main.js): the mouse, then the pad in use, in the menus and in flight. */
