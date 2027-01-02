@@ -56,7 +56,7 @@ export const FOES = Object.freeze({
     ram: foe({ hp: 410, armour: 10, speed: 2.3, hurt: 40, reward: 28, r: 28, firm: true }),
     rider: foe({ hp: 62, armour: 2, speed: 4.9, hurt: 10, reward: 8, r: 17 }),
     eagle: foe({ hp: 50, speed: 3.9, hurt: 9, reward: 8, r: 15, flies: true }),
-    great: foe({ hp: 7800, armour: 5, speed: 2.5, hurt: 1000, reward: 0, r: 46, firm: true }),
+    great: foe({ hp: 7000, armour: 5, speed: 2.5, hurt: 1000, reward: 0, r: 46, firm: true }),
 });
 /** `n` of a kind, one after the other. They walk as far apart as they are broad, whatever their pace: CLOSE. */
 const CLOSE = 0.74, run = (n, from, every, way, kind) => Array.from({ length: n }, (_, i) => [Math.round(from + i * every * CLOSE), way, kind]);
