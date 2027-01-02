@@ -415,7 +415,7 @@ A winter cold has swept through the nursery, and there are no guns: drive an amb
 
 ### The chestnut fort
 
-A tower defence in an autumn orchard. Chestnut men hold a round village in the middle of one winding road: once round the village, then a snake of four lanes, then in. A legion of tin and bottle caps marches along it. It takes about ten minutes, twice as long as most places.
+A tower defence in an autumn orchard. Chestnut men hold a round village in the middle of one winding road: once round the village, then a snake of four lanes, then in. A legion of tin and bottle caps marches along it. The orchard is wide, with long lanes. Giant apple trees stand round it under a painted autumn sky, and beyond the fence lie the things of the people who own it and of the child who made both armies. It takes about ten minutes, twice as long as most places.
 
 ![The chestnut fort with its towers between the lanes](img/hillfort.jpg)
 
@@ -426,6 +426,8 @@ A tower defence in an autumn orchard. Chestnut men hold a round village in the m
 3. **Stop the Great Tortoise**. Legate Blaszak rolls in on a fort of bottle caps on four thread reels. While its shell is closed, shoot two reels off with bolts or with an apple net: it stops where it is and opens, and every tower in reach hurts it. After 34 seconds two new reels are on and it rolls closed again. Below 42% of its strength it runs for the village.
 
 ![A wave on the winding road](img/hillfort-waves.jpg)
+
+**The boards.** Beside a place for a tower, a card shows the tower of the nearest price tag, or the one that stands there: what it does, its range, its damage (or what it does instead) and its price at levels 1, 2 and 3, with the present level marked. By the smithy the card shows the ballista. By the start there is a wooden notice board: stop on the plate with "?" before it to see all five towers in one table. No new wave sets out while you read and the road is empty.
 
 | Tower | Price | What it does | Good against |
 |---|---|---|---|

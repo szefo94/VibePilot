@@ -68,7 +68,7 @@ export const HILLFORT = {
     'The fort has fallen!': 'Gród padł!', 'The chestnut men put the palisade up again, and have gathered more acorns for you than last time': 'Kasztanowe ludziki znów stawiają częstokół i zebrały dla ciebie więcej żołędzi niż poprzednio',
 
     // Notes
-    'Drive onto one of the price tags round a stone ring between the lanes. Where two or three lanes are close, a tower gets to shoot more often.': 'Najedź na jedną z metek wokół kamiennego kręgu między pasami drogi. Gdzie dwa albo trzy pasy biegną blisko siebie, wieża częściej ma okazję strzelać.',
+    'Drive onto one of the price tags round a stone ring between the lanes. Where two or three lanes are close, a tower gets to shoot more often. To read about every tower, drive onto the plate with the question mark by the start.': 'Najedź na jedną z metek wokół kamiennego kręgu między pasami drogi. Gdzie dwa albo trzy pasy biegną blisko siebie, wieża częściej ma okazję strzelać. O wszystkich wieżach przeczytasz na płycie ze znakiem zapytania przy starcie.',
     'A stone has jammed the bow. Keep driving, the crew will have it free in a moment.': 'Kamień zaciął łuk balisty. Jedź dalej, załoga za chwilę go odblokuje.',
     'A tower is out of work. Drive near it and press [flares]: the horn wakes it up.': 'Jedna z wież nie działa. Podjedź do niej i naciśnij [flares]: róg ją obudzi.',
     'The small arrows show where the next wave comes from. Put up towers there, or call the wave early on the horn plate by the fort.': 'Małe strzałki pokazują, skąd przyjdzie następna fala. Postaw tam wieże albo wezwij falę wcześniej na płycie z rogiem przy grodzie.',
@@ -102,4 +102,29 @@ export const HILLFORT = {
     'Four thread reels! Do you know how many forms one thread reel takes? ... Is that chestnut soup I smell?': 'Cztery szpulki! Czy wiecie, ile formularzy trzeba wypełnić na jedną szpulkę? ... Czy to pachnie zupa z kasztanów?',
     'They have given him a bowl and a seat by the fire. He says he will report that the village could not be found.': 'Dostał miskę i miejsce przy ognisku. Mówi, że zamelduje, iż grodu nie udało się odnaleźć.',
     'Behind the last apple tree a warm light comes out of the ground, and it smells of roast chestnuts and bread': 'Za ostatnią jabłonią spod ziemi bije ciepłe światło i pachnie pieczonymi kasztanami i chlebem',
+
+    // The boards
+    'The board shows what every tower does. Drive off the plate to go on.': 'Na tablicy widać, co robi każda wieża. Zjedź z płyty, żeby grać dalej.',
+    'Slinger': 'Procarz',
+    'Husk thrower': 'Miotacz łupin',
+    'Wasp hive': 'Gniazdo os',
+    'Stone circle': 'Kamienny krąg',
+    'Stag totem': 'Totem jelenia',
+    'Your bolts go through two or three enemies in a line, and they reach eagles too': 'Twoje bełty przebijają dwóch albo trzech wrogów w jednym rzędzie i sięgają też orłów',
+    'Tower': 'Wieża',
+    'Range': 'Zasięg',
+    'What it does': 'Co robi',
+    'Acorns': 'Żołędzie',
+    'Damage per hit': 'Obrażenia za trafienie',
+    'Damage per second': 'Obrażenia na sekundę',
+    'Time between shots': 'Strzela co',
+    'Enemies per bolt': 'Wrogów na bełt',
+    'Enemies per swarm': 'Wrogów na rój',
+    'The sting lasts': 'Użądlenie trwa',
+    'Slows down by': 'Spowalnia o',
+    'Their armour': 'Pancerz wrogów',
+    'Towers faster by': 'Wieże szybsze o',
+    'Extra acorns per enemy': 'Dodatkowo za wroga',
+    'The towers of the fort': 'Wieże grodu',
+    'Where there are three numbers, they are for levels 1, 2 and 3. While you read and the road is empty, no new wave sets out.': 'Tam, gdzie są trzy liczby, dotyczą poziomów 1, 2 i 3. Póki czytasz, a droga jest pusta, nie rusza żadna nowa fala.',
 };

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: the chestnut fort is twice as large, and tells what its towers do
+- **The orchard has twice the length and twice the width:** the lanes are longer and the places for towers lie farther apart. The towers reach farther and the enemies march faster to fit it. The ballista and the enemies are the same size as before.
+- **A card beside the price tags** tells what the tower does, how far it reaches, how much harm it does and what it costs, at levels 1, 2 and 3, with the present level marked. At a tower that stands it shows that tower, and by the smithy it shows the ballista.
+- **A notice board by the start:** stop on the plate with the question mark to see all five towers in one table. No new wave sets out while you read and the road is empty.
+- **A new view all round:** a painted autumn sky with hills, a farm and standing stones, giant apple trees, and a meadow of grass, ferns, heather and toadstools.
+- **Beyond the fence** lie the things of the people who own the orchard and of the child who made both armies. Crows fly up from the fence, geese pass overhead and a hedgehog is out.
+- **Code:** `src/toybox/rooms/hillfortBoard.js`, `hillfortLand.js` and `hillfortOrchard.js` are new. The boards take their numbers from `src/sim/siege.js`.
+
 ### Toybox: the crab with the key is freed by staying close
 - **The castle's key has stuck in the hermit crab's thimble,** instead of him running off with it. It jams again and again: he stands, tugs at it with his claws and nearly falls over. Swim into the dashed circle round him and stay there, and the key turns until it comes out, as with the broken wind-up toys. Nothing is lost when you swim out.
 - **Target time:** 35 seconds instead of 45.

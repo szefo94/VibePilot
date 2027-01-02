@@ -27,11 +27,11 @@
  */
 const spec = o => Object.freeze({ splash: 0, air: true, ...o });
 export const TOWERS = Object.freeze({
-    sling: spec({ cost: 30, range: 178, rate: 32, power: 11 }),
-    husk: spec({ cost: 45, range: 200, rate: 96, power: 27, splash: 50, air: false }),
-    hive: spec({ cost: 45, range: 165, rate: 74, power: 0.17, lasts: 260 }),
-    ring: spec({ cost: 35, range: 150, rate: 15, power: 0, slow: 0.6 }),
-    stag: spec({ cost: 40, range: 190, rate: 60, power: 0, haste: 0.2 }),
+    sling: spec({ cost: 30, range: 320, rate: 32, power: 11 }),
+    husk: spec({ cost: 45, range: 360, rate: 96, power: 27, splash: 62, air: false }),
+    hive: spec({ cost: 45, range: 300, rate: 74, power: 0.17, lasts: 260 }),
+    ring: spec({ cost: 35, range: 270, rate: 15, power: 0, slow: 0.6 }),
+    stag: spec({ cost: 40, range: 345, rate: 60, power: 0, haste: 0.2 }),
 });
 export const KINDS = Object.freeze(Object.keys(TOWERS));
 const step = (cost, power, reach) => Object.freeze({ cost, power, reach });
@@ -39,7 +39,7 @@ export const STEPS = Object.freeze([null, step(0, 1, 1), step(45, 1.75, 1.08), s
 export const TOP = 3, SELL = 0.7, START = 95;
 /** The ballista: a bolt goes through `through` of them in a line. The pot and the horn come back by themselves. */
 export const BOW = Object.freeze([null, { power: 11, rate: 52, through: 2, cost: 0 }, { power: 19, rate: 48, through: 2, cost: 60 }, { power: 32, rate: 44, through: 3, cost: 110 }].map(Object.freeze));
-export const REACH = 330, POT = Object.freeze({ power: 34, r: 66, range: 250, burns: 150 }), HORN = Object.freeze({ r: 215, lasts: 360, haste: 1.6 });
+export const REACH = 500, POT = Object.freeze({ power: 34, r: 84, range: 380, burns: 150 }), HORN = Object.freeze({ r: 390, lasts: 360, haste: 1.6 });
 
 // --- Who comes ---
 /**
@@ -48,17 +48,18 @@ export const REACH = 330, POT = Object.freeze({ power: 34, r: 66, range: 250, bu
  */
 const foe = o => Object.freeze({ armour: 0, heals: 0, throws: 0, flies: false, firm: false, ...o });
 export const FOES = Object.freeze({
-    legion: foe({ hp: 48, armour: 2, speed: 1.45, hurt: 6, reward: 5, r: 13 }),
-    scout: foe({ hp: 28, speed: 2.4, hurt: 5, reward: 4, r: 11 }),
-    tortoise: foe({ hp: 200, armour: 12, speed: 1.05, hurt: 18, reward: 15, r: 24 }),
-    signifer: foe({ hp: 90, armour: 2, speed: 1.4, hurt: 8, reward: 12, r: 14, heals: 0.1 }),
-    onager: foe({ hp: 230, armour: 4, speed: 0.98, hurt: 20, reward: 20, r: 24, throws: 330 }),
-    ram: foe({ hp: 460, armour: 10, speed: 0.9, hurt: 40, reward: 28, r: 28, firm: true }),
-    rider: foe({ hp: 62, armour: 2, speed: 2.05, hurt: 10, reward: 8, r: 17 }),
-    eagle: foe({ hp: 50, speed: 1.5, hurt: 9, reward: 8, r: 15, flies: true }),
-    great: foe({ hp: 8200, armour: 5, speed: 0.95, hurt: 1000, reward: 0, r: 46, firm: true }),
+    legion: foe({ hp: 48, armour: 2, speed: 2.3, hurt: 6, reward: 5, r: 13 }),
+    scout: foe({ hp: 28, speed: 3.7, hurt: 5, reward: 4, r: 11 }),
+    tortoise: foe({ hp: 200, armour: 12, speed: 1.75, hurt: 18, reward: 15, r: 24 }),
+    signifer: foe({ hp: 90, armour: 2, speed: 2.25, hurt: 8, reward: 12, r: 14, heals: 0.1 }),
+    onager: foe({ hp: 230, armour: 4, speed: 1.65, hurt: 20, reward: 20, r: 24, throws: 330 }),
+    ram: foe({ hp: 410, armour: 10, speed: 1.5, hurt: 40, reward: 28, r: 28, firm: true }),
+    rider: foe({ hp: 62, armour: 2, speed: 3.2, hurt: 10, reward: 8, r: 17 }),
+    eagle: foe({ hp: 50, speed: 2.5, hurt: 9, reward: 8, r: 15, flies: true }),
+    great: foe({ hp: 6800, armour: 5, speed: 1.6, hurt: 1000, reward: 0, r: 46, firm: true }),
 });
-const run = (n, from, every, way, kind) => Array.from({ length: n }, (_, i) => [from + i * every, way, kind]);
+/** `n` of a kind, one after the other. They walk as far apart as they are broad, whatever their pace: CLOSE. */
+const CLOSE = 0.74, run = (n, from, every, way, kind) => Array.from({ length: n }, (_, i) => [Math.round(from + i * every * CLOSE), way, kind]);
 const wave = (tough, ...lists) => Object.freeze({ tough, list: Object.freeze(lists.flat().sort((a, b) => a[0] - b[0])) });
 /** `gate`: in from the south, the whole way round. `breach`: from the second stage on, through the broken fence in the east, past half of the road. `sky`: the eagles. */
 export const ACTS = Object.freeze([
@@ -80,9 +81,9 @@ export const ACTS = Object.freeze([
 ]);
 /** The Great Tortoise: what its four reels can take, how many have to go before it stops, its cohorts and its stones while it stands, how long until two reels are mended and it rolls on; below `flees` it runs. */
 export const GREAT = Object.freeze({ reels: 4, reel: 110, stops: 2, volley: 260, warns: 75, calls: 660, mends: 34 * 60, flees: 0.42, runs: 1.45, shut: 12 });
-export const TRAP = Object.freeze({ power: 190, share: 0.16, r: 88, stuns: 170, grows: 26 * 60 });
+export const TRAP = Object.freeze({ power: 190, share: 0.16, r: 105, stuns: 170, grows: 26 * 60 });
 
-const FIRST = 20 * 60, REST = 9 * 60, LATEST = 26 * 60, OUT = 430;
+const FIRST = 17 * 60, REST = 8 * 60, LATEST = 23 * 60, OUT = 430;
 const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 /**
  * @param {{ roads: object, pads: { x: number, z: number }[], traps?: { x: number, z: number, at: { x: number, z: number } }[], acts?: typeof ACTS, ease?: number }} opts
@@ -167,7 +168,7 @@ export function createSiege({ roads, pads, traps = [], acts = ACTS, ease = 1 }) 
         const calm = t.kind === 'hive' ? seen.filter(f => f.venom < 60) : seen, best = first(calm.length ? calm : seen); t.yaw = Math.atan2(best.x - t.x, best.z - t.z);
         if (t.kind === 'sling') { shot({ x: best.x, z: best.z, foe: best }); hurt(best, k.power * up.power, 0, 'sling'); }
         if (t.kind === 'husk') { const { x, z } = best; shot({ x, z, foe: best }); for (const f of round(x, z, k.splash, o => !FOES[o.kind].flies)) hurt(f, k.power * up.power, 0.25, 'husk'); }
-        if (t.kind === 'hive') { shot({ x: best.x, z: best.z, foe: best }); const pair = calm.filter(f => f !== best && dist(f.x, f.z, best.x, best.z) < 60).slice(0, t.level - 1); for (const f of [best, ...pair]) { f.venom = k.lasts; f.sting = Math.max(f.venom > 0 ? f.sting : 0, k.power * up.power); } }
+        if (t.kind === 'hive') { shot({ x: best.x, z: best.z, foe: best }); const pair = calm.filter(f => f !== best && dist(f.x, f.z, best.x, best.z) < 90).slice(0, t.level - 1); for (const f of [best, ...pair]) { f.venom = k.lasts; f.sting = Math.max(f.venom > 0 ? f.sting : 0, k.power * up.power); } }
     }
     function out(t) { t.out = OUT; say('out', { tower: t }); }
     /** A stone in the air: seen from where it is thrown, and where it comes down. */
@@ -176,12 +177,12 @@ export function createSiege({ roads, pads, traps = [], acts = ACTS, ease = 1 }) 
     function walk(f, dt) {
         const k = FOES[f.kind]; for (const q of ['slow', 'weak', 'quick']) f[q] = Math.max(0, f[q] - dt);
         if (f.venom > 0) { f.venom -= dt; hurt(f, f.sting * dt, 1, 'hive'); if (f.hp <= 0) return; }
-        if (k.heals) for (const o of round(f.x, f.z, 105)) if (o !== f && o.kind !== 'great') { o.quick = 12; o.hp = Math.min(o.maxHp, o.hp + k.heals * dt); }
+        if (k.heals) for (const o of round(f.x, f.z, 140)) if (o !== f && o.kind !== 'great') { o.quick = 12; o.hp = Math.min(o.maxHp, o.hp + k.heals * dt); }
         if (f.stun > 0) { f.stun = Math.max(0, f.stun - dt); return; }
         if (f.kind === 'great' && great(f, dt)) return;
         if (k.throws) {
-            if (f.aims > 0) { if ((f.aims -= dt) <= 0) { const t = nearest(f, 270); if (t) stone(f, t, 55, 'onager'); } return; }
-            if ((f.throws -= dt) <= 0) { f.throws = k.throws; if (nearest(f, 250)) { f.aims = 60; say('aims', { foe: f }); return; } }
+            if (f.aims > 0) { if ((f.aims -= dt) <= 0) { const t = nearest(f, 480); if (t) stone(f, t, 55, 'onager'); } return; }
+            if ((f.throws -= dt) <= 0) { f.throws = k.throws; if (nearest(f, 450)) { f.aims = 60; say('aims', { foe: f }); return; } }
         }
         const drag = f.slow > 0 ? (k.firm ? 1 - (1 - f.pace) * 0.4 : f.pace) : 1; f.s += k.speed * (f.mode === 'runs' ? GREAT.runs : 1) * drag * (f.quick > 0 ? 1.2 : 1) * dt;
         while (f.s >= f.edge.len) { const on = roads.out[f.edge.to][0]; if (!on) { f.hp = 0; me.leaked++; me.health = Math.max(0, me.health - k.hurt); say('leak', { foe: f }); return; } f.s -= f.edge.len; f.edge = on; }
@@ -192,8 +193,8 @@ export function createSiege({ roads, pads, traps = [], acts = ACTS, ease = 1 }) 
     function great(f, dt) {
         if (f.mode !== 'stands') return false;
         if ((f.mends -= dt) <= 0) { f.mode = 'shell'; f.reels = f.reels.map((h, i) => (i < GREAT.stops ? GREAT.reel * ease * me.mercy : h)); say('mended', { foe: f }); return false; }
-        if ((f.volley -= dt) <= 0) { f.volley = GREAT.volley; const list = me.towers.filter(t => t.level && t.out <= 0 && dist(t.x, t.z, f.x, f.z) < 300).sort((a, b) => dist(a.x, a.z, f.x, f.z) - dist(b.x, b.z, f.x, f.z)); if (list[0]) stone(f, list[0], GREAT.warns, 'great'); if (me.player) stone(f, { x: me.player.x, z: me.player.z }, GREAT.warns, 'great'); }
-        if ((f.calls -= dt) <= 0) { f.calls = GREAT.calls; for (let i = 0; i < 3; i++) put('legion', 'gate', Math.max(0, f.s - 20 - i * 34), 2, f.edge); say('cohort', { foe: f }); }
+        if ((f.volley -= dt) <= 0) { f.volley = GREAT.volley; const list = me.towers.filter(t => t.level && t.out <= 0 && dist(t.x, t.z, f.x, f.z) < 520).sort((a, b) => dist(a.x, a.z, f.x, f.z) - dist(b.x, b.z, f.x, f.z)); if (list[0]) stone(f, list[0], GREAT.warns, 'great'); if (me.player) stone(f, { x: me.player.x, z: me.player.z }, GREAT.warns, 'great'); }
+        if ((f.calls -= dt) <= 0) { f.calls = GREAT.calls; for (let i = 0; i < 3; i++) put('legion', 'gate', Math.max(0, f.s - 20 - i * 44), 2, f.edge); say('cohort', { foe: f }); }
         return true;
     }
 
@@ -203,7 +204,7 @@ export function createSiege({ roads, pads, traps = [], acts = ACTS, ease = 1 }) 
         while (queue.length && me.clock >= queue[0][0]) { const [, way, kind] = queue.shift(); put(kind, way); }
         if (!queue.length && me.wave < me.waves.length) {
             if (me.wave && !me.foes.length) me.wait = Math.min(me.wait, REST);
-            if ((me.wait -= dt) <= 0) { const kept = Math.min(12, Math.floor(me.acorns * 0.06)); queue = [...me.waves[me.wave++].list]; me.clock = 0; me.wait = LATEST; if (kept) earn(kept); say('wave', { wave: me.wave, kept }); }
+            if (!(me.reading && !me.foes.length) && (me.wait -= dt) <= 0) { const kept = Math.min(12, Math.floor(me.acorns * 0.06)); queue = [...me.waves[me.wave++].list]; me.clock = 0; me.wait = LATEST; if (kept) earn(kept); say('wave', { wave: me.wave, kept }); }
         }
         for (const f of [...me.foes]) if (f.hp > 0) walk(f, dt);
         for (const p of me.fires) { p.t -= dt; for (const f of round(p.x, p.z, p.r, o => !FOES[o.kind].flies)) hurt(f, 0.07 * (1 + me.bow) * dt, 1, 'bow'); } me.fires = me.fires.filter(p => p.t > 0);
