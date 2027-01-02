@@ -14,6 +14,7 @@
  *     level             how good the bow is (sim/siege.js BOW) · jam: frames until it works again · wound: 0 … 1
  *     targets()         [{ x, z, r, first, rest }] what it may snap onto, given by the fort; `first`: rather this than what walks; `rest`: only when the player points at it
  *     onBolt(x, z, yaw), onPot(x, z), onHorn(x, z)      callbacks of the stage; without one the key does nothing
+ *     look              { eye, at }: the camera goes there instead, to show something; null: back behind the ballista
  *     high              seen from high up, to look over several lanes; false: from close behind
  *     blocks            [{ x, z, r }] what it cannot drive through besides the solids
  *     shove(dx, dz), clear()
@@ -33,20 +34,20 @@ import { solidWorld } from '../../world/solidWorld.js';
 import { plane } from '../plane.js';
 import { keepOut, newRide, roll, turnWheels, wheeled } from './farmDrive.js';
 
-const F = groundLevel, RIDE = 12, SEAT = { close: 0.82, normal: 1, far: 1.28 }, POINTS = [[0, 20, 16], [0, 0, 16], [0, -22, 16]], EYE = { back: 190, up: 168, ahead: 84 }, ABOVE = { back: 238, up: 290, ahead: 92 };
-export const GEAR = wheeled({ speed: 3.3, back: 2.3, ease: 0.085, brake: 0.16, steers: 19, fixed: -19 });
+const F = groundLevel, RIDE = 12, SEAT = { close: 0.82, normal: 1, far: 1.28 }, POINTS = [[0, 20, 16], [0, 0, 16], [0, -22, 16]], EYE = { back: 190, up: 168, ahead: 84 }, ABOVE = { back: 300, up: 318, ahead: 165 };
+export const GEAR = wheeled({ speed: 5.4, back: 3.6, ease: 0.085, brake: 0.16, steers: 19, fixed: -19 });
 /** How near it has to point to snap on, how long the hand has to rest until the bow looks for somebody itself, how fast it turns then. */
 export const AIM = Object.freeze({ snap: 0.16, child: 0.36, rests: 80, turn: 0.07 });
 const near = (a, b, k, dt) => a + (b - a) * (1 - Math.pow(1 - k, dt)), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export const rig = {
-    t: newRide(), cab: 0, yaw: 0, at: { x: 0, z: 0 }, level: 1, jam: 0, wound: 1, high: true, blocks: [], targets: null, onBolt: null, onPot: null, onHorn: null,
+    t: newRide(), cab: 0, yaw: 0, at: { x: 0, z: 0 }, level: 1, jam: 0, wound: 1, high: true, blocks: [], targets: null, onBolt: null, onPot: null, onHorn: null, look: null,
     shove(dx, dz) { rig.t.px += dx; rig.t.pz += dz; addShake(0.3); },
-    clear() { rig.targets = rig.onBolt = rig.onPot = rig.onHorn = null; rig.blocks.length = 0; rig.jam = 0; },
+    clear() { rig.look = rig.targets = rig.onBolt = rig.onPot = rig.onHorn = null; rig.blocks.length = 0; rig.jam = 0; },
 };
 
 function makeBallista() {
-    let m = null, snap = true, idle = 999, cool = 0, blow = 0, lift = 0, lean = 0, height = 0, turned = 0, reach = 170, want = null, ring = null, line = null, click = 0, _v = null, _w = null, _e = null;
+    let m = null, snap = true, idle = 999, cool = 0, blow = 0, lift = 0, lean = 0, height = 0, glance = 0, seen = null, turned = 0, reach = 240, want = null, ring = null, line = null, click = 0, _v = null, _w = null, _e = null;
     const pose = () => { const t = rig.t; plane.position.set(t.x, F + RIDE, t.z); plane.quaternion.setFromEuler(_e.set(0, t.heading, 0)); plane.updateMatrixWorld(true); };
     const list = () => rig.targets?.() ?? [], bearing = o => Math.atan2(o.x - rig.t.x, o.z - rig.t.z), dist = o => Math.hypot(o.x - rig.t.x, o.z - rig.t.z);
     /** The one the bow nearly points at, or null. */
@@ -54,7 +55,7 @@ function makeBallista() {
     const closest = () => list().reduce((a, o) => { if (o.rest) return a; const d = dist(o) - (o.first ? 60 : 0); return d < REACH && (!a || d < a.d) ? { d, o } : a; }, null)?.o ?? null;
     function aim(dt, input) {
         const pushed = Math.abs(input.mouseX) > 0.004 || Math.abs(input.mouseY) > 0.02; idle = pushed ? 0 : idle + dt; const before = rig.t.heading + rig.cab; let to = null;
-        if (want) { to = want; idle = AIM.rests; } else if (pushed) { rig.cab = wrap(rig.cab - input.mouseX * 1.35); reach = clamp(reach + input.mouseY * 120, 70, POT.range); } else if (idle > AIM.rests) to = closest();
+        if (want) { to = want; idle = AIM.rests; } else if (pushed) { rig.cab = wrap(rig.cab - input.mouseX * 1.35); reach = clamp(reach + input.mouseY * 180, 70, POT.range); } else if (idle > AIM.rests) to = closest();
         if (to) { rig.cab = wrap(rig.cab + clamp(wrap(bearing(to) - before), -AIM.turn * dt, AIM.turn * dt)); reach = near(reach, clamp(dist(to), 70, POT.range), 0.15, dt); }
         want = null; const o = caught(); rig.caught = o; rig.yaw = o ? bearing(o) : rig.t.heading + rig.cab; const r = o && !pushed ? clamp(dist(o), 70, POT.range) : reach; rig.at.x = rig.t.x + Math.sin(rig.yaw) * r; rig.at.z = rig.t.z + Math.cos(rig.yaw) * r;
     }
@@ -73,7 +74,7 @@ function makeBallista() {
             m = ballistaModel(); m.root.position.y = -RIDE; const flatLook = { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8 };
             ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff8a3a, ...flatLook })); line = new THREE.Mesh(new THREE.PlaneGeometry(3, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: 0xfff0c0, ...flatLook })); for (const o of [ring, line]) { o.renderOrder = 6; o.userData.noHit = true; o.visible = false; } return m.root;
         },
-        board() { rig.cab = 0; reach = 170; scene.add(ring, line); }, leave() { scene.remove(ring, line); },
+        board() { rig.cab = 0; reach = 240; scene.add(ring, line); }, leave() { scene.remove(ring, line); },
         place(position, heading) { rig.t = newRide(position.x, position.z, heading); rig.cab = 0; turned = 0; idle = 999; cool = 0; rig.wound = 1; snap = true; pose(); },
         aimAt(p) { want = p; }, aimed: (x, z) => Math.abs(wrap(Math.atan2(x - rig.t.x, z - rig.t.z) - rig.yaw)) < 0.05,
         fly(dt, input) {
@@ -91,7 +92,7 @@ function makeBallista() {
         touch: () => true,
         camera(dt, camera) { // behind it and high up, a little round to where the bow points
             const t = rig.t, k = SEAT[settings.cameraView] ?? 1, a = t.heading + clamp(turned, -1.6, 1.6) * 0.22, s = Math.sin(a), c = Math.cos(a); height = snap ? +rig.high : near(height, rig.high ? 1 : 0, 0.03, dt); const at = key => EYE[key] + (ABOVE[key] - EYE[key]) * height;
-            _v.set(t.x - s * at('back') * k, F + at('up') * k, t.z - c * at('back') * k); camera.position.lerp(_v, snap ? 1 : 1 - Math.pow(0.92, dt)); snap = false; camera.lookAt(_w.set(t.x + s * at('ahead'), F + 12, t.z + c * at('ahead')));
+            _v.set(t.x - s * at('back') * k, F + at('up') * k, t.z - c * at('back') * k); _w.set(t.x + s * at('ahead'), F + 12, t.z + c * at('ahead')); glance = snap ? 0 : near(glance, rig.look ? 1 : 0, 0.09, dt); if (rig.look) { seen.copy(rig.look.at); _v.copy(rig.look.eye); } camera.position.lerp(_v, snap ? 1 : 1 - Math.pow(rig.look ? 0.9 : 0.92, dt)); snap = false; camera.lookAt(_w.lerp(seen, glance));
         },
         aim(origin, dir) { origin.copy(plane.position); dir.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw)); },
         use(action) {
@@ -106,6 +107,6 @@ function makeBallista() {
         labels: { shoot: 'BOLT', missile: 'TAR', flare: 'CARNYX' },
         sound: { wave: 'triangle', hz: [30, 58], cut: [160, 480], beat: [7, 16], depth: 0.7, gain: [0.014, 0.034] }, debris: [0x8a6844, 0x6a4c32, 0xe2c490, 0x3f6fb0, 0x6b2f14, 0xe2b048],
     };
-    me.velocity = new THREE.Vector3(); _v = new THREE.Vector3(); _w = new THREE.Vector3(); _e = new THREE.Euler(0, 0, 0, 'YXZ'); return me;
+    me.velocity = new THREE.Vector3(); seen = new THREE.Vector3(); _v = new THREE.Vector3(); _w = new THREE.Vector3(); _e = new THREE.Euler(0, 0, 0, 'YXZ'); return me;
 }
 export const chestnutBallista = makeBallista();

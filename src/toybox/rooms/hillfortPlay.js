@@ -23,14 +23,18 @@ import { rig } from '../../player/vehicles/ballista.js';
 import { FOES, HORN, KINDS, POT, REACH, TOP, TRAP, createSiege } from '../../sim/siege.js';
 import { rangeRing } from '../rangeRing.js';
 import { plateMap, plateMesh } from '../turretShop.js';
-import { crowns, shields, sway } from './hillfortLook.js';
-import { FORGE, FORT, HORN_PLATE, NODES, PADS, ROADS, TAG, TREES } from './hillfortMap.js';
+import { sway } from './hillfortLand.js';
+import { crowns, shields } from './hillfortLook.js';
+import { canvasTexture } from '../../world/roomKit.js';
+import { boardView, boards } from './hillfortBoard.js';
+import { BOARD, FORGE, FORT, HORN_PLATE, NODES, PADS, ROADS, TAG, TREES } from './hillfortMap.js';
 import * as M from './hillfortModels.js';
+import { stepOrchard } from './hillfortOrchard.js';
 import { rnd } from './spaceKit.js';
 
 const F = groundLevel, TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const GOLD = [1, 0.8, 0.34], LEAFY = [0.86, 0.5, 0.16], DUST = [0.66, 0.53, 0.36], MIST = [0.7, 0.9, 1], STEEL = [0.85, 0.9, 0.96], SMOKE = [0.66, 0.64, 0.62], PITCH = [1, 0.55, 0.16], WASP = [1, 0.78, 0.2], RUNE = [0.5, 0.85, 1];
-const DWELL = 32, SELLS = 95, CALLS = 45, MORE = 0x4c9a58, GREY = 0x8a8a86, BLOOD = 0xc8392c;
+const CARD = 150, DWELL = 32, SELLS = 95, CALLS = 45, MORE = 0x4c9a58, GREY = 0x8a8a86, BLOOD = 0xc8392c;
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const turn = (from, to, most) => from + Math.max(-most, Math.min(most, wrap(to - from)));
 const from = (o, x = rig.t.x, z = rig.t.z) => Math.hypot(o.x - x, o.z - z), hex = c => `#${c.toString(16).padStart(6, '0')}`, quiet = m => { m.userData.noHit = true; m.castShadow = false; return m; };
@@ -47,12 +51,12 @@ function makePad(p, i, maps) {
 }
 /** Small arrows that run along the roads the next wave takes; the eagles' way is blue and in the air. */
 function makeArrows() {
-    const MOST = 300, STEP = 62, shape = new THREE.Shape(); [[-9, -7], [0, 3], [9, -7], [9, -1], [0, 10], [-9, -1]].forEach(([x, y], i) => shape[i ? 'lineTo' : 'moveTo'](x, y));
+    const MOST = 360, STEP = 92, shape = new THREE.Shape(); [[-9, -7], [0, 3], [9, -7], [9, -1], [0, 10], [-9, -1]].forEach(([x, y], i) => shape[i ? 'lineTo' : 'moveTo'](x, y));
     const mesh = quiet(new THREE.InstancedMesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2), lit(0xffffff, { opacity: 0.9, ...onFloor }), MOST)); mesh.frustumCulled = false; mesh.renderOrder = 4; mesh.count = 0; scene.add(mesh); const at = {};
     return (ways, t) => {
         mesh.visible = ways.length > 0; if (!mesh.visible) return; let n = 0; const seen = new Set(), sky = ways.includes('sky'); for (const way of ways) for (let node = way; ROADS.out[node][0]; node = ROADS.out[node][0].to) seen.add(ROADS.out[node][0]);
         mesh.material.opacity = 0.7 + 0.2 * Math.sin(t * 0.09);
-        for (const e of seen) { const air = sky && e.from === 'sky'; for (let s = (t * 1.1) % STEP; s < e.len && n < MOST; s += STEP) { ROADS.at(e, s, at); mesh.setMatrixAt(n, _m.compose(_v.set(at.x, F + (air ? 60 : 3.4), at.z), _q.setFromAxisAngle(UP, at.yaw), _s.setScalar((air ? 1.3 : 1) * Math.min(1, s / 30, (e.len - s) / 30)))); mesh.setColorAt(n++, _c.setHex(air ? 0x3f9ae8 : 0xe0342a)); } }
+        for (const e of seen) { const air = sky && e.from === 'sky'; for (let s = (t * 1.1) % STEP; s < e.len && n < MOST; s += STEP) { ROADS.at(e, s, at); mesh.setMatrixAt(n, _m.compose(_v.set(at.x, F + (air ? 60 : 3.4), at.z), _q.setFromAxisAngle(UP, at.yaw), _s.setScalar((air ? 1.8 : 1.5) * Math.min(1, s / 30, (e.len - s) / 30)))); mesh.setColorAt(n++, _c.setHex(air ? 0x3f9ae8 : 0xe0342a)); } }
         mesh.count = n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     };
 }
@@ -88,18 +92,19 @@ export function createSite() {
     const pads = PADS.map((p, i) => makePad(p, i, maps)), arrows = makeArrows(), bars = makeBars(), shots = makeShots(), great = M.greatTortoise(); great.root.position.set(NODES.gate[0], F, NODES.gate[1] - 150); scene.add(great.root);
     const plate = (o, map) => { const m = plateMesh(map); m.position.set(o.x, F + 2.6, o.z); m.scale.setScalar(o.r); scene.add(m); return { ...o, mesh: m, dwell: 0, left: true }; };
     const forgeMaps = [60, 110].map(n => paint('forge', n)), forge = plate(FORGE, forgeMaps[0]), horn = plate(HORN_PLATE, plateMap('call', '+ 1/s', { coin: M.acornCoin, tint: hex(BLOOD), icons: { call(c, m) { c.lineWidth = 15; c.beginPath(); c.moveTo(m - 46, 124); c.quadraticCurveTo(m + 10, 118, m + 14, 64); c.stroke(); c.beginPath(); c.moveTo(m - 2, 66); c.lineTo(m + 30, 66); c.lineTo(m + 52, 34); c.lineTo(m - 20, 40); c.fill(); } } }));
+    const sign = plate(BOARD, canvasTexture(256, 256, (c, w) => { const m = w / 2; c.fillStyle = '#fbf3df'; c.beginPath(); c.arc(m, m, m - 2, 0, TAU); c.fill(); c.lineWidth = 20; c.strokeStyle = c.fillStyle = '#8a5a2a'; c.beginPath(); c.arc(m, m, m - 13, 0, TAU); c.stroke(); c.textAlign = 'center'; c.font = `800 ${190}px Georgia, serif`; c.fillText('?', m, 194); })), page = boards();
     const trees = TREES.map((o, i) => { const net = M.appleNet(), sign = disc(3, 11, 0xd8281e, 1), eye = disc(0, 4.4, 0xfff2dc, 1), mark = disc(TRAP.r - 3, TRAP.r, 0xd8502a, 0.5), board = quiet(new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 2.6, 28), new THREE.MeshStandardMaterial({ color: 0xf2e2bc, roughness: 0.8 }))), face = new THREE.Group(); board.rotation.x = Math.PI / 2; sign.rotation.x = eye.rotation.x = Math.PI / 2; sign.position.z = 1.6; eye.position.z = 1.7; face.add(board, sign, eye); face.position.set(o.x, F + 46, o.z); net.root.position.set(o.at.x, F + 78, o.at.z); mark.position.set(o.at.x, F + 3.2, o.at.z); scene.add(net.root, face, mark); return { ...o, i, net, face, mark, sign, grow: 1, swing: 0 }; });
-    const foes = new Map(), waiting = [], fires = new Map(), stones = new Map(), huts = Array.from({ length: 5 }, (_, i) => { const a = FORT.gate * Math.PI / 180 + Math.PI / 5 + i * TAU / 5; return [Math.sin(a) * 47, Math.cos(a) * 47]; });
+    const foes = new Map(), waiting = [], fires = new Map(), stones = new Map(), huts = Array.from({ length: 5 }, (_, i) => { const a = FORT.gate * Math.PI / 180 + Math.PI / 5 + i * TAU / 5; return [Math.sin(a) * 47 * FORT.size, Math.cos(a) * 47 * FORT.size]; });
     let t = 0, queued = '', hush = 0;
 
-    const blocks = () => { rig.blocks.length = 0; rig.blocks.push(...siege.towers.filter(o => o.level).map(o => ({ x: o.x, z: o.z, r: TAG.solid }))); if (site.block) rig.blocks.push(site.block); };
+    const blocks = () => { rig.blocks.length = 0; rig.blocks.push(...siege.towers.filter(o => o.level).map(o => ({ x: o.x, z: o.z, r: TAG.solid }))); for (let i = -2; i < 3; i++) rig.blocks.push({ x: BOARD.post.x + Math.cos(BOARD.turn) * i * 62, z: BOARD.post.z - Math.sin(BOARD.turn) * i * 62, r: 34 }); if (site.block) rig.blocks.push(site.block); };
     const now = (kind, every = 0) => { if (every && t < hush) return; hush = t + every; _playHillfort(kind); };
 
     // --- What the ballista drives onto
     function shop(dt) {
         site.on = null; const open = site.open && !siege.lost;
         for (const v of pads) {
-            const o = siege.towers[v.i], offers = open ? siege.offers(v.i) : [], near = from(v.p) < 230;
+            const o = siege.towers[v.i], offers = open ? siege.offers(v.i) : [], near = from(v.p) < 340;
             for (const tag of [...v.tags, ...v.more, v.sell]) {
                 const sells = tag.what === 'sell', shown = offers.includes(tag.what) && (tag.what !== 'more' || v.more.indexOf(tag) === o.level - 1) && (!sells || near), price = shown ? siege.price(tag.what, v.i) : 0, can = siege.acorns >= price, on = shown && from(tag) < TAG.r + 4, need = sells ? SELLS : DWELL;
                 tag.size += ((shown ? (near ? 1 : 0.6) * (sells ? 0.72 : 1) : 0) - tag.size) * Math.min(1, 0.16 * dt); tag.mesh.visible = tag.size > 0.05; if (!tag.mesh.visible) { tag.dwell = 0; continue; }
@@ -114,6 +119,15 @@ export function createSite() {
             if (on && works && o.left) site.on = { i: -1, what, price, need: Math.max(0, price - siege.acorns) };
             if (o.dwell >= need) { o.dwell = 0; o.left = false; if (what === 'forge') { if (siege.forge()) site.forged?.(siege.bow); } else siege.call(); }
         }
+    }
+
+    /** The card of the tower the ballista is at, or the whole table at the notice board. */
+    let beside = null; const view = { eye: new THREE.Vector3(), at: new THREE.Vector3() };
+    function read() {
+        const at = site.open && !siege.lost && from(BOARD) < BOARD.r + 8; siege.reading = at; rig.look = at ? boardView(camera, view) : null; document.body.classList.toggle('at-board', at); sign.mesh.rotation.y = rig.t.heading + Math.PI; sign.mesh.scale.setScalar(BOARD.r * (at ? 1.12 : 1));
+        const pad = site.open && !at ? pads.find(v => from(v.p) < CARD) : null; if (!pad) { beside = null; page.card(site.open && !at && siege.forgeCost && from(FORGE) < FORGE.r + 26 ? 'bow' : null, siege.bow); return; }
+        const o = siege.towers[pad.i]; if (o.level) { beside = null; page.card(o.kind, o.level); return; }
+        const near = pad.tags.reduce((a, b) => (from(b) < from(a) ? b : a)); if (!beside || !pad.tags.includes(beside) || from(near) < from(beside) - 9) beside = near; page.card(beside.what, 0);
     }
 
     // --- What the rules did
@@ -143,7 +157,7 @@ export function createSite() {
     function show(dt) {
         for (const v of pads) {
             const o = siege.towers[v.i]; if (v.kind !== o.kind) { if (v.model) scene.remove(v.model.root); v.kind = o.kind; v.level = 0; v.model = o.kind ? M.tower(o.kind) : null; if (v.model) { v.model.root.position.set(o.x, F, o.z); v.model.head.rotation.y = o.yaw || Math.atan2(-o.x, -o.z); scene.add(v.model.root); } }
-            const on = site.on?.i === v.i && site.on.what !== 'sell' ? site.on : null, what = on && on.what !== 'more' ? on.what : o.kind, level = on ? o.level + 1 : o.level, near = from(v.p) < 120;
+            const on = site.on?.i === v.i && site.on.what !== 'sell' ? site.on : null, what = on && on.what !== 'more' ? on.what : o.kind, level = on ? o.level + 1 : o.level, near = from(v.p) < 150;
             if (!what || !(on || near || site.rings)) v.circle.reach(0); else { v.circle.material.color.setHex(M.TINT[what]); v.circle.reach(siege.reach(what, Math.min(TOP, level))).strong(!!on || near); }
             if (!v.model) continue; if (v.level !== o.level) { v.model.level(v.level = o.level); v.grow = 0; } v.grow = Math.min(1, v.grow + 0.05 * dt); const size = 0.94 + 0.08 * o.level; v.model.root.scale.setScalar(size * (v.grow < 1 ? 1 + 0.35 * Math.sin(v.grow * 9) * (1 - v.grow) : 1));
             v.kick = Math.max(0, v.kick - (o.kind === 'husk' ? 0.022 : 0.05) * dt); if (v.model.turns) v.model.head.rotation.y = turn(v.model.head.rotation.y, o.yaw || v.model.head.rotation.y, 0.2 * dt); v.model.pose(o.out > 0 ? 0 : v.kick, o.out > 0 ? 0 : t); v.model.root.rotation.z += ((o.out > 0 ? 0.16 : 0) - v.model.root.rotation.z) * Math.min(1, 0.12 * dt);
@@ -163,16 +177,16 @@ export function createSite() {
         waiting.forEach((m, i) => { m.body.position.y = m.y + Math.abs(Math.sin(t * 0.08 + i * 2)) * 3; m.pose?.(t, { aims: 0, throws: 0 }); });
         for (const o of trees) { const q = siege.traps[o.i], ripe = q.wait <= 0; o.swing += dt; if (ripe) o.net.root.visible = true; o.grow = Math.min(1, o.grow + 0.03 * dt); if (ripe && o.net.root.visible) { o.net.root.scale.setScalar(0.4 + 0.6 * o.grow); o.net.root.rotation.z = 0.05 * Math.sin(o.swing * 0.03 + o.i); } o.mark.visible = ripe && site.open; o.mark.material.opacity = 0.3 + 0.15 * Math.sin(t * 0.08); o.sign.material.color.setHex(ripe ? 0xe0281e : 0x8a8078); o.face.rotation.y = turn(o.face.rotation.y, Math.atan2(rig.t.x - o.x, rig.t.z - o.z), 0.08 * dt); o.face.scale.setScalar(ripe ? 1 + 0.07 * Math.sin(t * 0.12) : 0.86); }
         // The village: its shields, the smoke of its hearths, darker when it has been hurt
-        const left = Math.ceil(siege.health / siege.maxHealth * shields.length); shields.forEach((m, i) => { const up = i < left; if (m.userData.up === undefined) { m.userData.up = true; m.userData.y = m.position.y; } if (m.userData.up && !up) dust(m.position.x, m.position.z, 6, 30); m.userData.up = up; m.position.y += ((up ? m.userData.y : F + 3) - m.position.y) * Math.min(1, 0.1 * dt); });
-        if (Math.random() < 0.1 * dt) { const [x, z] = huts[Math.floor(rnd(0, 5))]; emit(PUFF, x, F + 60, z, { vx: 5, vy: 20, life: 2.4, s0: 4, s1: 20, color: siege.health < 40 ? [0.3, 0.28, 0.27] : [0.86, 0.84, 0.8], a: 0.32 }); } if (Math.random() < 0.3 * dt) { const a = FORT.gate * Math.PI / 180; emit(FIRE, Math.sin(a) * 24 + rnd(-3, 3), F + 6, Math.cos(a) * 24 + rnd(-3, 3), { vy: 30, life: 0.5, s0: 5, s1: 1.5, color: PITCH, a: 0.9 }); }
+        const left = Math.ceil(siege.health / siege.maxHealth * shields.length); shields.forEach((m, i) => { const up = i < left; if (m.userData.up === undefined) { m.userData.up = true; m.userData.y = m.position.y; } if (m.userData.up && !up) dust(m.position.x * FORT.size, m.position.z * FORT.size, 6, 30); m.userData.up = up; m.position.y += ((up ? m.userData.y : F + 3) - m.position.y) * Math.min(1, 0.1 * dt); });
+        if (Math.random() < 0.1 * dt) { const [x, z] = huts[Math.floor(rnd(0, 5))]; emit(PUFF, x, F + 60 * FORT.size, z, { vx: 5, vy: 26, life: 3, s0: 6, s1: 32, color: siege.health < 40 ? [0.3, 0.28, 0.27] : [0.86, 0.84, 0.8], a: 0.32 }); } if (Math.random() < 0.3 * dt) { const a = FORT.gate * Math.PI / 180; emit(FIRE, Math.sin(a) * 24 * FORT.size + rnd(-4, 4), F + 9, Math.cos(a) * 24 * FORT.size + rnd(-4, 4), { vy: 42, life: 0.5, s0: 8, s1: 1.5, color: PITCH, a: 0.9 }); }
         for (let i = pulses.length - 1; i >= 0; i--) if ((pulses[i].t += dt) > 34) pulses.splice(i, 1); ripple.forEach((m, i) => { const q = pulses[i], k = q ? Math.max(0, q.t) / 34 : 0; m.visible = !!q && q.t > 0; if (m.visible) { m.position.set(q.x, F + 4.4, q.z); m.scale.setScalar(20 + (q.r - 20) * (1 - (1 - k) ** 2)); m.material.color.setHex(q.color); m.material.opacity = 0.85 * (1 - k); } });
         // The leaves of an apple tree between the eye and the ballista: one sees through them
-        for (const c of crowns) { const ax = camera.position.x, az = camera.position.z, dx = rig.t.x - ax, dz = rig.t.z - az, k = Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.z - az) * dz) / (dx * dx + dz * dz || 1))), hides = Math.hypot(ax + dx * k - c.x, az + dz * k - c.z) < 130; c.mesh.material.opacity += ((hides ? 0.16 : 1) - c.mesh.material.opacity) * Math.min(1, 0.1 * dt); c.mesh.material.depthWrite = c.mesh.material.opacity > 0.9; }
+        for (const c of crowns) { const ax = camera.position.x, az = camera.position.z, dx = rig.t.x - ax, dz = rig.t.z - az, k = Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.z - az) * dz) / (dx * dx + dz * dz || 1))), hides = Math.hypot(ax + dx * k - c.x, az + dz * k - c.z) < 130; c.mesh.material.opacity += ((hides ? 0.16 : 1) - c.mesh.material.opacity) * Math.min(1, 0.1 * dt); c.mesh.material.alphaTest = 0.45 * c.mesh.material.opacity; c.mesh.material.depthWrite = c.mesh.material.opacity > 0.9; }
         // Leaves that fall
-        if (Math.random() < 0.12 * dt) { const a = rnd(0, TAU), d = rnd(40, 330); emit(PUFF, rig.t.x + Math.sin(a) * d, F + rnd(120, 220), rig.t.z + Math.cos(a) * d, { vx: rnd(8, 24), vy: rnd(-40, -24), vz: rnd(-10, 10), life: 4.5, s0: 3.4, s1: 3, color: [rnd(0.7, 0.95), rnd(0.36, 0.6), 0.14], a: 0.9 }); }
+        if (Math.random() < 0.12 * dt) { const a = rnd(0, TAU), d = rnd(40, 480); emit(PUFF, rig.t.x + Math.sin(a) * d, F + rnd(120, 220), rig.t.z + Math.cos(a) * d, { vx: rnd(8, 24), vy: rnd(-40, -24), vz: rnd(-10, 10), life: 4.5, s0: 3.4, s1: 3, color: [rnd(0.7, 0.95), rnd(0.36, 0.6), 0.14], a: 0.9 }); }
     }
     function pose(m, f, dt) {
-        const k = FOES[f.kind], still = f.stun > 0 || f.aims > 0, pace = still ? 0 : (f.slow > 0 ? f.pace : 1) * (f.quick > 0 ? 1.2 : 1); m.walk += (0.05 + k.speed * 0.12) * pace * dt; const s = Math.sin(m.walk), v = k.speed * pace; m.root.position.set(f.x, F, f.z); m.root.rotation.y = turn(m.root.rotation.y, f.yaw, 0.14 * dt);
+        const k = FOES[f.kind], still = f.stun > 0 || f.aims > 0, pace = still ? 0 : (f.slow > 0 ? f.pace : 1) * (f.quick > 0 ? 1.2 : 1); m.walk += (0.05 + k.speed * 0.085) * pace * dt; const s = Math.sin(m.walk), v = k.speed * pace; m.root.position.set(f.x, F, f.z); m.root.rotation.y = turn(m.root.rotation.y, f.yaw, 0.14 * dt);
         m.legs.forEach((g, i) => { g.rotation.x = (i % 2 ? -0.6 : 0.6) * (i > 1 && i % 4 > 1 ? -s : s); }); m.body.position.y = m.y + (k.flies ? 5 * Math.sin(m.walk * 0.7) : m.rolls.length ? 0.5 * Math.abs(s) : 2.2 * Math.abs(s)); m.body.rotation.z = f.stun > 0 ? 0.16 * Math.sin(t * 0.3) : m.rolls.length ? 0.01 * s : 0.05 * s; m.body.rotation.y = f.stun > 0 ? 0.3 * Math.sin(t * 0.2) : 0; for (const w of m.rolls) w.rotation.x += v / w.r * dt; m.pose?.(t, f);
         if (f.venom > 0 && Math.random() < 0.16 * dt) emit(SPARK, f.x + rnd(-10, 10), body(f) + rnd(0, 18), f.z + rnd(-10, 10), { vx: rnd(-30, 30), vy: rnd(-20, 30), vz: rnd(-30, 30), life: 0.4, s0: 3, s1: 2, color: WASP }); if (f.slow > 0 && Math.random() < 0.08 * dt) emit(GLOW, f.x + rnd(-8, 8), F + 10, f.z + rnd(-8, 8), { vy: 12, life: 0.6, s0: 3, s1: 1, color: RUNE, a: 0.8 }); if (!k.flies && v > 1 && Math.random() < 0.03 * dt) emit(PUFF, f.x, F + 3, f.z, { vy: 6, life: 0.7, s0: 3, s1: 9, color: DUST, a: 0.3 });
     }
@@ -183,14 +197,14 @@ export function createSite() {
 
     const told = ev => { seen[ev.type]?.(ev); site.heard?.(ev); };
     const site = {
-        siege, pads, trees, forge, horn, great, shots, open: false, rings: false, on: null, block: null, bought: null, forged: null, blew: null, hit: null, silenced: null, heard: null, blocks, targets,
+        siege, pads, trees, page, forge, horn, great, shots, open: false, rings: false, on: null, block: null, bought: null, forged: null, blew: null, hit: null, silenced: null, heard: null, blocks, targets,
         pulse(x, z, color, r = 100, late = 0) { pulses.push({ x, z, color, r, t: -late }); },
         arm() { rig.clear(); blocks(); rig.high = true; rig.targets = targets; rig.onBolt = (x, z, yaw) => siege.bolt(x, z, yaw); rig.onPot = (x, z) => { const a = [rig.t.x, F + 36, rig.t.z]; shots.fire('pot', a, [x, F + 6, z], { time: 30, up: 60, done: () => siege.pot(x, z) }); }; rig.onHorn = (x, z) => siege.horn(x, z); site.open = true; },
-        disarm() { rig.clear(); site.open = false; site.on = null; },
+        disarm() { rig.clear(); site.open = false; site.on = rig.look = null; page.hide(); document.body.classList.remove('at-board'); },
         /** What the player does is told between two steps of the rules: shown at once. */
         tell() { for (const ev of siege.events.splice(0)) told(ev); },
         stepSiege(dt) { site.tell(); siege.player = rig.t; const events = siege.step(dt).splice(0); for (const ev of events) told(ev); return events; },
-        step(dt) { t += dt; sway.value = t * 0.03; rig.level = siege.bow; rig.jam = siege.jam; shop(dt); site.tell(); show(dt); shots.step(dt); },
+        step(dt) { t += dt; sway.value = t * 0.03; rig.level = siege.bow; rig.jam = siege.jam; shop(dt); read(); site.tell(); show(dt); shots.step(dt); stepOrchard(dt, rig.t); },
         from: o => from(o), up: (x, y, z) => _w.set(x, F + y, z),
     };
     return site;
