@@ -64,8 +64,9 @@ export function steerFor(t, gear, off, d, { near = 8, rear = false, heads = fals
     if (gear.pivot) { const way = tail ? -1 : 1; return { forward: way, turn: towards(off, way) * way }; }
     if (t.leaves > 0) { t.leaves--; return { forward: -t.way, turn: t.side }; } // what it has begun it finishes, or it would dither
     if (heads) return { forward: 1, turn: towards(off, 1) };
+    // (`close`: never less than it covers in one STEP of the trial, or a fast one would jump over the place.)
     // A point beside it can lie within its tightest circle, and it would go round and round it. So: which way is it there soonest, with a move back first or without?
-    const close = Math.max(near, 6); let best = trial(t, gear, off, d, close, 1), way = 1, back = 0, side = 0;
+    const close = Math.max(near, 6, gear.speed * STEP * 0.55); let best = trial(t, gear, off, d, close, 1), way = 1, back = 0, side = 0;
     if (tail) { const n = trial(t, gear, off, d, close, -1) + 10; if (n < best) { best = n; way = -1; } }
     if (best > d / gear.speed * 1.3 + 50) for (const w of tail ? [1, -1] : [1]) for (const b of BACKS) for (const q of [1, -1]) { const n = trial(t, gear, off, d, close, w, b, q) + 20; if (n < best) { best = n; way = w; back = b; side = q; } }
     if (back) { t.leaves = back; t.way = way; t.side = side; return { forward: -way, turn: side }; }

@@ -25,7 +25,7 @@ const all = await page.evaluate(async () => {
         const ctx = { vehicle: v, keys: controls().keys, mouseSteering: true, toybox: true, radar: false, style: 'deck', layout: 'arcade' }, rows = v.keys, texts = [...rows.map(r => r[1]), ...v.padSticks ?? [], ...v.touchHint];
         const see = () => ({ hint: P.hintLines('kbm', ctx), table: P.keyTable(ctx), pad: P.hintLines('pad', ctx), classic: P.hintLines('pad', { ...ctx, layout: 'classic' }), swapped: P.hintLines('pad', { ...ctx, swapSticks: true }), joycon: P.hintLines('pad', { ...ctx, layout: 'joycon', style: 'joycon' }) });
         setLanguage('en'); const en = see(); setLanguage('pl'); const pl = see(); setLanguage('en');
-        out.push({ id: v.id, labels: Object.keys(v.labels), rows, touch: v.touchHint, en, pl, noMouse: P.keyTable({ ...ctx, mouseSteering: false }), lacks: texts.filter(t => !(t in PL)) });
+        out.push({ id: v.id, labels: Object.keys(v.labels), viewKey: v.viewKey, rows, touch: v.touchHint, en, pl, noMouse: P.keyTable({ ...ctx, mouseSteering: false }), lacks: texts.filter(t => !(t in PL)) });
     }
     return out;
 });
@@ -34,7 +34,8 @@ const named = await page.evaluate(async () => { const { withKeys, boundKey } = a
 check('an instruction names the key that is bound', named.told === named.want && !/\[(missile|fire|—)\]/.test(named.told) && named.plain === 'No key here' && named.none === undefined, named);
 const ACTION = { shoot: 'fire', missile: 'missile', bomb: 'bomb', flare: 'flares' }, BY_STAGE = { heli: ['bomb'], tractor: ['fire'], combine: ['fire'], loader: ['fire'] }; // these rows come and go with what the stage has for them
 for (const v of all) {
-    const has = a => v.rows.some(r => r[0].split(' ').includes(a)), missing = v.labels.map(l => ACTION[l]).filter(a => !has(a) && !BY_STAGE[v.id]?.includes(a));
+    const has = a => v.rows.some(r => r[0].split(' ').includes(a)) || (a === 'bomb' && !!v.viewKey && v.en.table.some(r => r.includes(v.viewKey))), // the bomb button of a vehicle with a view of its own is the camera key
+         missing = v.labels.map(l => ACTION[l]).filter(a => !has(a) && !BY_STAGE[v.id]?.includes(a));
     check(`${v.id}: every button it has on a phone has a row`, !missing.length, missing);
     check(`${v.id}: driving, and no row twice`, has('throttleUp') && new Set(v.rows.map(r => r[0])).size === v.rows.length, v.rows);
     check(`${v.id}: the short hint shows all of it, in 9 lines at most`, v.en.hint.length === v.rows.length + 1 && v.en.hint.length <= 9 && v.rows.every(r => v.en.hint.some(l => l.endsWith(r[1]))), v.en.hint);

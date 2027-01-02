@@ -28,8 +28,13 @@ const polar = (deg, r) => [Math.round(Math.sin(deg * RAD) * r), Math.round(Math.
 const cyl = (id, x, z, r, h) => ({ k: 'cyl', id, cx: x, cz: z, r, y0: F, y1: F + h, m: HARD, hidden: true });
 
 /** How far apart the lanes lie: they are laid out below in small, and this is what every length of the road is multiplied by. */
-const WIDE = 2;
+const WIDE = 3.5;
+/** Half the width of the road: three men abreast, and some grass trodden down on both sides. */
+export const ROAD_HALF = 68;
 export const LAND = Object.freeze({ x: 700 * WIDE, z: 690 * WIDE, h: 1400 });
+/** What lies outside the fence was laid out round a field of 1400 by 1380: a place of that plan on the land as it is, as far beyond the fence as it was. */
+const moved = (v, was, now) => (Math.abs(v) > was ? v + Math.sign(v) * (now - was) : v / was * now);
+export const outside = (x, z) => [moved(x, 1400, LAND.x), moved(z, 1380, LAND.z)];
 /** The fort: a round palisade with its opening where the road comes in. `size`: how much bigger it is than it is drawn in hillfortLook.js. */
 export const FORT = spot(0, 0, { r: 131, gate: 204, size: 1.6 });
 
@@ -58,17 +63,18 @@ export const PADS = Object.freeze([
     pad(-52, (B + C) / 2), pad(-22, (B + C) / 2), pad(14, (B + C) / 2 + 6), pad(46, (B + C) / 2 + 13),
     pad(-36, (C + D) / 2), pad(4, (C + D) / 2), pad(44, (C + D) / 2),
     pad(106, 285), pad(150, 282), pad(190, 452), pad(222, 392), pad(256, 372), pad(128, 490),
+    pad(-26, (A + B) / 2), pad(9, (A + B) / 2), pad(41, (A + B) / 2), pad(-37, (B + C) / 2), pad(30, (B + C) / 2 + 9),
 ]);
-export const TAG = Object.freeze({ out: 62, r: 24, solid: 21 });
+export const TAG = Object.freeze({ out: 92, r: 38, solid: 21 });
 
 // --- What stands between the lanes ---
 const tree = (deg, r, toward) => { const [x, z] = polar(deg, r), e = ROAD_EDGES.map(o => o.pts.map(p => ({ x: p[0], z: p[1] }))).flat().filter(p => Math.abs(Math.hypot(p.x, p.z) - toward) < 40).reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)); return Object.freeze({ tree: spot(x, z), at: e }); };
 /** Each tree: where it stands, the disc to shoot at, and where its net hangs over the road. */
-export const TREES = Object.freeze([tree(-4, C * WIDE + 92, C * WIDE), tree(232, 288 * WIDE - 92, 288 * WIDE)].map(({ tree: t, at }) => { const dx = t.x - at.x, dz = t.z - at.z, d = Math.hypot(dx, dz); return Object.freeze({ x: t.x + dz / d * 42, z: t.z - dx / d * 42, tree: t, at }); }));
+export const TREES = Object.freeze([tree(-4, C * WIDE + 104, C * WIDE), tree(232, 288 * WIDE - 104, 288 * WIDE)].map(({ tree: t, at }) => { const dx = t.x - at.x, dz = t.z - at.z, d = Math.hypot(dx, dz); return Object.freeze({ x: t.x + dz / d * 42, z: t.z - dx / d * 42, tree: t, at }); }));
 export const FORGE = spot(...polar(100, FORT.r + 58), { r: 26 });
-/** The notice board by the start, and the plate before it: standing there, one looks at it from close by (hillfortBoard.js). It is w by h, leans back by `lean` and looks along `turn`. */
-const POST = { x: -190, z: -490, turn: 0.34 };
-export const BOARD = spot(Math.round(POST.x + Math.sin(POST.turn) * 96), Math.round(POST.z + Math.cos(POST.turn) * 96), { r: 30, post: spot(POST.x, POST.z), turn: POST.turn, w: 300, h: 176, up: 100, lean: 0.5 });
+/** The notice board stands outside the fence in the south, so that it hides nothing of the battle; it is w by h, leans back by `lean` and looks along `turn`. On the plate by the start one looks at it through a spyglass (hillfortBoard.js). */
+const PLATE = { x: -190, z: -470 }, POST = { x: -660, z: -LAND.z - 300 };
+export const BOARD = spot(PLATE.x, PLATE.z, { r: 34, post: spot(POST.x, POST.z), turn: Math.atan2(PLATE.x - POST.x, PLATE.z - POST.z), w: 560, h: 328, up: 226, lean: 0.06 });
 export const HORN_PLATE = spot(...polar(285, FORT.r + 58), { r: 26 });
 
 export const HILLFORT_MAP = {
@@ -81,11 +87,11 @@ export const HILLFORT_MAP = {
         ],
     },
     sky: { fogDensity: 0.00017, horizon: 0xdcc38e, background: 0x8db0c4, light: { ambient: 0.24, hemi: [0xffe9c8, 0x6a5a3a, 0.62], sun: [0xffd090, 1.25], sunDir: [-0.55, 0.62, -0.5] } },
-    starts: [[0, F + 40, -330, Math.PI], [250, F + 40, 90, 1.6], [-250, F + 40, 90, -1.6]],
+    starts: [[0, F + 40, -400, Math.PI], [250, F + 40, 90, 1.6], [-250, F + 40, 90, -1.6]],
     stages: [
         { kind: 'vanguard', points: 32, target: 230, why: 'Tin legionaries march along the winding road to your fort in the middle. Drive onto a price tag between two lanes to put up a tower with your acorns, and help with the ballista: [fire].' },
         { kind: 'breach', points: 36, target: 210, why: 'The legion has broken through the fence in the east, and has brought catapults and rams. A stone puts a tower out of work: drive near it and blow the horn with [flares].' },
         { kind: 'boss', points: 32, target: 165, why: 'The Great Tortoise rolls in on four thread reels. Shoot them off with [fire] where many of your towers reach it, because there it will stop.', boss: { kind: 'great' } },
     ],
-    toys: [[-1300, F + 18, 1260], [1300, F + 18, 1140], [1260, F + 18, -1240]],
+    toys: [[-LAND.x + 100, F + 18, LAND.z - 120], [LAND.x - 100, F + 18, LAND.z - 240], [LAND.x - 140, F + 18, -LAND.z + 140]],
 };

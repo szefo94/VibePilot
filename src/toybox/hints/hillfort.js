@@ -22,24 +22,24 @@ function round(x, z) {
 /** What the bow has to do meanwhile: shoot at whoever is in reach; the steering hand stays free. */
 function shot() {
     const { site } = now, list = (rig.targets?.() ?? []).filter(o => far(o) < REACH - 12), net = list.find(o => o.trap && o.first), o = net ?? list.filter(q => !q.rest).sort((a, b) => (b.first ? 1 : 0) - (a.first ? 1 : 0) || far(a) - far(b))[0]; if (!o) return {};
-    const many = site.siege.foes.filter(f => far(f, o) < 76).length; if (!net && many >= 3 && state.missileAmmo > 0) return { arm: o, act: 'missile', ready: true, tap: true };
+    const many = site.siege.foes.filter(f => far(f, o) < 96).length; if (!net && many >= 3 && state.missileAmmo > 0) return { arm: o, act: 'missile', ready: true, tap: true };
     return { arm: o, act: 'fire', ready: true };
 }
 let now = null;
 const go = (x, z, near = 12) => { const p = round(x, z); return { to: _to.set(p.x, groundLevel + 12, p.z), near: p.by ? 8 : near, straight: true, ...shot() }; }, stay = () => ({ to: _to.set(rig.t.x, groundLevel + 12, rig.t.z), near: 40, straight: true, ...shot() });
 
 /** Onto a plate, and off it first when it has just been used. */
-const onto = (o, used) => (used ? go(o.x + (o.x > rig.t.x ? -70 : 70), o.z, 10) : far(o) < 12 ? stay() : go(o.x, o.z, 8));
+const onto = (o, used) => (used ? go(o.x + (o.x > rig.t.x ? -110 : 110), o.z, 10) : far(o) < 12 ? stay() : go(o.x, o.z, 8));
 
 /** A plan that holds, not the best one: [place, what] in the order of buying. */
 const PLAN = [[1, 'sling'], [5, 'husk'], [2, 'sling'], [0, 'hive'], [6, 'ring'], [11, 'hive'], [5, 'more'], [12, 'husk'], [9, 'sling'], [1, 'more'], [7, 'husk'], [11, 'more'], [0, 'more'], [3, 'husk'], [12, 'more'], [5, 'more'], [10, 'stag'], [9, 'more'], [6, 'more'], [8, 'hive'], [7, 'more'], [3, 'more'], [11, 'more'], [4, 'husk'], [1, 'more'], [0, 'more'], [8, 'more'], [4, 'more']];
 function nextBuy(siege) { const has = {}; for (const [i, what] of PLAN) { has[i] = (has[i] ?? 0) + 1; if (siege.towers[i].level < has[i]) return { i, what }; } return null; }
 
 function defend({ stage }) {
-    now = stage; const { site, siege } = stage, front = siege.foes.reduce((a, b) => (a && a.left <= b.left ? a : b), null), deep = front && front.left < 760;
+    now = stage; const { site, siege } = stage, front = siege.foes.reduce((a, b) => (a && a.left <= b.left ? a : b), null), deep = front && front.left < 1300;
     const asleep = closest(siege.towers.map((o, i) => ({ ...PADS[i], out: o.level ? o.out : 0 })).filter(o => o.out > 60)); if (asleep && state.flareAmmo > 0) return far(asleep) < HORN.r - 20 ? { ...stay(), arm: null, act: 'flares', ready: true, tap: true } : go(asleep.x, asleep.z, HORN.r - 40);
     if (deep && far(front) > REACH - 60) return go(front.x, front.z, REACH - 90);
-    const boss = siege.boss; if (boss && boss.hp > 0 && boss.mode !== 'shell' && far(boss) > 340) return go(boss.x, boss.z, 300);
+    const boss = siege.boss; if (boss && boss.hp > 0 && boss.mode !== 'shell' && far(boss) > 560) return go(boss.x, boss.z, 500);
     const buy = nextBuy(siege); if (buy && siege.acorns >= siege.price(buy.what, buy.i)) { const v = site.pads[buy.i], tag = buy.what === 'more' ? v.more[siege.towers[buy.i].level - 1] : v.tags.find(o => o.what === buy.what); return onto(tag, tag.used); }
     if (siege.forgeCost && siege.built > 5 && siege.acorns >= siege.forgeCost) return onto(FORGE, !site.forge.left);
     const goal = boss?.hp > 0 ? boss : front; if (goal && far(goal) > REACH - 70) return go(goal.x, goal.z, REACH - 110);

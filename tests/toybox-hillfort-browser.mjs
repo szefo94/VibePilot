@@ -1,6 +1,6 @@
 // The chestnut fort (src/toybox/rooms/hillfort.js) in a browser: a scripted driver (tests/helpers/hillfortDriver.mjs) buys towers and shoots through
 // all three stages, and each rule of the place is checked by hand. The numbers without a browser: node tests/siege.mjs.
-// Run with `npm run test:toybox-hillfort`; -- --only=<part> runs one of mission, rules, boards, lost, boss, screen.
+// Run with `npm run test:toybox-hillfort`; -- --only=<part> runs one of mission, rules, boards, views, lost, boss, screen.
 /* global B: writable -- the page's own helpers */
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
@@ -57,11 +57,11 @@ async function mission() {
 
 async function rules() {
     const page = await open();
-    const start = await page.evaluate(() => { const s = B.site(), tags = s.pads.map(v => v.tags.filter(t => t.mesh.visible).length), at = s.great.root.position; return { tags, great: [at.x, at.z], arrows: s.siege.next, call: B.T.stage().count(), nets: s.trees.every(o => o.net.root.visible && o.face.visible) }; });
-    check('from the start: five price tags round every place, the nets, and the Great Tortoise at the gate', start.tags.every(n => n === 5) && start.great[1] < -1380 && start.nets, start);
+    const start = await page.evaluate(() => { const s = B.site(), tags = s.pads.map(v => v.tags.filter(t => t.mesh.visible).length), near = s.pads.map(v => Math.hypot(v.p.x - B.rig.t.x, v.p.z - B.rig.t.z) < 1500), at = s.great.root.position; return { tags, near, great: [at.x, at.z], arrows: s.siege.next, call: B.T.stage().count(), nets: s.trees.every(o => o.net.root.visible && o.face.visible) }; });
+    check('from the start: five price tags round every place that is near, the nets, and the Great Tortoise at the gate', start.near.some(Boolean) && start.tags.every((n, i) => n === (start.near[i] ? 5 : 0)) && start.great[1] < -2415 && start.nets, start);
 
     const shop = await page.evaluate(() => {
-        const s = B.site(), g = s.siege, { PADS } = B.map, v = s.pads[0], tag = v.tags.find(t => t.what === 'sling'), had = g.acorns; B.put(PADS[0].x + 60, PADS[0].z - 90); B.keys.fire = true; B.run(0.5); B.keys.fire = false; const byKey = g.built;
+        const s = B.site(), g = s.siege, { PADS } = B.map, v = s.pads[0], tag = v.tags.find(t => t.what === 'sling'), had = g.acorns; B.put(PADS[0].x + 150, PADS[0].z - 190); B.keys.fire = true; B.run(0.5); B.keys.fire = false; const byKey = g.built;
         B.put(tag.x, tag.z); B.run(0.2); const ring = Math.round(v.circle.radius()), early = g.built, note = B.T.stage().note(); B.run(0.6); const built = g.towers[0].kind, paid = had - g.acorns, color = v.circle.material.color.getHex(), solid = B.rig.blocks.some(b => b.x === PADS[0].x && b.z === PADS[0].z);
         g.acorns = 5; const more = v.more[0]; B.put(more.x, more.z); B.run(0.8); const need = s.on?.need, poor = g.towers[0].level; g.acorns = 400; B.run(0.8); const level = g.towers[0].level; B.run(1.5); const stays = g.towers[0].level;
         B.put(v.sell.x, v.sell.z); B.run(0.8); const notYet = g.towers[0].level; B.run(1.2); return { byKey, ring, early, note, built, paid, color, solid, need, poor, level, stays, notYet, sold: g.towers[0].level, free: !B.rig.blocks.some(b => b.x === PADS[0].x && b.z === PADS[0].z), model: !!v.model };
@@ -89,13 +89,28 @@ async function boards() {
         const tag = s.pads[0].tags.find(t => t.what === 'hive'), k = 1.4; B.put(PADS[0].x + (tag.x - PADS[0].x) * k, PADS[0].z + (tag.z - PADS[0].z) * k); B.run(0.2); const offer = s.page.what(), back = B.rig.look; g.acorns = 500; g.buy(0, 'ring'); g.buy(0, 'more'); B.run(0.2); const built = s.page.what(), card = text('tower-card'), now = [...document.querySelectorAll('#tower-card .now')].map(e => e.textContent);
         B.put(FORGE.x, FORGE.z + 40); B.run(0.2); const smithy = s.page.what(); B.put(0, -330); B.run(1); return { near, back, away, before, held, runs: g.wait < held, all, table, offer, built, card, now, smithy, reach: Math.round(g.reach('ring', 2)), built0: g.built };
     });
-    check('no card far from the towers; the notice board has all five on it, the camera goes up to it, and the wave waits', !r.away.card && !r.all.card && r.near !== null && r.near < 3 && r.back === null && r.held >= r.before - 60 && r.runs && ['Slinger', 'Husk thrower', 'Wasp hive', 'Stone circle', 'Stag totem', '320'].every(w => r.table.includes(w)), r);
+    check('no card far from the towers; the notice board has all five on it, the camera goes up to it, and the wave waits', !r.away.card && !r.all.card && r.near !== null && r.near < 3 && r.back === null && r.held >= r.before - 60 && r.runs && ['Slinger', 'Husk thrower', 'Wasp hive', 'Stone circle', 'Stag totem', '540'].every(w => r.table.includes(w)), r);
     check('beside a price tag its tower, beside a tower that one with its level, by the smithy the ballista', r.offer.card === 'hive' && r.offer.level === 0 && r.built.card === 'ring' && r.built.level === 2 && r.now.includes(String(r.reach)) && r.smithy.card === 'bow', r); await page.context().close();
+}
+
+/** The camera key: above the field or right behind the bow; the signs on the tags; the spyglass. */
+async function views() {
+    const page = await open(), r = await page.evaluate(async () => {
+        const [{ camera }, { updateCamera }, { chipsOf }, { sheet }, { KINDS }] = await Promise.all(['core/scene.js', 'player/camera.js', 'toybox/rooms/hillfortSigns.js', 'toybox/rooms/hillfortBoard.js', 'sim/siege.js'].map(m => import(`/src/${m}`)));
+        const settle = () => { for (let i = 0; i < 240; i++) updateCamera(1); const t = B.rig.t; return { up: Math.round(camera.position.y - B.map.HILLFORT_MAP.arena.floor), back: Math.round(Math.hypot(camera.position.x - t.x, camera.position.z - t.z)), fov: Math.round(camera.fov) }; };
+        const press = () => { for (const type of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(type, { code: 'KeyZ', key: 'z', bubbles: true })); };
+        B.put(0, -900, Math.PI); const above = settle(); press(); const behind = settle(); B.next(); const kept = settle(); press(); const again = settle();
+        const { BOARD } = B.map; B.put(BOARD.x, BOARD.z, 0); B.run(0.3); const glass = settle(), round = document.body.classList.contains('at-board') && !!document.getElementById('spyglass'); B.put(0, -900, Math.PI); B.run(0.3);
+        return { above, behind, kept, again, glass, round, after: settle(), chips: KINDS.map(k => chipsOf(sheet(k), 1)), outside: BOARD.post.z < -B.map.LAND.z };
+    });
+    check('the camera key goes right behind the ballista and back, and the next stage keeps it', r.above.up > 200 && r.behind.up < 90 && r.behind.back < 110 && r.kept.up < 90 && r.again.up > 200, r);
+    check('the board stands outside the fence, and is seen through a spyglass', r.outside && r.round && r.glass.fov < 20 && r.after.fov > 70, r);
+    check('every price tag has three signs, the range first', r.chips.every(c => c.length === 3 && c[0][0] === 'range' && c.every(([, text]) => text)), r.chips); await page.context().close();
 }
 
 async function lost() {
     const page = await open(), r = await page.evaluate(() => {
-        const g = B.site().siege, tag = B.site().pads[13].tags.find(t => t.what === 'stag'); B.put(tag.x, tag.z); B.run(0.8); B.next(); const had = g.acorns, built = g.built; B.put(-1200, 1200); let t = 0; while (!B.T.run.lost && t++ < 260) B.run(1); const text = document.getElementById('toybox-lost').innerText; B.run(6);
+        const g = B.site().siege, tag = B.site().pads[13].tags.find(t => t.what === 'stag'); B.put(tag.x, tag.z); B.run(0.8); B.next(); const had = g.acorns, built = g.built; B.put(-2200, 2200); let t = 0; while (!B.T.run.lost && t++ < 260) B.run(1); const text = document.getElementById('toybox-lost').innerText; B.run(6);
         return { t, text, had, built, now: g.built, task: B.T.run.task, losses: B.T.run.losses, health: g.health, wave: g.wave, acorns: g.acorns, mercy: g.mercy };
     });
     check('a fort nobody defends falls, and only this stage begins again', r.t > 40 && r.task === 1 && r.losses === 1 && r.health === 100 && r.wave === 0 && r.now === r.built && /fort has fallen/i.test(r.text), r); check('the next try is somewhat easier', r.acorns >= r.had + 50 && r.mercy < 1, r); await page.context().close();
@@ -115,7 +130,7 @@ async function screen() {
     const text = await page.evaluate(() => document.body.innerText); check('the screen speaks Polish', /krętą|metk|żołęd/i.test(text) && !/acorn|price tag|lanes/i.test(text), text.replace(/\s+/g, ' ').slice(0, 200)); await page.context().close();
 }
 
-const PARTS = { mission, rules, boards, lost, boss, screen };
+const PARTS = { mission, rules, boards, views, lost, boss, screen };
 try {
     await Promise.all(Object.entries(PARTS).filter(([name]) => !only || name === only).map(([, part]) => part()));
 } catch (e) {

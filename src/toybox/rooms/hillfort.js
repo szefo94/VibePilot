@@ -71,13 +71,13 @@ function defence(n, { run, lose }, { boss = null, onEvents = null } = {}) {
         goal: () => { const pad = siege.built < 2 && siege.acorns >= 30 ? free() : null; if (pad) return up(pad); const f = front(); if (f) return up(f, FOES[f.kind].flies ? 130 : 66); return siege.forgeCost && siege.acorns >= siege.forgeCost ? up(FORGE) : up(pad ?? FORT, 100); },
         note: () => {
             const { on } = site; if (on) return on.need ? tr`You need ${Math.ceil(on.need)} more acorns for this. Every enemy that falls leaves some.` : TAGS[on.what];
-            if (siege.reading) return 'The board shows what every tower does. Drive off the plate to go on.';
-            if (!siege.built) return 'Drive onto one of the price tags round a stone ring between the lanes. Where two or three lanes are close, a tower gets to shoot more often. To read about every tower, drive onto the plate with the question mark by the start.';
+            if (siege.reading) return 'The board shows what every tower does. Its signs are the same as on the price tags. Drive off the plate to go on.';
+            if (!siege.built) return 'Drive onto one of the price tags round a stone ring between the lanes. Where two or three lanes are close, a tower gets to shoot more often. To read about every tower, drive onto the plate with the question mark by the start. There you look at the board through a spyglass.';
             if (siege.jam > 0) return 'A stone has jammed the bow. Keep driving, the crew will have it free in a moment.';
             if (asleep()) return 'A tower is out of work. Drive near it and press [flares]: the horn wakes it up.';
             if (boss) return boss().note();
             if (!siege.foes.length && !siege.coming) return 'The small arrows show where the next wave comes from. Put up towers there, or call the wave early on the horn plate by the fort.';
-            const f = front(); if (f && f.left < 840) return 'They are close to the fort! Drive there and shoot with [fire], or throw burning pitch with [missile].';
+            const f = front(); if (f && f.left < 1450) return 'They are close to the fort! Drive there and shoot with [fire], or throw burning pitch with [missile].';
             return 'Hold [fire] to shoot. When several of them walk under an apple net, shoot the red disc on the post beside the tree.';
         },
         end() { site.bought = site.forged = site.silenced = site.heard = null; site.disarm(); },

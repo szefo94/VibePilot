@@ -415,19 +415,23 @@ A winter cold has swept through the nursery, and there are no guns: drive an amb
 
 ### The chestnut fort
 
-A tower defence in an autumn orchard. Chestnut men hold a round village in the middle of one winding road: once round the village, then a snake of four lanes, then in. A legion of tin and bottle caps marches along it. The orchard is wide, with long lanes. Giant apple trees stand round it under a painted autumn sky, and beyond the fence lie the things of the people who own it and of the child who made both armies. It takes about ten minutes, twice as long as most places.
+A tower defence in an autumn orchard. Chestnut men hold a round village in the middle of one winding road: once round the village, then a snake of four lanes, then in. A legion of tin and bottle caps marches along it. The battlefield is large, with long lanes and a wide road, and the camp of the legion stands before the southern gate. The legion marches in blocks, three men abreast and four rows deep, and stakes, standards, bolts and shields lie along the lanes. Giant apple trees stand round it under a painted autumn sky, and beyond the fence lie the things of the people who own it and of the child who made both armies. It takes about ten minutes, twice as long as most places.
 
 ![The chestnut fort with its towers between the lanes](img/hillfort.jpg)
 
 **You steer:** [Ballista](controls.md#ballista) · **Level:** Hard · **Against:** A legion of tin and bottle caps, then Legate Blaszak in the Great Tortoise · **Opens with** `?toybox=hillfort`
 
-1. **Hold the winding road**. Four waves come through the southern gate. There are 17 places for towers, most of them between two or three lanes. Drive onto a price tag to buy one with acorns; you start with 95, and every enemy that falls leaves some.
+1. **Hold the winding road**. Four waves come through the southern gate. There are 22 places for towers, most of them between two or three lanes. Drive onto a price tag to buy one with acorns; you start with 95, and every enemy that falls leaves some.
 2. **The legion breaks in**. Four more waves, and now some of them come through the broken fence in the east, past half of the road. They bring catapults, whose stones put towers out of work, and rams.
 3. **Stop the Great Tortoise**. Legate Blaszak rolls in on a fort of bottle caps on four thread reels. While its shell is closed, shoot two reels off with bolts or with an apple net: it stops where it is and opens, and every tower in reach hurts it. After 34 seconds two new reels are on and it rolls closed again. Below 42% of its strength it runs for the village.
 
 ![A wave on the winding road](img/hillfort-waves.jpg)
 
-**The boards.** Beside a place for a tower, a card shows the tower of the nearest price tag, or the one that stands there: what it does, its range, its damage (or what it does instead) and its price at levels 1, 2 and 3, with the present level marked. By the smithy the card shows the ballista. A large wooden board with a fringe of straw, left of the start, shows all five towers. Stop on the plate with "?" before it and the camera goes up to it until you drive off. No new wave sets out while you read and the road is empty.
+**The boards.** Beside a place for a tower, a card shows the tower of the nearest price tag, or the one that stands there: what it does, its range, its damage (or what it does instead) and its price at levels 1, 2 and 3, with the present level marked. By the smithy the card shows the ballista. A large wooden board with a fringe of straw shows all five towers. It stands outside the fence in the south, where it hides nothing of the battle. Stop on the plate with "?" by the start: the camera stays over the plate and looks at the board through a round spyglass that zooms in, until you drive off. No new wave sets out while you read and the road is empty.
+
+**The signs.** Every thing a tower can do has one sign: range (a dashed circle with an arrow), damage (a sword), damage per second (two swords), time between shots (a clock), reach of the burst (a burst), poison (a drop), how long it lasts (an hourglass), enemies at once (three heads), slowing (a snail), broken armour (a cracked shield), faster towers (two arrows up) and acorns (an acorn). The price tags round a stone ring show the tower's picture, its price and its three most important signs with their values; a tower that stands has the same three at its foot. The tag of the next level shows the values after the upgrade, and the dashed circle of a reach carries a round sign with the range. The card and the board use the same signs.
+
+**The camera.** The camera key (`Z` by default, CAMERA on a phone, D-pad up or down on a gamepad) switches between the view from above and a low view right behind the ballista.
 
 | Tower | Price | What it does | Good against |
 |---|---|---|---|
@@ -455,6 +459,8 @@ A tower defence in an autumn orchard. Chestnut men hold a round village in the m
 ![Legate Blaszak in the Great Tortoise](img/hillfort-boss.jpg)
 
 - *Good to know:* The village has 100 health in each stage, and ten shields on the palisade show it. If it is lost, the stage starts again with 50 acorns more and a weaker legion. Towers stay from one stage to the next. In the third stage the Great Tortoise also throws stones at the ballista; a hit jams the bow for a moment.
+
+- *In the code:* the map is `hillfortMap.js` in `src/toybox/rooms/`, the signs are `hillfortSigns.js`, and the card and the board are `hillfortBoard.js`. The legion and the towers are drawn by instancing (`hillfortCrowd.js`, one `InstancedMesh` for each part). A vehicle may take over the camera key with `view(delta)`, which returns the note to show, and name it in the key list with `viewKey`; for a spyglass it may give `fov(usual)`, the field of view to use instead of the usual one, or null.
 
 ### The scrapyard
 

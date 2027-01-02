@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Toybox: the chestnut fort has a wider battlefield, signs for its towers and a second view
+- **The battlefield is now three times the area it first had,** with a wider road and 22 places for towers instead of 17. The legion marches in blocks, three men abreast and four rows deep, its camp stands before the southern gate, and stakes, standards, bolts and shields lie along the lanes. Ranges and speeds went up to fit; the ballista and the enemies are the same size as before.
+- **A sign for everything a tower can do:** the price tags show the tower, its price and its three most important signs with their values, and a tower that stands has the same three at its foot. The tag of the next level shows the values after the upgrade, and the dashed circle carries a sign with its range. The card and the notice board use the same signs.
+- **The notice board stands outside the southern fence,** where it hides nothing. On the plate with "?" the camera now stays over the plate and looks at the board through a round spyglass that zooms in.
+- **The camera key** (`Z`, CAMERA on a phone, D-pad up or down on a gamepad) switches here between the view from above and a low view right behind the ballista.
+- **Code:** `src/toybox/rooms/hillfortSigns.js` and `hillfortCrowd.js` are new. The legion and the towers are drawn by instancing.
+
 ### Toybox: the chestnut fort is twice as large, and tells what its towers do
 - **The orchard has twice the length and twice the width:** the lanes are longer and the places for towers lie farther apart. The towers reach farther and the enemies march faster to fit it. The ballista and the enemies are the same size as before.
 - **A card beside the price tags** tells what the tower does, how far it reaches, how much harm it does and what it costs, at levels 1, 2 and 3, with the present level marked. At a tower that stands it shows that tower, and by the smithy it shows the ballista.

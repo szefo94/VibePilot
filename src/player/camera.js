@@ -33,7 +33,8 @@ export const fastFov = () => (reducedMotion() ? 80 : 88);
 let fov = BASE_FOV;
 function updateSpeedFov(dt) {
     const k = vehicle() ? 0 : THREE.MathUtils.clamp((state.speed - 0.3 * maxSpeed) / (1.3 * maxSpeed), 0, 1); // ~cruise → nothing; full dive → all
-    fov += (BASE_FOV + (fastFov() - BASE_FOV) * k * k * (3 - 2 * k) + nitro.power * (reducedMotion() ? 0 : NITRO_FOV) - fov) * (1 - Math.pow(0.94, dt)); // smoothstep, eased
+    const own = vehicle()?.fov?.(BASE_FOV) ?? null; if (own !== null) fov = own; // (a vehicle that looks through a spyglass)
+    else fov += (BASE_FOV + (fastFov() - BASE_FOV) * k * k * (3 - 2 * k) + nitro.power * (reducedMotion() ? 0 : NITRO_FOV) - fov) * (1 - Math.pow(0.94, dt)); // smoothstep, eased
     if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 
