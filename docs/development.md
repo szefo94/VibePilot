@@ -110,6 +110,7 @@ Good to know:
 | `src/playlog/` | Recordings of flights, and the metrics read out of them |
 | `src/lang/` | Polish texts |
 | `src/mp/`, `src/net/` | The multiplayer client: fetched only with `?mp` |
+| `deck/` | The Steam Deck app: a window around the published game, with its own dependencies and tests ([README](../deck/README.md)) |
 | `server/` | The multiplayer server, its simulation and the files to deploy it |
 | `sw.js`, `offline-files.json` | The offline copy |
 | `tests/`, `scripts/` | Tests; the local server and the generated lists |

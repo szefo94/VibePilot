@@ -1,0 +1,33 @@
+/** The app's own texts. The game chooses its language itself. */
+export const WORDS = {
+    en: {
+        play: 'Play', controls: 'Test the controls', language: 'Język: polski', quit: 'Quit', back: 'Back (hold B)',
+        homeHint: 'D-pad or stick and A, or a tap on the screen. In the game, hold View and Menu for 2 seconds to come back here.',
+        offline: 'The game did not load. The first start needs the internet; after that a copy stays on the Deck. Check the network and choose Play again.',
+        testHint: 'Press everything once: what the app has noticed stays green. Then save the report or photograph the screen.',
+        shakeSteam: 'Rumble through Steam', shakeRaw: 'Rumble directly', save: 'Save the report',
+        steamTitle: '1. The gamepad Steam gives to games', rawTitle: '2. The Deck\'s own controller, read directly',
+        update: 'New app version {}: update', updating: 'Downloading the new version: {}%', updateFailed: 'The update did not work. The app stays as it was; try again later.',
+        noPad: 'No gamepad yet: press A. Nothing? Start the app from Steam.',
+        looking: 'Looking for the controller…', notDeck: 'Not found: this computer has no Steam Deck controller.', refused: 'Found, but the system does not let the app read it.', silent: 'Opened, but it sends nothing.',
+        byBrowser: 'Works (WebHID)', bySystem: 'Works (read from the system, without WebHID)',
+        shaken: 'Rumble sent. Did you feel it?', notShaken: 'Rumble refused: ', saved: 'Saved: ', notSaved: 'The report could not be saved. Photograph the screen instead.',
+        stickLeft: 'Left stick', stickRight: 'Right stick', trackLeft: 'Left trackpad', trackRight: 'Right trackpad', triggerLeft: 'Trigger L2', triggerRight: 'Trigger R2',
+        gyroX: 'Gyro: tip forward/back', gyroY: 'Gyro: turn left/right', gyroZ: 'Gyro: roll', padPressLeft: 'Pressure, left pad', padPressRight: 'Pressure, right pad',
+    },
+    pl: {
+        play: 'Graj', controls: 'Test kontrolek', language: 'Language: English', quit: 'Zakończ', back: 'Wróć (przytrzymaj B)',
+        homeHint: 'Krzyżak albo gałka i A, albo dotknij ekranu. W grze przytrzymaj View i Menu przez 2 sekundy, żeby tu wrócić.',
+        offline: 'Gra się nie wczytała. Pierwsze uruchomienie wymaga internetu, potem kopia zostaje na Decku. Sprawdź sieć i wybierz Graj jeszcze raz.',
+        testHint: 'Użyj wszystkiego po kolei: to, co aplikacja zauważyła, zostaje zielone. Potem zapisz raport albo zrób zdjęcie ekranu.',
+        shakeSteam: 'Wibracje przez Steam', shakeRaw: 'Wibracje wprost', save: 'Zapisz raport',
+        steamTitle: '1. Pad, który Steam daje grom', rawTitle: '2. Kontroler Decka czytany wprost',
+        update: 'Nowa wersja {}: zaktualizuj', updating: 'Pobieram nową wersję: {}%', updateFailed: 'Aktualizacja się nie udała. Aplikacja zostaje taka, jak była; spróbuj później.',
+        noPad: 'Nie widać pada: naciśnij A. Nic? Uruchom aplikację ze Steama.',
+        looking: 'Szukam kontrolera…', notDeck: 'Nie znaleziono: ten komputer nie ma kontrolera Steam Decka.', refused: 'Jest, ale system nie pozwala aplikacji go czytać.', silent: 'Otwarty, ale nic nie wysyła.',
+        byBrowser: 'Działa (WebHID)', bySystem: 'Działa (odczyt z systemu, bez WebHID)',
+        shaken: 'Wibracje wysłane. Czuć je?', notShaken: 'Wibracje odrzucone: ', saved: 'Zapisano: ', notSaved: 'Nie udało się zapisać raportu. Zrób zdjęcie ekranu.',
+        stickLeft: 'Lewa gałka', stickRight: 'Prawa gałka', trackLeft: 'Lewy trackpad', trackRight: 'Prawy trackpad', triggerLeft: 'Spust L2', triggerRight: 'Spust R2',
+        gyroX: 'Żyroskop: pochyl przód/tył', gyroY: 'Żyroskop: obróć lewo/prawo', gyroZ: 'Żyroskop: przechyl na bok', padPressLeft: 'Nacisk, lewy trackpad', padPressRight: 'Nacisk, prawy trackpad',
+    },
+};

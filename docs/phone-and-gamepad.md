@@ -140,6 +140,8 @@ Stick deflection is analog: a partly moved stick steers gently. Keyboard and con
 
 ## Steam Deck
 
+There are two ways to play: [the app](../deck/README.md), one file that Steam starts like any other game (new, and not yet tried on a real Deck), or a browser, as below. The app also has a test screen for the controls.
+
 The Deck's built-in controls work in the browser as a gamepad, with the Arcade layout and Deck button names.
 
 **The sticks are the other way round from other controllers:** the left one does what W A S D do on a keyboard, the right one what the arrows do. In the jet that is yaw and throttle on the left, pitch and roll on the right. A tank or a boat drives with the left stick and aims with the right one, the submarine has its engine and turning on the left and its depth on the right, the helicopter flies ahead, back and turns with the left and banks, climbs and sinks with the right. Settings → Controls → Gamepad → **Swap sticks** exchanges them. The game has to recognise the Deck by its own 1280 × 800 screen, so on an external screen the sticks are those of an ordinary controller.
@@ -158,7 +160,7 @@ The Deck's built-in controls work in the browser as a gamepad, with the Arcade l
 
 **Button names:** the game shows Deck names (A, B, X, Y, L1, R1, L2, R2, View, Menu) when it recognises the Deck. If it shows other names, set Settings → Display → Button prompts → Steam Deck.
 
-**Gyro:** browsers do not give a page the controller's gyro, so the game has no gyro code. Use Steam Input instead:
+**Gyro:** the gamepad a page gets has no gyro, so the game has no gyro code yet. Use Steam Input instead:
 
 - **Gyro → As Joystick**, on the right stick. On the Deck the right stick is pitch and roll, in both layouts. Or
 - **Gyro → As Mouse**, with Mouse steering on in Settings → Controls: the plane then steers toward where the gyro moves the cursor.

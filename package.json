@@ -10,7 +10,7 @@
     "check": "node scripts/check.mjs && node scripts/preload-list.mjs --check && node scripts/offline-list.mjs --check",
     "playlog": "node scripts/playlog.mjs",
     "preload": "node scripts/preload-list.mjs --write && node scripts/offline-list.mjs --write",
-    "lint": "eslint sw.js src scripts tests server",
+    "lint": "eslint sw.js src scripts tests server deck",
     "test:browser": "node tests/browser-probes.mjs",
     "test:sim": "node tests/sim-headless.mjs && node tests/solids.mjs && node tests/career.mjs && node tests/controls.mjs && node tests/toybox.mjs && node tests/toybox-story.mjs && node tests/tank.mjs && node tests/field.mjs && node tests/wheat.mjs && node tests/roztocze.mjs && node tests/rails.mjs && node tests/snow.mjs && node tests/fossil.mjs && node tests/camp.mjs && node tests/clinic.mjs && node tests/siege.mjs && node tests/billiards.mjs && node tests/hockey.mjs && node tests/crane.mjs && node tests/tow.mjs && node tests/cubes.mjs && node tests/boss-pace.mjs && node tests/duel.mjs && node tests/nitro.mjs && node tests/dough.mjs && node tests/ice.mjs && node tests/squad.mjs && node tests/blocks.mjs && node tests/playlog.mjs && node tests/i18n.mjs && node tests/player.mjs",
     "test:audio": "node tests/audio.mjs",

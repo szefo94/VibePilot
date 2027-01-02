@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-    { ignores: ['three.module.min.js', 'node_modules/'] },
+    { ignores: ['three.module.min.js', '**/node_modules/', 'deck/dist/'] },
     js.configs.recommended,
     {
         files: ['src/**/*.js'],
@@ -86,7 +86,15 @@ export default [
         languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: globals.serviceworker },
     },
     {
-        files: ['scripts/**/*.mjs', 'tests/**/*.mjs', 'tests/helpers/player/*.js', 'server/**/*.mjs', 'eslint.config.js'],
+        files: ['deck/app/*.js'], // the Steam Deck app's own page
+        languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: globals.browser },
+    },
+    {
+        files: ['deck/preload.cjs'],
+        languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser } },
+    },
+    {
+        files: ['deck/*.mjs', 'deck/test/*.mjs', 'scripts/**/*.mjs', 'tests/**/*.mjs', 'tests/helpers/player/*.js', 'server/**/*.mjs', 'eslint.config.js'],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',
